@@ -466,6 +466,7 @@ export default function TaskDetailScreen() {
       <ReminderPickerSheet
         visible={reminderSheetOpen}
         value={task.reminderAt}
+        weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setReminderSheetOpen(false)}
         onConfirm={(reminderAt) => updateTask(task.id, { reminderAt })}
       />

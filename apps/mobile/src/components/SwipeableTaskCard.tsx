@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { Fragment, useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import ReanimatedSwipeable, {
@@ -55,13 +55,72 @@ export function SwipeableTaskCard({
   const activeSteps = task.steps.filter((s) => !s.deletedAt);
   const doneSteps = activeSteps.filter((s) => s.completed).length;
   const dueText = dueDateLabel(task.dueDate);
-  const overdue = !task.completed && isOverdue(task.dueDate, task.dueTime);
+  const pastDue = isOverdue(task.dueDate, task.dueTime);
+  const overdue = !task.completed && pastDue;
+  const recurringOverdue = overdue && Boolean(task.recurrence);
   const inMyDay = task.myDay === todayISO();
 
   const closeAnd = (fn: () => void) => () => {
     swipeRef.current?.close();
     fn();
   };
+
+  const metaItems: { key: string; node: ReactNode }[] = [];
+
+  if (showListName && listName) {
+    metaItems.push({
+      key: "list",
+      node: (
+        <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+          {listName}
+        </Text>
+      ),
+    });
+  }
+
+  if (activeSteps.length > 0) {
+    metaItems.push({
+      key: "steps",
+      node: (
+        <View style={styles.metaChip}>
+          {doneSteps === activeSteps.length ? (
+            <Check size={12} color={palette.textSecondary} strokeWidth={2.5} />
+          ) : null}
+          <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+            {doneSteps}/{activeSteps.length}
+          </Text>
+        </View>
+      ),
+    });
+  }
+
+  if (dueText) {
+    const dueColor = pastDue ? palette.danger : palette.textSecondary;
+    metaItems.push({
+      key: "due",
+      node: (
+        <View style={styles.metaChip}>
+          <Calendar size={12} color={dueColor} />
+          <Text style={[styles.metaText, { color: dueColor }]}>{dueText}</Text>
+          {task.recurrence ? <Repeat size={11.5} color={dueColor} /> : null}
+        </View>
+      ),
+    });
+  }
+
+  if (task.reminderAt) {
+    metaItems.push({
+      key: "reminder",
+      node: <Bell size={12} color={palette.textSecondary} />,
+    });
+  }
+
+  if (task.notes?.trim()) {
+    metaItems.push({
+      key: "notes",
+      node: <FileText size={12} color={palette.textSecondary} />,
+    });
+  }
 
   return (
     <View style={styles.wrapper}>
@@ -90,7 +149,7 @@ export function SwipeableTaskCard({
                 { backgroundColor: palette.swipeMove },
               ]}
               onPress={closeAnd(onMoveToList)}
-              accessibilityLabel="移动到其他清单"
+              accessibilityLabel="移动到其他列表"
             >
               <FolderInput size={22} color="#ffffff" />
             </Pressable>
@@ -111,7 +170,14 @@ export function SwipeableTaskCard({
         )}
       >
         <Pressable
-          style={[styles.card, { backgroundColor: palette.card }]}
+          style={[
+            styles.card,
+            { backgroundColor: palette.card },
+            recurringOverdue && {
+              borderBottomWidth: 2,
+              borderBottomColor: palette.dark ? "#8b6d1f" : "#d99a1e",
+            },
+          ]}
           onPress={onPress}
           onLongPress={
             onLongPress
@@ -137,7 +203,13 @@ export function SwipeableTaskCard({
             hitSlop={10}
             accessibilityLabel={task.completed ? "取消完成" : "标记完成"}
           >
-            {task.completed ? <Check size={14} color="#ffffff" strokeWidth={3} /> : null}
+            {task.completed ? (
+              <Check
+                size={14}
+                color={palette.dark ? "#161618" : "#ffffff"}
+                strokeWidth={3}
+              />
+            ) : null}
           </Pressable>
 
           <View style={styles.body}>
@@ -152,55 +224,20 @@ export function SwipeableTaskCard({
               {task.title}
             </Text>
 
-            {(showListName && listName) ||
-            activeSteps.length > 0 ||
-            dueText ||
-            task.reminderAt ||
-            task.notes ? (
+            {metaItems.length > 0 ? (
               <View style={styles.metaRow}>
-                {showListName && listName ? (
-                  <Text style={[styles.metaText, { color: palette.textSecondary }]}>
-                    {listName}
-                  </Text>
-                ) : null}
-
-                {activeSteps.length > 0 ? (
-                  <Text style={[styles.metaText, { color: palette.textSecondary }]}>
-                    {doneSteps === activeSteps.length ? "✓ " : ""}
-                    {doneSteps}/{activeSteps.length}
-                  </Text>
-                ) : null}
-
-                {dueText ? (
-                  <View style={styles.metaChip}>
-                    <Calendar
-                      size={12}
-                      color={overdue ? palette.danger : palette.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        styles.metaText,
-                        { color: overdue ? palette.danger : palette.textSecondary },
-                      ]}
-                    >
-                      {dueText}
-                    </Text>
-                    {task.recurrence ? (
-                      <Repeat
-                        size={11}
-                        color={overdue ? palette.danger : palette.textSecondary}
-                      />
+                {metaItems.map((item, idx) => (
+                  <Fragment key={item.key}>
+                    {idx > 0 ? (
+                      <Text
+                        style={[styles.metaDot, { color: palette.textMuted }]}
+                      >
+                        ·
+                      </Text>
                     ) : null}
-                  </View>
-                ) : null}
-
-                {task.reminderAt ? (
-                  <Bell size={12} color={palette.textSecondary} />
-                ) : null}
-
-                {task.notes?.trim() ? (
-                  <FileText size={12} color={palette.textSecondary} />
-                ) : null}
+                    {item.node}
+                  </Fragment>
+                ))}
               </View>
             ) : null}
           </View>
@@ -224,7 +261,7 @@ export function SwipeableTaskCard({
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginBottom: 4,
+    marginBottom: 5,
     borderRadius: 10,
     overflow: "hidden",
   },
@@ -258,7 +295,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
+    gap: 5,
+  },
+  metaDot: {
+    fontSize: 12.5,
+    fontWeight: "600",
   },
   metaChip: {
     flexDirection: "row",

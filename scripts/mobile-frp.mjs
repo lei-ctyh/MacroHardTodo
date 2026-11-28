@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
@@ -62,6 +63,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 let frpcChild = null;
 let tempConfigPath = null;
+let frpcConfig = null;
 
 if (frpDir) {
   const frpcExe = join(frpDir, process.platform === "win32" ? "frpc.exe" : "frpc");
@@ -97,26 +99,7 @@ if (frpDir) {
 
   tempConfigPath = join(tmpdir(), `mht-frpc-${port}-${process.pid}.toml`);
   writeFileSync(tempConfigPath, lines.join("\n"), "utf8");
-
-  console.log(`[FRP] Starting tunnel 127.0.0.1:${port} -> ${base.serverAddr}:${port}`);
-  frpcChild = spawn(frpcExe, ["-c", tempConfigPath], {
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-
-  const forwardLog = (chunk) => {
-    const text = chunk.toString("utf8").trim();
-    if (!text) return;
-    for (const line of text.split(/\r?\n/)) {
-      console.log(`[FRP] ${line}`);
-    }
-  };
-  frpcChild.stdout?.on("data", forwardLog);
-  frpcChild.stderr?.on("data", forwardLog);
-  frpcChild.on("exit", (code) => {
-    if (code && code !== 0) {
-      console.error(`[FRP] 隧道异常退出（code=${code}），请检查端口 ${port} 是否被占用或服务器是否放行。`);
-    }
-  });
+  frpcConfig = { frpcExe, serverAddr: base.serverAddr };
 }
 
 if (!host) {
@@ -143,6 +126,56 @@ const expoChild = spawn(
     shell: process.platform === "win32",
   },
 );
+
+function waitForLocalPort(targetPort) {
+  return new Promise((resolveReady) => {
+    let settled = false;
+    const probe = () => {
+      if (settled || cleanedUp) return;
+      const socket = createConnection({ host: "127.0.0.1", port: targetPort });
+      socket.once("connect", () => {
+        settled = true;
+        socket.destroy();
+        resolveReady(true);
+      });
+      socket.once("error", () => {
+        socket.destroy();
+        setTimeout(probe, 500);
+      });
+    };
+    probe();
+  });
+}
+
+if (frpcConfig) {
+  console.log(`[FRP] Waiting for Metro on 127.0.0.1:${port}...`);
+  void waitForLocalPort(port).then((ok) => {
+    if (!ok || cleanedUp) return;
+    console.log(
+      `[FRP] Metro ready, starting tunnel 127.0.0.1:${port} -> ${frpcConfig.serverAddr}:${port}`,
+    );
+    frpcChild = spawn(frpcConfig.frpcExe, ["-c", tempConfigPath], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    const forwardLog = (chunk) => {
+      const text = chunk.toString("utf8").trim();
+      if (!text) return;
+      for (const line of text.split(/\r?\n/)) {
+        console.log(`[FRP] ${line}`);
+      }
+    };
+    frpcChild.stdout?.on("data", forwardLog);
+    frpcChild.stderr?.on("data", forwardLog);
+    frpcChild.on("exit", (code) => {
+      if (code && code !== 0) {
+        console.error(
+          `[FRP] 隧道异常退出（code=${code}），请检查端口 ${port} 是否被占用或服务器是否放行。`,
+        );
+      }
+    });
+  });
+}
 
 let cleanedUp = false;
 function cleanup() {
