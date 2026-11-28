@@ -1,0 +1,173 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_LIST_ID,
+  MHT1_ARGON2_PARAMS,
+  MHT1_HEADER_LEN,
+  MHT1_NONCE_LEN,
+  MHT1_SALT_LEN,
+  buildMyDayWidgetSnapshot,
+  createDB,
+  createTask,
+  createTodoStore,
+  packMht1Bytes,
+  unpackMht1Bytes,
+  type DB,
+  type PlatformAdapter,
+} from "@macrohard-todo/core";
+
+function createMemoryAdapter(initial?: DB | null): PlatformAdapter & {
+  savedSnapshots: DB[];
+  onSavedCalls: number;
+} {
+  const kv = new Map<string, string>();
+  const secrets = new Map<string, string>();
+  let storedDb: DB | null = initial ?? null;
+  const savedSnapshots: DB[] = [];
+  const adapter: PlatformAdapter & { savedSnapshots: DB[]; onSavedCalls: number } = {
+    savedSnapshots,
+    onSavedCalls: 0,
+    loadDb: async () => ({ db: storedDb, path: "memory://todo-data.json" }),
+    saveDb: async (db) => {
+      storedDb = db;
+      savedSnapshots.push(db);
+    },
+    exportData: async () => {},
+    importData: async () => "{}",
+    attachmentAdd: async () => {
+      throw new Error("not implemented");
+    },
+    attachmentRead: async () => "",
+    attachmentSave: async () => {},
+    attachmentExists: async () => false,
+    attachmentDelete: async () => {},
+    attachmentReveal: async () => {},
+    secretSet: async (k, v) => {
+      secrets.set(k, v);
+    },
+    secretGet: async (k) => secrets.get(k) ?? null,
+    secretDelete: async (k) => {
+      secrets.delete(k);
+    },
+    cryptoEncrypt: async (_p, plain) => plain,
+    cryptoDecrypt: async (_p, payload) => payload,
+    webdavTest: async () => ({ status: 207 }),
+    webdavDownload: async () => null,
+    webdavUpload: async () => ({ status: 201, precondition: false }),
+    webdavMkcol: async () => ({ status: 201 }),
+    webdavUploadBinary: async () => ({ status: 201 }),
+    webdavDownloadBinary: async () => null,
+    kvGet: (k) => kv.get(k) ?? null,
+    kvSet: (k, v) => {
+      kv.set(k, v);
+    },
+    kvGetSync: (k) => kv.get(k) ?? null,
+    onDbSaved: () => {
+      adapter.onSavedCalls += 1;
+    },
+  };
+  return adapter;
+}
+
+describe("packages/core: MHT1 framing", () => {
+  it("packs and unpacks MHT1 bytes losslessly and validates magic/length", () => {
+    const salt = new Uint8Array(MHT1_SALT_LEN).fill(0x11);
+    const nonce = new Uint8Array(MHT1_NONCE_LEN).fill(0x22);
+    const ciphertext = new Uint8Array([1, 2, 3, 4, 5, 6]);
+
+    const packed = packMht1Bytes({ salt, nonce, ciphertext });
+    expect(packed.length).toBe(MHT1_HEADER_LEN + ciphertext.length);
+    expect(String.fromCharCode(...packed.slice(0, 4))).toBe("MHT1");
+
+    const unpacked = unpackMht1Bytes(packed);
+    expect(unpacked.salt).toEqual(salt);
+    expect(unpacked.nonce).toEqual(nonce);
+    expect(unpacked.ciphertext).toEqual(ciphertext);
+
+    expect(() => unpackMht1Bytes(new Uint8Array([0, 1, 2]))).toThrow();
+    expect(MHT1_ARGON2_PARAMS).toEqual({
+      type: "argon2id",
+      version: 0x13,
+      memoryKiB: 19456,
+      iterations: 2,
+      parallelism: 1,
+      hashLen: 32,
+    });
+  });
+});
+
+describe("packages/core: buildMyDayWidgetSnapshot", () => {
+  it("collects incomplete My Day tasks, overdue count, and respects maxItems", () => {
+    const db = createDB("dev_widget");
+    const today = "2026-11-28";
+    db.lists.push({
+      id: "list_work",
+      name: "💼 兼职",
+      order: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    db.tasks.push(
+      createTask("dev_widget", {
+        listId: "list_work",
+        title: "今日主任务",
+        myDay: today,
+        importance: "high",
+        order: 0,
+      }),
+      createTask("dev_widget", {
+        listId: DEFAULT_LIST_ID,
+        title: "今天截止自动进我的一天",
+        dueDate: today,
+        order: 1,
+      }),
+      createTask("dev_widget", {
+        listId: DEFAULT_LIST_ID,
+        title: "已完成不显示",
+        myDay: today,
+        completed: true,
+        order: 2,
+      }),
+      createTask("dev_widget", {
+        listId: "list_work",
+        title: "已逾期任务",
+        dueDate: "2026-11-20",
+        order: 3,
+      }),
+    );
+
+    const snap = buildMyDayWidgetSnapshot(db, { today, maxItems: 1, now: 12345 });
+    expect(snap.version).toBe(1);
+    expect(snap.dateISO).toBe(today);
+    expect(snap.updatedAt).toBe(12345);
+    expect(snap.myDayCount).toBe(2);
+    expect(snap.overdueCount).toBe(1);
+    expect(snap.items).toHaveLength(1);
+    expect(snap.items[0].title).toBe("今日主任务");
+    expect(snap.items[0].listName).toBe("💼 兼职");
+    expect(snap.items[0].important).toBe(true);
+  });
+});
+
+describe("packages/core: createTodoStore with custom PlatformAdapter", () => {
+  it("initializes, mutates, persists, and triggers onDbSaved hook", async () => {
+    const adapter = createMemoryAdapter();
+    const soundSpy = vi.fn();
+    adapter.playCompletionSound = soundSpy;
+
+    const store = createTodoStore(adapter);
+    await store.getState().init();
+    expect(store.getState().ready).toBe(true);
+    expect(adapter.onSavedCalls).toBe(1);
+
+    const taskId = store.getState().addTask({
+      listId: DEFAULT_LIST_ID,
+      title: "跨端测试任务",
+      myDay: true,
+    });
+    expect(taskId).toBeTruthy();
+
+    store.getState().toggleComplete(taskId!);
+    expect(soundSpy).toHaveBeenCalledTimes(1);
+    expect(store.getState().db.tasks.find((t) => t.id === taskId)?.completed).toBe(true);
+  });
+});
