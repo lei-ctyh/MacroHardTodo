@@ -3,8 +3,8 @@ import {
   UNGROUPED_SECTION_KEY,
   listSections,
   moveList,
-} from "../src/lib/views";
-import type { TaskGroup, TaskList } from "../src/lib/model";
+} from "@macrohard-todo/core";
+import type { TaskGroup, TaskList } from "@macrohard-todo/core";
 
 const now = 1_700_000_000_000;
 

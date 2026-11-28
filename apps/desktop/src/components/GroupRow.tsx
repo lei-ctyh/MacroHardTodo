@@ -7,7 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useDroppable } from "@dnd-kit/core";
-import type { TaskGroup } from "../lib/model";
+import type { TaskGroup } from "@macrohard-todo/core";
 import {
   ChevronDownIcon,
   ChevronUpIcon,

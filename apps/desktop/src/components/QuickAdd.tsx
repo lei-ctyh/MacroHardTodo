@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store/useStore";
-import { todayISO } from "../lib/dates";
+import { todayISO } from "@macrohard-todo/core";
 import { PlusIcon } from "./icons";
 
 export function QuickAdd({

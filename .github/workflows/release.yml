@@ -116,7 +116,7 @@ jobs:
 
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri -> target
+          workspaces: apps/desktop/src-tauri -> target
 
       - run: npm ci
       - run: npm test
@@ -126,6 +126,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          projectPath: apps/desktop
           releaseId: ${{ needs.create-release.outputs.release_id }}
           args: ${{ matrix.args }}
 
@@ -137,7 +138,7 @@ jobs:
         run: |
           $ver = "${{ needs.create-release.outputs.version }}"
           $tag = "${{ needs.create-release.outputs.tag }}"
-          $exe = "src-tauri/target/release/macrohard-todo.exe"
+          $exe = "apps/desktop/src-tauri/target/release/macrohard-todo.exe"
           $zip = "MacroHard-Todo_${ver}_windows_x64_portable.zip"
           Compress-Archive -Path $exe -DestinationPath $zip -Force
           gh release upload $tag $zip -R "${{ github.repository }}" --clobber

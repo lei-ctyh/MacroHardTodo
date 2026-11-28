@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Attachment, DB } from "./model";
+import type { Attachment, DB } from "@macrohard-todo/core";
 
 export interface LoadResult {
   db: DB | null;

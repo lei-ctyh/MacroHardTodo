@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { sortTasks, viewKey } from "../src/lib/views";
-import type { Task } from "../src/lib/model";
+import { sortTasks, viewKey } from "@macrohard-todo/core";
+import type { Task } from "@macrohard-todo/core";
 
 const base = 1_700_000_000_000;
 

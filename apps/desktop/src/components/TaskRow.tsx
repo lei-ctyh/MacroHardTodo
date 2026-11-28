@@ -4,9 +4,9 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import type { Task } from "../lib/model";
-import { dateToISO, dueDateLabel, todayISO } from "../lib/dates";
-import { stepProgress } from "../lib/views";
+import type { Task } from "@macrohard-todo/core";
+import { dateToISO, dueDateLabel, todayISO } from "@macrohard-todo/core";
+import { stepProgress } from "@macrohard-todo/core";
 import {
   AttachIcon,
   BellIcon,

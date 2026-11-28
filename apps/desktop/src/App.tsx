@@ -13,7 +13,7 @@ import {
 } from "@tauri-apps/plugin-notification";
 import { useStore } from "./store/useStore";
 import { api } from "./lib/api";
-import { todayISO } from "./lib/dates";
+import { todayISO } from "@macrohard-todo/core";
 import { Sidebar } from "./components/Sidebar";
 import { MainPane } from "./components/MainPane";
 import { TaskDetail } from "./components/TaskDetail";

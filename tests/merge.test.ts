@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { mergeDB, fingerprint } from "../src/lib/merge";
+import { mergeDB, fingerprint } from "@macrohard-todo/core";
 import {
   DEFAULT_SETTINGS,
   type DB,
   type Task,
   type TaskGroup,
   type TaskList,
-} from "../src/lib/model";
+} from "@macrohard-todo/core";
 
 const now = Date.now();
 

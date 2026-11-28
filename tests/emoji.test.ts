@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitLeadingEmoji } from "../src/lib/emoji";
+import { splitLeadingEmoji } from "@macrohard-todo/core";
 
 describe("splitLeadingEmoji", () => {
   it("keeps plain names unchanged", () => {

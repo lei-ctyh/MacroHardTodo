@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/logo.png" alt="MacroHard Todo" width="84" height="84" />
+  <img src="packages/assets/logo.png" alt="MacroHard Todo" width="84" height="84" />
   <h1>MacroHard Todo</h1>
   <p><strong>A local-first, fast, and calm desktop task manager</strong> — familiar to Microsoft To Do users, with 100% of your data staying in your own hands.</p>
 
@@ -155,24 +155,29 @@ npm run tauri dev
 npx tsc --noEmit
 npm test
 
-# Build desktop installer (outputs to src-tauri/target/release/bundle/)
+# Build desktop installer (outputs to apps/desktop/src-tauri/target/release/bundle/)
 npm run tauri build
 
-# Bump version across package.json, tauri.conf.json, and Cargo.toml
+# Run mobile Expo dev server (Android / iOS)
+npm run mobile:start
+
+# Bump version across desktop, mobile, core, tauri.conf.json, and Cargo.toml
 npm run bump 0.2.0
 ```
 
 ### Project Layout
 
 ```text
-src/                 Frontend (React 18 + TypeScript + Zustand)
-  components/        UI views and components
-  lib/               Data model, dates/recurrence, view grouping, sync & Graph mapping
-  store/             Global state and persistence
-src-tauri/           Rust backend (storage, OS keyring, WebDAV, Graph, AES-GCM, tray)
-public/backgrounds/  14 built-in CC0 scenic wallpapers
+packages/
+  core/              Shared TypeScript domain logic, sync orchestration & Zustand store factory
+  assets/            Shared app logo & 14 built-in CC0 scenic wallpapers
+apps/
+  desktop/
+    src/             Desktop frontend (React 18 + TypeScript + Vite)
+    src-tauri/       Rust backend (storage, OS keyring, WebDAV, Graph, AES-GCM, tray)
+  mobile/            Mobile client (Expo SDK 58 + React Native, Android & iOS)
 tests/               Vitest unit tests
-scripts/             Release and version helper scripts
+scripts/             Release, version, and mobile FRP dev helper scripts
 ```
 
 ---

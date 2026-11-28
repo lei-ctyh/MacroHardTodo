@@ -6,7 +6,7 @@ import { useStore } from "../store/useStore";
 import {
   type RecurrenceRule,
   type Task,
-} from "../lib/model";
+} from "@macrohard-todo/core";
 import { smartTheme, themeAccent } from "../lib/themes";
 import { DateTimePicker } from "./DateTimePicker";
 import { RepeatDialog } from "./RepeatDialog";
@@ -16,11 +16,11 @@ import {
   daysBetweenISO,
   isOverdue,
   todayISO,
-} from "../lib/dates";
+} from "@macrohard-todo/core";
 import {
   describeRecurrence,
   nextOccurrenceOnOrAfter,
-} from "../lib/recurrence";
+} from "@macrohard-todo/core";
 import {
   AttachIcon,
   BellIcon,

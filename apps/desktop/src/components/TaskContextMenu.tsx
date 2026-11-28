@@ -6,10 +6,10 @@ import {
   activeLists,
   type Task,
   type TaskList,
-} from "../lib/model";
-import { addDaysISO, todayISO } from "../lib/dates";
-import { splitLeadingEmoji } from "../lib/emoji";
-import { listSections } from "../lib/views";
+} from "@macrohard-todo/core";
+import { addDaysISO, todayISO } from "@macrohard-todo/core";
+import { splitLeadingEmoji } from "@macrohard-todo/core";
+import { listSections } from "@macrohard-todo/core";
 import { useStore } from "../store/useStore";
 import {
   CalendarArrowUpIcon,

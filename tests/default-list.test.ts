@@ -4,8 +4,8 @@ import {
   createDB,
   createTask,
   ensureDefaultList,
-} from "../src/lib/model";
-import { tasksForView } from "../src/lib/views";
+} from "@macrohard-todo/core";
+import { tasksForView } from "@macrohard-todo/core";
 
 describe("default task list", () => {
   it("createDB seeds the fixed 任务 list", () => {

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="public/logo.png" alt="MacroHard Todo" width="84" height="84" />
+  <img src="packages/assets/logo.png" alt="MacroHard Todo" width="84" height="84" />
   <h1>MacroHard Todo</h1>
   <p><strong>本地优先、轻快克制的桌面待办软件</strong> — 贴近 Microsoft To Do 的使用习惯，但数据 100% 掌握在你自己手里。</p>
 
@@ -155,24 +155,29 @@ npm run tauri dev
 npx tsc --noEmit
 npm test
 
-# 构建桌面安装包（产物位于 src-tauri/target/release/bundle/）
+# 构建桌面安装包（产物位于 apps/desktop/src-tauri/target/release/bundle/）
 npm run tauri build
 
-# 统一升级版本号（同步 package.json / tauri.conf.json / Cargo.toml）
+# 启动移动端开发服务（Expo Android / iOS）
+npm run mobile:start
+
+# 统一升级版本号（同步桌面端 / 移动端 / core / tauri.conf.json / Cargo.toml）
 npm run bump 0.2.0
 ```
 
 ### 目录结构
 
 ```text
-src/                 前端（React 18 + TypeScript + Zustand）
-  components/        视图与交互组件
-  lib/               数据模型、日期/重复规则、视图分组、同步与 Graph 映射
-  store/             全局状态与持久化
-src-tauri/           Rust 后端（本地存储、系统钥匙串、WebDAV、Graph、AES-GCM 加密、托盘）
-public/backgrounds/  14 套内置 CC0 实景壁纸
+packages/
+  core/              跨端共享 TS 内核（数据模型、重复/合并、视图分组、同步与 Zustand 工厂）
+  assets/            共享应用图标与 14 套内置 CC0 实景壁纸
+apps/
+  desktop/
+    src/             桌面前端（React 18 + TypeScript + Vite）
+    src-tauri/       Rust 后端（本地存储、系统钥匙串、WebDAV、Graph、AES-GCM 加密、托盘）
+  mobile/            移动端客户端（Expo SDK 58 + React Native，Android & iOS）
 tests/               Vitest 单元测试
-scripts/             版本同步等工程脚本
+scripts/             版本同步与移动端 FRP 调试等工程脚本
 ```
 
 ---

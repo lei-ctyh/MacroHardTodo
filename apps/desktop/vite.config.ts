@@ -10,9 +10,10 @@ const pkg = JSON.parse(
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  publicDir: resolve(__dirname, "../../packages/assets"),
   resolve: {
     alias: {
-      "@macrohard-todo/core": resolve(__dirname, "packages/core/src"),
+      "@macrohard-todo/core": resolve(__dirname, "../../packages/core/src"),
     },
   },
   define: {

@@ -23,7 +23,7 @@ import {
   profileDisplay,
   type TaskGroup,
   type TaskList,
-} from "../lib/model";
+} from "@macrohard-todo/core";
 import {
   isSmartViewVisible,
   listCounts,
@@ -31,8 +31,8 @@ import {
   moveList,
   smartCounts,
   UNGROUPED_SECTION_KEY,
-} from "../lib/views";
-import { splitLeadingEmoji } from "../lib/emoji";
+} from "@macrohard-todo/core";
+import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { useStore } from "../store/useStore";
 import { useAvatar } from "./useAvatar";
 import {

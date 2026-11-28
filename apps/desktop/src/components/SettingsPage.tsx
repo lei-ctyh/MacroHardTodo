@@ -3,7 +3,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../lib/api";
-import { profileDisplay, type ToggleableSmartViewId } from "../lib/model";
+import { profileDisplay, type ToggleableSmartViewId } from "@macrohard-todo/core";
 import { useStore } from "../store/useStore";
 import { useAvatar } from "./useAvatar";
 import { Modal } from "./Modal";

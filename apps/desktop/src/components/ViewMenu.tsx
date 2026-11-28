@@ -19,8 +19,8 @@ import {
   type ListTheme,
   type SortKey,
   type TaskList,
-} from "../lib/model";
-import { SORT_OPTIONS, type View } from "../lib/views";
+} from "@macrohard-todo/core";
+import { SORT_OPTIONS, type View } from "@macrohard-todo/core";
 import {
   THEME_PRESETS,
   presetUrl,

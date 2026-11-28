@@ -3,7 +3,7 @@ import { DayPicker, type DropdownProps } from "react-day-picker";
 import { zhCN } from "react-day-picker/locale/zh-CN";
 import "react-day-picker/style.css";
 import { ChevronDownIcon, ChevronUpIcon } from "./icons";
-import { dateToISO } from "../lib/dates";
+import { dateToISO } from "@macrohard-todo/core";
 import { useStore } from "../store/useStore";
 
 function parseISO(iso?: string): Date | undefined {

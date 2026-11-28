@@ -20,6 +20,5 @@
       "@macrohard-todo/core/*": ["./packages/core/src/*"]
     }
   },
-  "include": ["src", "tests", "packages/core/src"],
-  "references": [{ "path": "./tsconfig.node.json" }]
+  "include": ["apps/desktop/src", "packages/core/src", "tests"]
 }

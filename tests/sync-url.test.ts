@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveDataUrl, resolveTestUrl } from "../src/lib/syncClient";
+import { resolveDataUrl, resolveTestUrl } from "@macrohard-todo/core";
 
 describe("WebDAV URL resolution", () => {
   it("resolveDataUrl appends MacroHardTodo/data.json for folders and preserves .json paths", () => {

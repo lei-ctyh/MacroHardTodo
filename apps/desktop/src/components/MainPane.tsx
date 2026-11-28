@@ -23,7 +23,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useStore } from "../store/useStore";
-import { activeLists, DEFAULT_LIST_ID, THEME_COLORS, type ListTheme, type Task } from "../lib/model";
+import { activeLists, DEFAULT_LIST_ID, THEME_COLORS, type ListTheme, type Task } from "@macrohard-todo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
@@ -34,14 +34,14 @@ import {
   tasksForView,
   viewKey,
   type View,
-} from "../lib/views";
+} from "@macrohard-todo/core";
 import {
   resolveThemeBackground,
   smartTheme,
   themeAccent,
   themeFallback,
 } from "../lib/themes";
-import { splitLeadingEmoji } from "../lib/emoji";
+import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { QuickAdd } from "./QuickAdd";
 import { SectionHeader } from "./SectionHeader";
 import { TaskRow } from "./TaskRow";

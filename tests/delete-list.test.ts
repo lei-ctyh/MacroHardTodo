@@ -6,8 +6,8 @@ vi.mock("../src/lib/api", () => ({
   },
 }));
 
-import { DEFAULT_LIST_ID, createDB, createTask } from "../src/lib/model";
-import { useStore } from "../src/store/useStore";
+import { DEFAULT_LIST_ID, createDB, createTask } from "@macrohard-todo/core";
+import { useStore } from "../apps/desktop/src/store/useStore";
 
 describe("deleteList", () => {
   it("把该列表全部任务（含已完成）追加到默认列表末尾并软删除列表", () => {

@@ -13,8 +13,8 @@ import {
   createTask,
   profileDisplay,
   type DB,
-} from "../src/lib/model";
-import { todayISO } from "../src/lib/dates";
+} from "@macrohard-todo/core";
+import { todayISO } from "@macrohard-todo/core";
 import {
   completedTasksForView,
   isSmartViewVisible,
@@ -22,8 +22,8 @@ import {
   myDaySuggestions,
   smartCounts,
   tasksForView,
-} from "../src/lib/views";
-import { normalizeDb, useStore } from "../src/store/useStore";
+} from "@macrohard-todo/core";
+import { normalizeDb, useStore } from "../apps/desktop/src/store/useStore";
 
 describe("normalizeDb settings backward compatibility", () => {
   it("为旧版 todo-data.json 补齐新增默认设置和嵌套 smartListVisibility", () => {

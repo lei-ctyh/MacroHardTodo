@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./Modal";
 import { DateTimePicker } from "./DateTimePicker";
-import { WEEKDAY_NAMES } from "../lib/recurrence";
-import { dayLabel } from "../lib/dates";
-import type { RecurrenceRule } from "../lib/model";
+import { WEEKDAY_NAMES } from "@macrohard-todo/core";
+import { dayLabel } from "@macrohard-todo/core";
+import type { RecurrenceRule } from "@macrohard-todo/core";
 import { CalendarIcon, ChevronDownIcon, CloseIcon } from "./icons";
 
 const FREQ_LABELS: { value: RecurrenceRule["freq"]; label: string }[] = [

@@ -7,8 +7,8 @@ import {
   type Task,
   type TaskGroup,
   type TaskList,
-} from "../src/lib/model";
-import { addDaysISO, isoToDate, todayISO } from "../src/lib/dates";
+} from "@macrohard-todo/core";
+import { addDaysISO, isoToDate, todayISO } from "@macrohard-todo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
@@ -18,7 +18,7 @@ import {
   sectionsForView,
   tasksForView,
   type View,
-} from "../src/lib/views";
+} from "@macrohard-todo/core";
 
 const now = 1_700_000_000_000;
 

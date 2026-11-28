@@ -4,8 +4,8 @@ import {
   describeRecurrence,
   nextOccurrence,
   nextOccurrenceOnOrAfter,
-} from "../src/lib/recurrence";
-import type { Task } from "../src/lib/model";
+} from "@macrohard-todo/core";
+import type { Task } from "@macrohard-todo/core";
 
 const now = Date.now();
 

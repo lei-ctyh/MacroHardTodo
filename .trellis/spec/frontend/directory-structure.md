@@ -1,87 +1,85 @@
 # Directory Structure
 
-> How frontend code is organized in this project.
+> How code is organized across the MacroHard Todo monorepo (shared core + Tauri desktop + Expo mobile).
 
 ---
 
 ## Directory Layout
 
-```
+```text
 MacroHardTodo/
-├── src/
-│   ├── App.tsx               app shell, theme/reminder/sync effects, dialog switching
-│   ├── main.tsx              React root
-│   ├── styles.css            single stylesheet + design tokens
-│   ├── components/           UI components (PascalCase .tsx)
-│   │   ├── Sidebar.tsx
-│   │   ├── MainPane.tsx      header, task list, bottom QuickAdd, theme background
-│   │   ├── ViewMenu.tsx      top-right menu (sort flyout, theme grid/upload, list colors, actions)
-│   │   ├── GroupRow.tsx      sidebar group header (collapse, inline rename, hover menu, droppable)
-│   │   ├── SectionHeader.tsx view-level section header (task-list/date groups, completed area)
-│   │   ├── TaskRow.tsx
-│   │   ├── TaskContextMenu.tsx portaled right-click menu on task rows (My Day, star, complete, due date, move-to-list flyout, delete)
-│   │   ├── TaskDetail.tsx    right-side detail panel (card sections, reminder/due/repeat menus, overdue cleanup)
-│   │   ├── DateTimePicker.tsx custom date/time picker backed by react-day-picker
-│   │   ├── RepeatDialog.tsx  narrow modal custom recurrence editor with portaled popovers
-│   │   ├── QuickAdd.tsx      fixed bottom add bar
-│   │   ├── SuggestionPanel.tsx
-│   │   ├── SettingsPage.tsx  full-window settings page (general, theme, smart lists, sync & data, about)
-│   │   ├── ToggleSwitch.tsx  shared Fluent pill switch (SettingsPage, SyncDialog)
-│   │   ├── ConfirmDialog.tsx narrow confirmation modal driven by confirmBeforeDelete
-│   │   ├── useAvatar.ts      shared avatar loading/picking hook for Sidebar and SettingsPage
-│   │   ├── SyncDialog.tsx / MigrationWizard.tsx
-│   │   ├── Modal.tsx         shared dialog shell (supports wide / narrow)
-│   │   └── icons.tsx         central lucide re-exports (never import lucide elsewhere)
-│   ├── lib/                  pure TypeScript domain logic (no React imports)
-│   │   ├── model.ts          DB/Task/TaskList/TaskGroup/Step/Theme types + factories
-│   │   ├── merge.ts          per-entity LWW merge, tombstones, dedupe (lists, groups, tasks)
-│   │   ├── recurrence.ts     next-occurrence rules (with anchor day/month), catch-up, buildNextTask
-│   │   ├── views.ts          smart views, per-view sorting, counts, suggestion groups, sidebar sections, view-level task grouping
-│   │   ├── dates.ts          date formatting helpers (dueLabel, dayLabel, reminderLabel)
-│   │   ├── emoji.ts          leading-emoji grapheme splitting for custom list names
-│   │   ├── sound.ts          Web Audio API completion chime (no external audio assets)
-│   │   ├── themes.ts         preset backgrounds, theme image resolution
-│   │   ├── graphImport.ts    Microsoft Graph mapping + idempotent import
-│   │   ├── syncClient.ts     WebDAV sync orchestration (merge + upload)
-│   │   ├── api.ts            typed wrappers around Tauri invoke commands
-│   │   └── search.ts
-│   └── store/
-│       └── useStore.ts       Zustand store: all mutations + persistence
-├── src-tauri/
-│   ├── src/{lib,storage,sync,graph,secret,crypto}.rs
-│   ├── capabilities/default.json
-│   └── tauri.conf.json
-├── public/backgrounds/*.svg  8 built-in theme backgrounds
-├── tests/                    Vitest specs for pure lib code and store mutations
-└── .trellis/                 Trellis workflow, spec, tasks
+├── packages/
+│   ├── core/                       @macrohard-todo/core — 100% pure TypeScript shared domain kernel
+│   │   └── src/
+│   │       ├── adapter.ts          PlatformAdapter & SyncTransport interfaces
+│   │       ├── cryptoSpec.ts       MHT1 E2EE framing + Argon2id parameter constants
+│   │       ├── model.ts            DB/Task/TaskList/TaskGroup/Step/Theme types + factories
+│   │       ├── merge.ts            per-entity LWW merge, tombstones, dedupe (lists, groups, tasks)
+│   │       ├── recurrence.ts       next-occurrence rules (with anchor day/month), catch-up, buildNextTask
+│   │       ├── views.ts            smart views, per-view sorting, counts, suggestions, sections, grouping
+│   │       ├── dates.ts            date formatting helpers (dueLabel, dueDateLabel, dayLabel, reminderLabel)
+│   │       ├── emoji.ts            leading-emoji grapheme splitting for custom list names
+│   │       ├── themes.ts           preset backgrounds, accent/gradient parsing, theme image resolution
+│   │       ├── graphImport.ts      Microsoft Graph mapping + idempotent import
+│   │       ├── syncClient.ts       WebDAV sync orchestration (merge + upload via SyncTransport)
+│   │       ├── store.ts            createTodoStore(adapter) Zustand factory + normalizeDb
+│   │       ├── widgetSnapshot.ts   compact My Day snapshot generator for mobile home-screen widgets
+│   │       ├── search.ts
+│   │       └── index.ts            barrel export
+│   └── assets/                     Shared logo.png and 14 CC0 backgrounds/ (used by Vite publicDir & Metro watchFolders)
+├── apps/
+│   ├── desktop/                    @macrohard-todo/desktop — Tauri v2 + React 18 + Vite (in root npm workspaces)
+│   │   ├── index.html
+│   │   ├── vite.config.ts
+│   │   ├── tsconfig.json
+│   │   ├── src/
+│   │   │   ├── App.tsx             app shell, theme/reminder/sync effects, dialog switching
+│   │   │   ├── main.tsx            React root
+│   │   │   ├── styles.css          single stylesheet + design tokens
+│   │   │   ├── components/         desktop UI components (PascalCase .tsx)
+│   │   │   ├── lib/                desktop-only adapters & wrappers:
+│   │   │   │   ├── api.ts          typed wrappers around Tauri invoke commands
+│   │   │   │   ├── tauriAdapter.ts PlatformAdapter implementation for Tauri desktop
+│   │   │   │   ├── sound.ts        Web Audio API completion chime
+│   │   │   │   ├── syncClient.ts   desktop wrapper binding doSyncWith to tauriAdapter
+│   │   │   │   └── themes.ts       desktop wrapper binding resolveThemeBackgroundWith to api
+│   │   │   └── store/
+│   │   │       └── useStore.ts     createTodoStore(tauriAdapter)
+│   │   └── src-tauri/
+│   │       ├── src/{lib,storage,sync,graph,secret,crypto}.rs
+│   │       ├── capabilities/default.json
+│   │       └── tauri.conf.json
+│   └── mobile/                     @macrohard-todo/mobile — Expo SDK 58 + React 19 (standalone node_modules)
+│       ├── app.config.ts           Android + iOS bundle IDs, scheme, App Group entitlements
+│       ├── metro.config.js         watches packages/{core,assets}; blockLists repo root node_modules
+│       ├── app/                    Expo Router screens (index, list/[id], task/[id], search, settings, sync)
+│       └── src/
+│           ├── adapter/            mobileAdapter.ts (expo-file-system/legacy, SecureStore, Haptics), mobileWebdav.ts, mobileCrypto.ts
+│           ├── components/         SwipeableTaskCard.tsx, MoveToListSheet.tsx
+│           ├── store/              useMobileStore.ts (createTodoStore(mobileAdapter))
+│           └── theme/              colors.ts
+├── tests/                          Vitest specs for packages/core and store mutations
+├── scripts/                        bump-version.mjs, mobile-frp.mjs
+└── .trellis/                       Trellis workflow, spec, tasks
 ```
 
 ---
 
-## Module Organization
+## Module Organization & Dependency Isolation
 
-- **Domain types** live only in `src/lib/model.ts`. Do not redeclare `Task`/`TaskList` shapes in components.
-- **Pure logic** goes in `src/lib/*.ts`: no React, no Tauri `invoke`, no `window` access. This is what Vitest covers.
-- **Mutations** go through store actions in `src/store/useStore.ts`. Components never construct a new `DB` themselves.
-- **Tauri commands** are declared in Rust (`src-tauri/src/*.rs`), registered in `lib.rs`, and wrapped once in `src/lib/api.ts`. Components call the `api` object, never `invoke` directly.
-- **UI components** own only local presentation state (open editors, search box, dialog visibility). Persisted/synced state belongs to the store.
-- **Sync transport** (`webdav_*`, `graph_*`) lives in Rust; merge/import decisions stay in TypeScript so they are testable.
-- **Sidebar grouping**: groups are synced entities (`DB.groups`); a list references one via `TaskList.groupId`. Pure section/drag logic lives in `views.ts` (`listSections`, `moveList`), rendering in `Sidebar.tsx` + `GroupRow.tsx`, mutations in the store.
+- **Workspace boundary (CRITICAL)**: Root `package.json` workspaces ONLY includes `["packages/*", "apps/desktop"]` (React 18.3.1). `apps/mobile` manages its own `node_modules` and `package-lock.json` (Expo SDK 58 + React 19.3.0) and links `@macrohard-todo/core` via `"file:../../packages/core"`. Never hoist `apps/mobile` into root workspaces — it would cause React 18/19 and Metro/expo-router hoisting conflicts and bloat desktop CI.
+- **Metro isolation**: `apps/mobile/metro.config.js` watches `packages/core` and `packages/assets` and uses `resolver.blockList` to exclude repo-root `node_modules` (do not use `disableHierarchicalLookup = true`, which breaks nested `@expo/metro-runtime` lookup inside `expo-router`).
+- **Expo SDK 58 conventions**: Do not add a redundant `babel.config.js` referencing `babel-preset-expo` (Expo 58 bundles it inside `expo/node_modules` and auto-loads it). Use `expo-file-system/legacy` for `documentDirectory` / `readAsStringAsync` APIs.
+- **Domain types & pure logic**: Live only in `packages/core/src/`. No React, no Tauri `invoke`, no `window`/`localStorage` access. Both desktop and mobile import directly from `@macrohard-todo/core`.
+- **Platform adapters**: All platform I/O (disk, secrets, WebDAV, crypto, sound/haptics, widget snapshot persistence) flows through `PlatformAdapter` (`apps/desktop/src/lib/tauriAdapter.ts` vs `apps/mobile/src/adapter/mobileAdapter.ts`).
+- **Desktop Tauri commands**: Declared in `apps/desktop/src-tauri/src/*.rs`, wrapped once in `apps/desktop/src/lib/api.ts`. Components call `api` or `useStore`, never `invoke` directly.
 
 ---
 
 ## Naming Conventions
 
-- Components: `PascalCase.tsx`, named export (`export function TaskRow`); only `App` is a default export.
-- Lib modules: `camelCase.ts`, named exports.
-- Store: single `useStore` hook.
-- CSS: kebab-case classes in `styles.css`; state modifiers as classes (`.nav-item.active`, `.task-row.selected`).
-- Data IDs: `uid("task"|"list"|"step"|"dev")` from `model.ts`.
-
----
-
-## Examples
-
-- Feature slice: `SuggestionPanel.tsx` (UI) + `myDaySuggestionGroups` in `views.ts` (logic) + `setMyDay` in `useStore` (mutation).
-- Sync slice: `src-tauri/src/sync.rs` (transport) + `src/lib/syncClient.ts` (merge/upload) + `tests/merge.test.ts` (unit).
-- Theme slice: `ViewMenu.tsx` (inline theme grid/upload/list colors, every view) + `themes.ts` (presets/resolution, `smartTheme`/`smartThemeKey`) + `TaskList.theme` / `DB.shared["mydayTheme"]` / `DB.shared["theme:<smartId>"]` (data).
+- Components: `PascalCase.tsx`, named export (`export function TaskRow`); only `App` and Expo Router route screens use default exports.
+- Core & lib modules: `camelCase.ts`, named exports.
+- Stores: `useStore` (desktop), `useMobileStore` (mobile), both created by `createTodoStore(adapter)`.
+- Desktop CSS: kebab-case classes in `apps/desktop/src/styles.css`.
+- Data IDs: `uid("task"|"list"|"step"|"dev")` from `@macrohard-todo/core`.

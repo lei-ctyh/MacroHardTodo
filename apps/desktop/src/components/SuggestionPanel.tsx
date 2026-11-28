@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useStore } from "../store/useStore";
-import { activeLists, type Task } from "../lib/model";
-import { myDaySuggestionGroups, stepProgress } from "../lib/views";
-import { splitLeadingEmoji } from "../lib/emoji";
-import { dueDateLabel, todayISO } from "../lib/dates";
+import { activeLists, type Task } from "@macrohard-todo/core";
+import { myDaySuggestionGroups, stepProgress } from "@macrohard-todo/core";
+import { splitLeadingEmoji } from "@macrohard-todo/core";
+import { dueDateLabel, todayISO } from "@macrohard-todo/core";
 import { CloseIcon, PlusIcon } from "./icons";
 
 export function SuggestionPanel({

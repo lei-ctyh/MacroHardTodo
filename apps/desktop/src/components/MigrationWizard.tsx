@@ -6,7 +6,7 @@ import {
   type GraphListRaw,
   type GraphTaskRaw,
   type ImportStats,
-} from "../lib/graphImport";
+} from "@macrohard-todo/core";
 import { useStore } from "../store/useStore";
 import { Modal } from "./Modal";
 import {

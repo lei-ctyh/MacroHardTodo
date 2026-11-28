@@ -6,7 +6,9 @@
 
 ## Overview
 
-A single Zustand store (`src/store/useStore.ts`) owns the whole application document. The persisted unit is one JSON document (`DB`) written by a Rust command; the same document is the sync unit for WebDAV.
+A single Zustand store factory (`packages/core/src/store.ts` → `createTodoStore(adapter)`) owns the whole application document across both desktop (`apps/desktop/src/store/useStore.ts`) and mobile (`apps/mobile/src/store/useMobileStore.ts`). The persisted unit is one JSON document (`DB`) written via `PlatformAdapter.saveDb`; the same document is the sync unit for WebDAV.
+
+After every successful `saveDb`, the store invokes the optional `adapter.onDbSaved?.(db)` hook (used on mobile to write a lightweight `widget-snapshot.json` via `buildMyDayWidgetSnapshot(db)` for home-screen widgets).
 
 ```ts
 type DB = {
