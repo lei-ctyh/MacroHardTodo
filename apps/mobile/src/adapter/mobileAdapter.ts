@@ -1,0 +1,210 @@
+import * as FileSystem from "expo-file-system/legacy";
+import * as Haptics from "expo-haptics";
+import * as SecureStore from "expo-secure-store";
+import {
+  buildMyDayWidgetSnapshot,
+  todayISO,
+  uid,
+  type Attachment,
+  type DB,
+  type PlatformAdapter,
+} from "@macrohard-todo/core";
+import { mobileCryptoDecrypt, mobileCryptoEncrypt } from "./mobileCrypto";
+import {
+  mobileWebdavDownload,
+  mobileWebdavDownloadBinary,
+  mobileWebdavMkcol,
+  mobileWebdavTest,
+  mobileWebdavUpload,
+  mobileWebdavUploadBinary,
+} from "./mobileWebdav";
+
+const ROOT_DIR = `${FileSystem.documentDirectory ?? ""}macrohard-todo/`;
+const DB_PATH = `${ROOT_DIR}todo-data.json`;
+const KV_PATH = `${ROOT_DIR}kv.json`;
+const BACKUPS_DIR = `${ROOT_DIR}backups/`;
+const ATTACHMENTS_DIR = `${ROOT_DIR}attachments/`;
+const WIDGET_SNAPSHOT_PATH = `${ROOT_DIR}widget-snapshot.json`;
+
+let kvCache: Record<string, string> | null = null;
+
+async function ensureDirs(): Promise<void> {
+  for (const dir of [ROOT_DIR, BACKUPS_DIR, ATTACHMENTS_DIR]) {
+    const info = await FileSystem.getInfoAsync(dir);
+    if (!info.exists) {
+      await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+    }
+  }
+}
+
+async function readKvStore(): Promise<Record<string, string>> {
+  if (kvCache) return kvCache;
+  try {
+    const info = await FileSystem.getInfoAsync(KV_PATH);
+    if (info.exists) {
+      const text = await FileSystem.readAsStringAsync(KV_PATH);
+      kvCache = JSON.parse(text) as Record<string, string>;
+      return kvCache;
+    }
+  } catch {
+    /* ignore */
+  }
+  kvCache = {};
+  return kvCache;
+}
+
+function safeAttachmentUri(relPath: string): string {
+  if (relPath.includes("..") || !relPath.startsWith("attachments/")) {
+    throw new Error("非法的附件路径");
+  }
+  return `${ROOT_DIR}${relPath}`;
+}
+
+function guessMime(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  switch (ext) {
+    case "png":
+      return "image/png";
+    case "jpg":
+    case "jpeg":
+      return "image/jpeg";
+    case "webp":
+      return "image/webp";
+    case "pdf":
+      return "application/pdf";
+    case "txt":
+    case "md":
+      return "text/plain";
+    default:
+      return "application/octet-stream";
+  }
+}
+
+export const mobileAdapter: PlatformAdapter = {
+  loadDb: async () => {
+    await ensureDirs();
+    const info = await FileSystem.getInfoAsync(DB_PATH);
+    if (!info.exists) {
+      return { db: null, path: DB_PATH, warning: null };
+    }
+    const text = await FileSystem.readAsStringAsync(DB_PATH);
+    try {
+      return { db: JSON.parse(text) as DB, path: DB_PATH, warning: null };
+    } catch (err) {
+      const corruptPath = `${ROOT_DIR}todo-data.corrupt-${Date.now()}.json`;
+      await FileSystem.copyAsync({ from: DB_PATH, to: corruptPath }).catch(() => {});
+      return {
+        db: null,
+        path: DB_PATH,
+        warning: `数据文件解析失败（${String(err)}），已自动备份。`,
+      };
+    }
+  },
+
+  saveDb: async (db) => {
+    await ensureDirs();
+    const backupTarget = `${BACKUPS_DIR}todo-${todayISO()}.json`;
+    const dbInfo = await FileSystem.getInfoAsync(DB_PATH);
+    const backupInfo = await FileSystem.getInfoAsync(backupTarget);
+    if (dbInfo.exists && !backupInfo.exists) {
+      await FileSystem.copyAsync({ from: DB_PATH, to: backupTarget }).catch(() => {});
+    }
+    const tmpPath = `${DB_PATH}.tmp`;
+    await FileSystem.writeAsStringAsync(tmpPath, JSON.stringify(db));
+    await FileSystem.moveAsync({ from: tmpPath, to: DB_PATH });
+  },
+
+  exportData: async (path, content) => {
+    await FileSystem.writeAsStringAsync(path, content);
+  },
+
+  importData: async (path) => FileSystem.readAsStringAsync(path),
+
+  attachmentAdd: async (srcPath): Promise<Attachment> => {
+    await ensureDirs();
+    const name = srcPath.split("/").pop() || "file";
+    const extMatch = /\.[^.]+$/.exec(name);
+    const ext = extMatch ? extMatch[0] : "";
+    const id = uid("att");
+    const relPath = `attachments/${id}${ext}`;
+    const dest = safeAttachmentUri(relPath);
+    await FileSystem.copyAsync({ from: srcPath, to: dest });
+    const stat = await FileSystem.getInfoAsync(dest);
+    return {
+      id,
+      name,
+      size: stat.exists && "size" in stat ? (stat.size ?? 0) : 0,
+      mime: guessMime(name),
+      relPath,
+      updatedAt: Date.now(),
+    };
+  },
+
+  attachmentRead: async (relPath) =>
+    FileSystem.readAsStringAsync(safeAttachmentUri(relPath), {
+      encoding: FileSystem.EncodingType.Base64,
+    }),
+
+  attachmentSave: async (relPath, base64) => {
+    await ensureDirs();
+    await FileSystem.writeAsStringAsync(safeAttachmentUri(relPath), base64, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  },
+
+  attachmentExists: async (relPath) => {
+    const info = await FileSystem.getInfoAsync(safeAttachmentUri(relPath));
+    return info.exists;
+  },
+
+  attachmentDelete: async (relPath) => {
+    const uri = safeAttachmentUri(relPath);
+    const info = await FileSystem.getInfoAsync(uri);
+    if (info.exists) await FileSystem.deleteAsync(uri, { idempotent: true });
+  },
+
+  attachmentReveal: async () => {
+    /* Phase 3 接入 expo-sharing / 原生预览 */
+  },
+
+  secretSet: (key, value) => SecureStore.setItemAsync(key, value),
+  secretGet: (key) => SecureStore.getItemAsync(key),
+  secretDelete: (key) => SecureStore.deleteItemAsync(key),
+
+  cryptoEncrypt: (passphrase, plaintext) => mobileCryptoEncrypt(passphrase, plaintext),
+  cryptoDecrypt: (passphrase, payload) => mobileCryptoDecrypt(passphrase, payload),
+
+  webdavTest: mobileWebdavTest,
+  webdavDownload: mobileWebdavDownload,
+  webdavUpload: mobileWebdavUpload,
+  webdavMkcol: mobileWebdavMkcol,
+  webdavUploadBinary: mobileWebdavUploadBinary,
+  webdavDownloadBinary: mobileWebdavDownloadBinary,
+
+  kvGet: async (key) => {
+    const kv = await readKvStore();
+    return kv[key] ?? null;
+  },
+  kvSet: async (key, value) => {
+    await ensureDirs();
+    const kv = await readKvStore();
+    kv[key] = value;
+    await FileSystem.writeAsStringAsync(KV_PATH, JSON.stringify(kv));
+  },
+
+  playCompletionSound: () => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+      () => {},
+    );
+  },
+
+  onDbSaved: async (db) => {
+    const snapshot = buildMyDayWidgetSnapshot(db);
+    await ensureDirs();
+    await FileSystem.writeAsStringAsync(
+      WIDGET_SNAPSHOT_PATH,
+      JSON.stringify(snapshot),
+    );
+    // Phase 4: 在此处同步写入 iOS App Group / Android SharedPreferences 并触发小组件刷新
+  },
+};
