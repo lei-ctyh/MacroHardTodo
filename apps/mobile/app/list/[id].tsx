@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,17 +11,22 @@ import {
   Text,
   TextInput,
   View,
+  type ImageSourcePropType,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  ArrowUp,
+  Calendar,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   MoreHorizontal,
   Plus,
   SlidersHorizontal,
+  Star,
+  Sun,
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
@@ -28,10 +34,13 @@ import {
   activeLists,
   completedTasksForView,
   defaultCollapsedSections,
+  dueDateLabel,
   listById,
   parseGradientStops,
+  resolveThemeBackgroundWith,
   sectionsForView,
   smartTheme,
+  smartThemeKey,
   sortTasks,
   tasksForView,
   themeAccent,
@@ -43,9 +52,13 @@ import {
   type Task,
   type View as TodoView,
 } from "@macrohard-todo/core";
+import { mobileAdapter } from "../../src/adapter/mobileAdapter";
+import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { SwipeableTaskCard } from "../../src/components/SwipeableTaskCard";
+import { ViewMenuSheet } from "../../src/components/ViewMenuSheet";
 import { useMobileStore } from "../../src/store/useMobileStore";
+import { PRESET_BACKGROUNDS } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
 
 const SMART_TITLES: Record<SmartViewId, string> = {
@@ -99,10 +112,24 @@ export default function TaskListScreen() {
   const setMyDay = useMobileStore((s) => s.setMyDay);
   const deleteTask = useMobileStore((s) => s.deleteTask);
   const toggleSection = useMobileStore((s) => s.toggleSection);
+  const setSort = useMobileStore((s) => s.setSort);
+  const setListTheme = useMobileStore((s) => s.setListTheme);
+  const setShared = useMobileStore((s) => s.setShared);
+  const renameList = useMobileStore((s) => s.renameList);
+  const deleteList = useMobileStore((s) => s.deleteList);
+  const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
 
   const [quickTitle, setQuickTitle] = useState("");
+  const [quickFocused, setQuickFocused] = useState(false);
+  const [quickMyDay, setQuickMyDay] = useState(false);
+  const [quickImportant, setQuickImportant] = useState(false);
+  const [quickDueDate, setQuickDueDate] = useState<string | undefined>(undefined);
+  const [quickDuePickerOpen, setQuickDuePickerOpen] = useState(false);
+
   const [plannedFilter, setPlannedFilter] = useState<"all" | PlannedBucketKey>("all");
   const [moveTarget, setMoveTarget] = useState<Task | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [customImageUri, setCustomImageUri] = useState<string | undefined>(undefined);
 
   const view = useMemo(() => parseViewParam(String(id ?? "smart:myday")), [id]);
   const vKey = viewKey(view);
@@ -112,7 +139,50 @@ export default function TaskListScreen() {
   const theme: ListTheme | undefined =
     view.type === "smart" ? smartTheme(db, view.id) : list?.theme;
 
+  // 切换视图时重置快速添加默认属性
+  useEffect(() => {
+    setQuickMyDay(view.type === "smart" && view.id === "myday");
+    setQuickImportant(view.type === "smart" && view.id === "important");
+    setQuickDueDate(view.type === "smart" && view.id === "planned" ? todayISO() : undefined);
+  }, [view]);
+
+  // 解析 PC 端同步过来的自定义图片壁纸
+  useEffect(() => {
+    let active = true;
+    if (!theme?.image) {
+      setCustomImageUri(undefined);
+      return;
+    }
+    void resolveThemeBackgroundWith(theme, ensureAttachment, (relPath) =>
+      mobileAdapter.attachmentRead(relPath),
+    ).then((uri) => {
+      if (active) setCustomImageUri(uri);
+    });
+    return () => {
+      active = false;
+    };
+  }, [theme, ensureAttachment]);
+
+  const wallpaperSource: ImageSourcePropType | undefined = useMemo(() => {
+    if (theme?.preset && PRESET_BACKGROUNDS[theme.preset]) {
+      return PRESET_BACKGROUNDS[theme.preset];
+    }
+    if (customImageUri) {
+      return { uri: customImageUri };
+    }
+    return undefined;
+  }, [theme?.preset, customImageUri]);
+
   const visual = useMemo(() => {
+    if (wallpaperSource) {
+      return {
+        colors: ["#1e293b", "#0f172a"] as [string, string],
+        light: false,
+        accent: palette.dark
+          ? (themeAccent(theme)?.darkBase ?? "#94a1ac")
+          : (themeAccent(theme)?.base ?? "#687681"),
+      };
+    }
     if (palette.dark) {
       return {
         colors: ["#1a1a1d", "#1f1f22"] as [string, string],
@@ -137,11 +207,11 @@ export default function TaskListScreen() {
       light: false,
       accent: "#2564cf",
     };
-  }, [palette.dark, palette.accent, theme, view]);
+  }, [wallpaperSource, palette.dark, palette.accent, theme, view]);
 
   const headerFg = visual.light ? visual.accent : "#ffffff";
-  const pillBg = visual.light ? "rgba(0,0,0,0.08)" : "rgba(0,0,0,0.22)";
-  const addBarBg = visual.light ? "rgba(0,0,0,0.07)" : "rgba(0,0,0,0.28)";
+  const pillBg = visual.light ? "rgba(0,0,0,0.08)" : "rgba(0,0,0,0.28)";
+  const addBarBg = visual.light ? "rgba(0,0,0,0.08)" : "rgba(0,0,0,0.34)";
 
   const listNames = useMemo(
     () => new Map(activeLists(db).map((l) => [l.id, l.name])),
@@ -155,7 +225,6 @@ export default function TaskListScreen() {
     [db.settings.collapsedSections, vKey],
   );
 
-  // 底部可折叠“已完成”区
   const completedInList = useMemo(
     () => completedTasksForView(db, view),
     [db, view],
@@ -168,9 +237,9 @@ export default function TaskListScreen() {
     addTask({
       listId: targetListId,
       title: trimmed,
-      myDay: view.type === "smart" && view.id === "myday",
-      importance: view.type === "smart" && view.id === "important" ? "high" : "normal",
-      dueDate: view.type === "smart" && view.id === "planned" ? todayISO() : undefined,
+      myDay: quickMyDay,
+      importance: quickImportant ? "high" : "normal",
+      dueDate: quickDueDate,
     });
     setQuickTitle("");
   };
@@ -184,6 +253,14 @@ export default function TaskListScreen() {
       { text: "取消", style: "cancel" },
       { text: "删除", style: "destructive", onPress: () => deleteTask(task.id) },
     ]);
+  };
+
+  const handleSelectTheme = (nextTheme: ListTheme | undefined) => {
+    if (view.type === "list") {
+      setListTheme(view.id, nextTheme);
+    } else {
+      setShared(smartThemeKey(view.id), nextTheme ?? null);
+    }
   };
 
   const renderTask = (task: Task) => (
@@ -218,162 +295,294 @@ export default function TaskListScreen() {
     return sections;
   }, [sections, view, plannedFilter]);
 
-  return (
-    <LinearGradient colors={visual.colors} style={styles.gradient}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        {/* 顶部导航 */}
-        <View style={[styles.headerBar, { paddingTop: insets.top + 8 }]}>
-          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
-            <ChevronLeft size={24} color={headerFg} />
-            <Text style={[styles.backText, { color: headerFg }]}>列表</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push("/settings")}
-            hitSlop={10}
-            accessibilityLabel="更多选项"
-          >
-            <MoreHorizontal size={22} color={headerFg} />
-          </Pressable>
-        </View>
+  const content = (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      {/* 顶部导航 */}
+      <View style={[styles.headerBar, { paddingTop: insets.top + 8 }]}>
+        <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
+          <ChevronLeft size={24} color={headerFg} />
+          <Text style={[styles.backText, { color: headerFg }]}>列表</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setMenuOpen(true)}
+          hitSlop={10}
+          accessibilityLabel="视图选项"
+        >
+          <MoreHorizontal size={22} color={headerFg} />
+        </Pressable>
+      </View>
 
-        <View style={styles.titleArea}>
-          <Text style={[styles.title, { color: headerFg }]}>{title}</Text>
-          {view.type === "smart" && view.id === "planned" ? (
+      <View style={styles.titleArea}>
+        <Text style={[styles.title, { color: headerFg }]}>{title}</Text>
+        {view.type === "smart" && view.id === "planned" ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {PLANNED_FILTERS.map((f) => {
+              const active = plannedFilter === f.key;
+              return (
+                <Pressable
+                  key={f.key}
+                  style={[
+                    styles.filterPill,
+                    { backgroundColor: active ? visual.accent : pillBg },
+                  ]}
+                  onPress={() => setPlannedFilter(f.key)}
+                >
+                  {f.key === "all" ? (
+                    <SlidersHorizontal
+                      size={13}
+                      color={active ? "#ffffff" : headerFg}
+                    />
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.filterText,
+                      { color: active ? "#ffffff" : headerFg },
+                    ]}
+                  >
+                    {f.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+      </View>
+
+      {/* 任务滚动区 */}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={sync.running}
+            onRefresh={() => void syncNow()}
+            tintColor={headerFg}
+          />
+        }
+      >
+        {visibleSections
+          ? visibleSections.map((section) => {
+              const isCollapsed = collapsed.has(section.key);
+              return (
+                <View key={section.key} style={styles.sectionBlock}>
+                  <Pressable
+                    style={[styles.sectionPill, { backgroundColor: pillBg }]}
+                    onPress={() => toggleSection(vKey, section.key)}
+                  >
+                    {isCollapsed ? (
+                      <ChevronRight size={15} color={headerFg} />
+                    ) : (
+                      <ChevronDown size={15} color={headerFg} />
+                    )}
+                    <Text style={[styles.sectionTitle, { color: headerFg }]}>
+                      {section.title}
+                    </Text>
+                    <Text style={[styles.sectionCount, { color: headerFg }]}>
+                      {section.tasks.length}
+                    </Text>
+                  </Pressable>
+                  {!isCollapsed ? section.tasks.map(renderTask) : null}
+                </View>
+              );
+            })
+          : tasks.map(renderTask)}
+
+        {completedInList.length > 0 ? (
+          <View style={styles.sectionBlock}>
+            <Pressable
+              style={[styles.sectionPill, { backgroundColor: pillBg }]}
+              onPress={() => toggleSection(vKey, "completed")}
+            >
+              {collapsed.has("completed") ? (
+                <ChevronRight size={15} color={headerFg} />
+              ) : (
+                <ChevronDown size={15} color={headerFg} />
+              )}
+              <Text style={[styles.sectionTitle, { color: headerFg }]}>
+                已完成 {completedInList.length}
+              </Text>
+            </Pressable>
+            {!collapsed.has("completed") ? completedInList.map(renderTask) : null}
+          </View>
+        ) : null}
+      </ScrollView>
+
+      {/* 固定底部快速添加条 + 键盘上方快捷属性胶囊（已完成视图除外） */}
+      {!(view.type === "smart" && view.id === "completed") ? (
+        <View
+          style={[
+            styles.addBarWrap,
+            { paddingBottom: quickFocused ? 8 : Math.max(insets.bottom, 12) },
+          ]}
+        >
+          {quickFocused ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterRow}
+              keyboardShouldPersistTaps="always"
+              contentContainerStyle={styles.quickAttrRow}
             >
-              {PLANNED_FILTERS.map((f) => {
-                const active = plannedFilter === f.key;
-                return (
-                  <Pressable
-                    key={f.key}
-                    style={[
-                      styles.filterPill,
-                      { backgroundColor: active ? visual.accent : pillBg },
-                    ]}
-                    onPress={() => setPlannedFilter(f.key)}
-                  >
-                    {f.key === "all" ? (
-                      <SlidersHorizontal
-                        size={13}
-                        color={active ? "#ffffff" : headerFg}
-                      />
-                    ) : null}
-                    <Text
-                      style={[
-                        styles.filterText,
-                        { color: active ? "#ffffff" : headerFg },
-                      ]}
-                    >
-                      {f.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          ) : null}
-        </View>
-
-        {/* 任务滚动区 */}
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={sync.running}
-              onRefresh={() => void syncNow()}
-              tintColor={headerFg}
-            />
-          }
-        >
-          {visibleSections
-            ? visibleSections.map((section) => {
-                const isCollapsed = collapsed.has(section.key);
-                return (
-                  <View key={section.key} style={styles.sectionBlock}>
-                    <Pressable
-                      style={[styles.sectionPill, { backgroundColor: pillBg }]}
-                      onPress={() => toggleSection(vKey, section.key)}
-                    >
-                      {isCollapsed ? (
-                        <ChevronRight size={15} color={headerFg} />
-                      ) : (
-                        <ChevronDown size={15} color={headerFg} />
-                      )}
-                      <Text style={[styles.sectionTitle, { color: headerFg }]}>
-                        {section.title}
-                      </Text>
-                      <Text style={[styles.sectionCount, { color: headerFg }]}>
-                        {section.tasks.length}
-                      </Text>
-                    </Pressable>
-                    {!isCollapsed ? section.tasks.map(renderTask) : null}
-                  </View>
-                );
-              })
-            : tasks.map(renderTask)}
-
-          {completedInList.length > 0 ? (
-            <View style={styles.sectionBlock}>
               <Pressable
-                style={[styles.sectionPill, { backgroundColor: pillBg }]}
-                onPress={() => toggleSection(vKey, "completed")}
+                style={[
+                  styles.quickAttrPill,
+                  { backgroundColor: quickMyDay ? visual.accent : pillBg },
+                ]}
+                onPress={() => setQuickMyDay((v) => !v)}
               >
-                {collapsed.has("completed") ? (
-                  <ChevronRight size={15} color={headerFg} />
-                ) : (
-                  <ChevronDown size={15} color={headerFg} />
-                )}
-                <Text style={[styles.sectionTitle, { color: headerFg }]}>
-                  已完成 {completedInList.length}
+                <Sun size={14} color={quickMyDay ? "#ffffff" : headerFg} />
+                <Text
+                  style={[
+                    styles.quickAttrText,
+                    { color: quickMyDay ? "#ffffff" : headerFg },
+                  ]}
+                >
+                  我的一天
                 </Text>
               </Pressable>
-              {!collapsed.has("completed") ? completedInList.map(renderTask) : null}
-            </View>
+
+              <Pressable
+                style={[
+                  styles.quickAttrPill,
+                  { backgroundColor: quickImportant ? visual.accent : pillBg },
+                ]}
+                onPress={() => setQuickImportant((v) => !v)}
+              >
+                <Star
+                  size={14}
+                  color={quickImportant ? "#ffffff" : headerFg}
+                  fill={quickImportant ? "#ffffff" : "transparent"}
+                />
+                <Text
+                  style={[
+                    styles.quickAttrText,
+                    { color: quickImportant ? "#ffffff" : headerFg },
+                  ]}
+                >
+                  重要
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.quickAttrPill,
+                  { backgroundColor: quickDueDate ? visual.accent : pillBg },
+                ]}
+                onPress={() => setQuickDuePickerOpen(true)}
+              >
+                <Calendar size={14} color={quickDueDate ? "#ffffff" : headerFg} />
+                <Text
+                  style={[
+                    styles.quickAttrText,
+                    { color: quickDueDate ? "#ffffff" : headerFg },
+                  ]}
+                >
+                  {quickDueDate ? dueDateLabel(quickDueDate) : "截止日期"}
+                </Text>
+              </Pressable>
+            </ScrollView>
           ) : null}
-        </ScrollView>
 
-        {/* 固定底部快速添加条（已完成视图除外） */}
-        {!(view.type === "smart" && view.id === "completed") ? (
-          <View
-            style={[
-              styles.addBarWrap,
-              { paddingBottom: Math.max(insets.bottom, 12) },
-            ]}
-          >
-            <View style={[styles.addBar, { backgroundColor: addBarBg }]}>
-              <Plus size={22} color={headerFg} />
-              <TextInput
-                value={quickTitle}
-                onChangeText={setQuickTitle}
-                placeholder="添加任务"
-                placeholderTextColor={
-                  visual.light ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.8)"
-                }
-                returnKeyType="done"
-                onSubmitEditing={handleQuickAdd}
-                style={[styles.addInput, { color: headerFg }]}
-              />
-            </View>
+          <View style={[styles.addBar, { backgroundColor: addBarBg }]}>
+            <Plus size={22} color={headerFg} />
+            <TextInput
+              value={quickTitle}
+              onChangeText={setQuickTitle}
+              onFocus={() => setQuickFocused(true)}
+              onBlur={() => setQuickFocused(false)}
+              placeholder="添加任务"
+              placeholderTextColor={
+                visual.light ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.82)"
+              }
+              returnKeyType="done"
+              blurOnSubmit={false}
+              onSubmitEditing={handleQuickAdd}
+              style={[styles.addInput, { color: headerFg }]}
+            />
+            {quickTitle.trim() ? (
+              <Pressable
+                style={[styles.sendBtn, { backgroundColor: visual.accent }]}
+                onPress={handleQuickAdd}
+                accessibilityLabel="提交任务"
+              >
+                <ArrowUp size={16} color="#ffffff" strokeWidth={2.5} />
+              </Pressable>
+            ) : null}
           </View>
-        ) : null}
+        </View>
+      ) : null}
 
-        <MoveToListSheet
-          task={moveTarget}
-          onClose={() => setMoveTarget(null)}
-        />
-      </KeyboardAvoidingView>
+      <MoveToListSheet task={moveTarget} onClose={() => setMoveTarget(null)} />
+      <ViewMenuSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={title}
+        isCustomList={view.type === "list"}
+        listId={view.type === "list" ? view.id : undefined}
+        currentSort={sort}
+        currentTheme={theme}
+        onSelectSort={(nextSort) => setSort(vKey, nextSort)}
+        onSelectTheme={handleSelectTheme}
+        onRenameList={(name) => {
+          if (view.type === "list") renameList(view.id, name);
+        }}
+        onDeleteList={() => {
+          if (view.type === "list") {
+            deleteList(view.id);
+            router.back();
+          }
+        }}
+      />
+      <DatePickerSheet
+        visible={quickDuePickerOpen}
+        value={quickDueDate}
+        weekStartsOn={db.settings.weekStartsOn}
+        onClose={() => setQuickDuePickerOpen(false)}
+        onConfirm={(d) => setQuickDueDate(d)}
+      />
+    </KeyboardAvoidingView>
+  );
+
+  if (wallpaperSource) {
+    return (
+      <ImageBackground
+        source={wallpaperSource}
+        resizeMode="cover"
+        style={styles.gradient}
+      >
+        <View
+          style={[
+            styles.scrim,
+            {
+              backgroundColor: palette.dark
+                ? "rgba(12, 14, 18, 0.56)"
+                : "rgba(12, 16, 24, 0.24)",
+            },
+          ]}
+        >
+          {content}
+        </View>
+      </ImageBackground>
+    );
+  }
+
+  return (
+    <LinearGradient colors={visual.colors} style={styles.gradient}>
+      {content}
     </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   gradient: { flex: 1 },
+  scrim: { flex: 1 },
   headerBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -444,7 +653,25 @@ const styles = StyleSheet.create({
   },
   addBarWrap: {
     paddingHorizontal: 10,
-    paddingTop: 8,
+    paddingTop: 6,
+    gap: 8,
+  },
+  quickAttrRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  quickAttrPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  quickAttrText: {
+    fontSize: 13,
+    fontWeight: "500",
   },
   addBar: {
     flexDirection: "row",
@@ -452,11 +679,18 @@ const styles = StyleSheet.create({
     gap: 12,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
   addInput: {
     flex: 1,
     fontSize: 16,
     padding: 0,
+  },
+  sendBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

@@ -17,11 +17,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Cloud,
   FolderPlus,
   Home,
   Infinity as InfinityIcon,
   ListTodo,
   Plus,
+  RefreshCw,
   Search,
   Star,
   Sun,
@@ -78,11 +80,20 @@ export default function ListsHomeScreen() {
   const sync = useMobileStore((s) => s.sync);
   const syncNow = useMobileStore((s) => s.syncNow);
   const addList = useMobileStore((s) => s.addList);
+  const renameList = useMobileStore((s) => s.renameList);
+  const deleteList = useMobileStore((s) => s.deleteList);
   const addGroup = useMobileStore((s) => s.addGroup);
+  const renameGroup = useMobileStore((s) => s.renameGroup);
+  const deleteGroup = useMobileStore((s) => s.deleteGroup);
   const toggleGroupCollapsed = useMobileStore((s) => s.toggleGroupCollapsed);
 
   const [createKind, setCreateKind] = useState<"list" | "group" | null>(null);
   const [draftName, setDraftName] = useState("");
+  const [editingTarget, setEditingTarget] = useState<{
+    kind: "list" | "group";
+    id: string;
+    name: string;
+  } | null>(null);
 
   const profile = useMemo(() => profileDisplay(db.settings), [db.settings]);
   const counts = useMemo(() => smartCounts(db), [db]);
@@ -124,6 +135,16 @@ export default function ListsHomeScreen() {
   const handleCreateSubmit = () => {
     const trimmed = draftName.trim();
     if (!trimmed) return;
+    if (editingTarget) {
+      if (editingTarget.kind === "list") {
+        renameList(editingTarget.id, trimmed);
+      } else {
+        renameGroup(editingTarget.id, trimmed);
+      }
+      setEditingTarget(null);
+      setDraftName("");
+      return;
+    }
     if (createKind === "list") {
       const id = addList(trimmed);
       setCreateKind(null);
@@ -134,6 +155,38 @@ export default function ListsHomeScreen() {
       setCreateKind(null);
       setDraftName("");
     }
+  };
+
+  const openManageItem = (kind: "list" | "group", id: string, name: string) => {
+    Alert.alert(name, kind === "list" ? "清单操作" : "分组操作", [
+      {
+        text: "重命名",
+        onPress: () => {
+          setDraftName(name);
+          setEditingTarget({ kind, id, name });
+        },
+      },
+      {
+        text: "删除",
+        style: "destructive",
+        onPress: () => {
+          const msg =
+            kind === "list"
+              ? `将删除清单“${name}”，其中任务会自动移动到默认「任务」清单。`
+              : `将删除分组“${name}”，分组下的清单会保留并移回未分组区域。`;
+          Alert.alert(kind === "list" ? "删除清单" : "删除分组", msg, [
+            { text: "取消", style: "cancel" },
+            {
+              text: "删除",
+              style: "destructive",
+              onPress: () =>
+                kind === "list" ? deleteList(id) : deleteGroup(id),
+            },
+          ]);
+        },
+      },
+      { text: "取消", style: "cancel" },
+    ]);
   };
 
   const handleRefresh = () => {
@@ -174,18 +227,49 @@ export default function ListsHomeScreen() {
               <Text style={[styles.syncHint, { color: palette.accent }]}>
                 正在同步…
               </Text>
+            ) : sync.error ? (
+              <Pressable onPress={() => router.push("/sync")} hitSlop={6}>
+                <Text style={[styles.syncHint, { color: palette.danger }]}>
+                  同步异常，点击查看
+                </Text>
+              </Pressable>
             ) : null}
           </View>
         </Pressable>
 
-        <Pressable
-          style={styles.searchBtn}
-          onPress={() => router.push("/search")}
-          hitSlop={10}
-          accessibilityLabel="搜索任务"
-        >
-          <Search size={22} color={palette.accent} />
-        </Pressable>
+        <View style={styles.topActions}>
+          <Pressable
+            style={styles.searchBtn}
+            onPress={() => {
+              if (!db.settings.webdavUrl || !db.settings.webdavUser) {
+                router.push("/sync");
+              } else if (!sync.running) {
+                void syncNow();
+              }
+            }}
+            onLongPress={() => router.push("/sync")}
+            hitSlop={10}
+            accessibilityLabel="同步或配置 WebDAV"
+          >
+            {db.settings.webdavUrl && db.settings.webdavUser ? (
+              <RefreshCw
+                size={20}
+                color={sync.error ? palette.danger : palette.accent}
+              />
+            ) : (
+              <Cloud size={21} color={palette.textSecondary} />
+            )}
+          </Pressable>
+
+          <Pressable
+            style={styles.searchBtn}
+            onPress={() => router.push("/search")}
+            hitSlop={10}
+            accessibilityLabel="搜索任务"
+          >
+            <Search size={22} color={palette.accent} />
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
@@ -256,6 +340,7 @@ export default function ListsHomeScreen() {
                   key={list.id}
                   style={styles.navRow}
                   onPress={() => router.push(`/list/list:${list.id}`)}
+                  onLongPress={() => openManageItem("list", list.id, list.name)}
                 >
                   <View style={styles.navLeft}>
                     {emoji ? (
@@ -285,6 +370,7 @@ export default function ListsHomeScreen() {
               <Pressable
                 style={styles.navRow}
                 onPress={() => toggleGroupCollapsed(group.id)}
+                onLongPress={() => openManageItem("group", group.id, group.name)}
               >
                 <View style={styles.navLeft}>
                   {isCollapsed ? (
@@ -313,6 +399,7 @@ export default function ListsHomeScreen() {
                         key={list.id}
                         style={[styles.navRow, styles.nestedRow]}
                         onPress={() => router.push(`/list/list:${list.id}`)}
+                        onLongPress={() => openManageItem("list", list.id, list.name)}
                       >
                         <View style={styles.navLeft}>
                           {emoji ? (
@@ -377,30 +464,44 @@ export default function ListsHomeScreen() {
         </Pressable>
       </View>
 
-      {/* 新建列表 / 分组弹窗 */}
+      {/* 新建 / 重命名 列表或分组弹窗 */}
       <Modal
-        visible={createKind !== null}
+        visible={createKind !== null || editingTarget !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setCreateKind(null)}
+        onRequestClose={() => {
+          setCreateKind(null);
+          setEditingTarget(null);
+        }}
       >
         <Pressable
           style={styles.modalBackdrop}
-          onPress={() => setCreateKind(null)}
+          onPress={() => {
+            setCreateKind(null);
+            setEditingTarget(null);
+          }}
         >
           <Pressable
             style={[styles.modalCard, { backgroundColor: palette.card }]}
             onPress={(e) => e.stopPropagation()}
           >
             <Text style={[styles.modalTitle, { color: palette.text }]}>
-              {createKind === "group" ? "新建分组" : "新建列表"}
+              {editingTarget
+                ? editingTarget.kind === "group"
+                  ? "重命名分组"
+                  : "重命名列表"
+                : createKind === "group"
+                  ? "新建分组"
+                  : "新建列表"}
             </Text>
             <TextInput
               autoFocus
               value={draftName}
               onChangeText={setDraftName}
               placeholder={
-                createKind === "group" ? "输入分组名称" : "输入列表名称（支持前置 Emoji）"
+                (editingTarget?.kind ?? createKind) === "group"
+                  ? "输入分组名称"
+                  : "输入列表名称（支持前置 Emoji）"
               }
               placeholderTextColor={palette.textMuted}
               onSubmitEditing={handleCreateSubmit}
@@ -410,7 +511,12 @@ export default function ListsHomeScreen() {
               ]}
             />
             <View style={styles.modalActions}>
-              <Pressable onPress={() => setCreateKind(null)}>
+              <Pressable
+                onPress={() => {
+                  setCreateKind(null);
+                  setEditingTarget(null);
+                }}
+              >
                 <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
                   取消
                 </Text>
@@ -423,7 +529,7 @@ export default function ListsHomeScreen() {
                     fontWeight: "600",
                   }}
                 >
-                  创建
+                  {editingTarget ? "保存" : "创建"}
                 </Text>
               </Pressable>
             </View>
@@ -465,7 +571,12 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   syncHint: {
-    fontSize: 11,
+    fontSize: 11.5,
+  },
+  topActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
   },
   searchBtn: {
     padding: 4,

@@ -1,16 +1,18 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight } from "lucide-react-native";
-import { profileDisplay } from "@macrohard-todo/core";
+import { formatTimestamp, profileDisplay } from "@macrohard-todo/core";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
@@ -27,6 +29,23 @@ export default function SettingsScreen() {
   const updateSettings = useMobileStore((s) => s.updateSettings);
 
   const profile = useMemo(() => profileDisplay(settings), [settings]);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [subDraft, setSubDraft] = useState("");
+
+  const openProfileEdit = () => {
+    setNameDraft(settings.profileName ?? "");
+    setSubDraft(settings.profileSubtitle ?? "");
+    setProfileModalOpen(true);
+  };
+
+  const saveProfile = () => {
+    updateSettings({
+      profileName: nameDraft.trim() || undefined,
+      profileSubtitle: subDraft.trim() || undefined,
+    });
+    setProfileModalOpen(false);
+  };
 
   const cycleTheme = () => {
     const order: ("system" | "light" | "dark")[] = ["system", "light", "dark"];
@@ -59,28 +78,35 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}>
-        {/* 顶部用户卡片 */}
+        {/* 顶部用户卡片（点击头像/名称可编辑本地资料） */}
         <View style={[styles.profileCard, { backgroundColor: palette.card }]}>
-          <View style={[styles.avatar, { backgroundColor: palette.accent }]}>
-            <Text style={styles.avatarText}>
-              {profile.name.slice(0, 1).toUpperCase()}
+          <Pressable style={styles.profileTap} onPress={openProfileEdit}>
+            <View style={[styles.avatar, { backgroundColor: palette.accent }]}>
+              <Text style={styles.avatarText}>
+                {profile.name.slice(0, 1).toUpperCase()}
+              </Text>
+            </View>
+            <Text style={[styles.profileName, { color: palette.text }]}>
+              {profile.name}
             </Text>
-          </View>
-          <Text style={[styles.profileName, { color: palette.text }]}>
-            {profile.name}
-          </Text>
-          {profile.subtitle ? (
             <Text style={[styles.profileSub, { color: palette.textSecondary }]}>
-              {profile.subtitle}
+              {profile.subtitle || "点击编辑个人资料"}
             </Text>
-          ) : null}
+          </Pressable>
 
           <Pressable
             style={[styles.manageBtn, { borderTopColor: palette.border }]}
             onPress={() => router.push("/sync")}
           >
             <Text style={[styles.manageText, { color: palette.accent }]}>
-              WebDAV 同步与加密
+              WebDAV 同步
+            </Text>
+            <Text style={[styles.manageSub, { color: palette.textSecondary }]}>
+              {settings.webdavUrl && settings.webdavUser
+                ? settings.lastSyncAt
+                  ? `已连接 · 上次同步 ${formatTimestamp(settings.lastSyncAt)}`
+                  : `已连接 · ${settings.webdavUser}`
+                : "未配置（支持坚果云 / Nextcloud / 群晖）"}
             </Text>
           </Pressable>
         </View>
@@ -190,6 +216,68 @@ export default function SettingsScreen() {
           />
         </View>
       </ScrollView>
+
+      {/* 编辑本地个人资料弹窗 */}
+      <Modal
+        visible={profileModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setProfileModalOpen(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setProfileModalOpen(false)}
+        >
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: palette.card }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <Text style={[styles.modalTitle, { color: palette.text }]}>
+              编辑个人资料
+            </Text>
+            <TextInput
+              autoFocus
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder="显示名称（留空默认 MacroHard Todo）"
+              placeholderTextColor={palette.textMuted}
+              style={[
+                styles.modalInput,
+                { color: palette.text, borderColor: palette.border },
+              ]}
+            />
+            <TextInput
+              value={subDraft}
+              onChangeText={setSubDraft}
+              placeholder="副标题 / 签名（留空显示 WebDAV 账号）"
+              placeholderTextColor={palette.textMuted}
+              onSubmitEditing={saveProfile}
+              style={[
+                styles.modalInput,
+                { color: palette.text, borderColor: palette.border },
+              ]}
+            />
+            <View style={styles.modalActions}>
+              <Pressable onPress={() => setProfileModalOpen(false)}>
+                <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
+                  取消
+                </Text>
+              </Pressable>
+              <Pressable onPress={saveProfile}>
+                <Text
+                  style={{
+                    color: palette.accent,
+                    fontSize: 15,
+                    fontWeight: "600",
+                  }}
+                >
+                  保存
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -251,6 +339,9 @@ const styles = StyleSheet.create({
     paddingTop: 22,
     marginBottom: 16,
   },
+  profileTap: {
+    alignItems: "center",
+  },
   avatar: {
     width: 72,
     height: 72,
@@ -282,6 +373,10 @@ const styles = StyleSheet.create({
   manageText: {
     fontSize: 16,
     fontWeight: "500",
+  },
+  manageSub: {
+    fontSize: 12.5,
+    marginTop: 4,
   },
   sectionHeader: {
     fontSize: 13,
@@ -317,5 +412,33 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+  },
+  modalCard: {
+    borderRadius: 14,
+    padding: 20,
+    gap: 12,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+  },
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 20,
+    marginTop: 4,
   },
 });

@@ -13,10 +13,12 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  ArrowUpRight,
   Bell,
   Calendar,
   Check,
   ChevronLeft,
+  FolderInput,
   Paperclip,
   Plus,
   Repeat,
@@ -26,16 +28,19 @@ import {
   X,
 } from "lucide-react-native";
 import {
-  addDaysISO,
-  dateToISO,
   describeRecurrence,
   dueLabel,
   isOverdue,
+  listById,
   nextOccurrenceOnOrAfter,
   reminderLabel,
   taskById,
   todayISO,
 } from "@macrohard-todo/core";
+import { DatePickerSheet } from "../../src/components/DatePickerSheet";
+import { MoveToListSheet } from "../../src/components/MoveToListSheet";
+import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
+import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { usePalette } from "../../src/theme/colors";
 
@@ -49,12 +54,22 @@ export default function TaskDetailScreen() {
   const updateTask = useMobileStore((s) => s.updateTask);
   const setMyDay = useMobileStore((s) => s.setMyDay);
   const deleteTask = useMobileStore((s) => s.deleteTask);
+  const addTask = useMobileStore((s) => s.addTask);
   const addStep = useMobileStore((s) => s.addStep);
   const toggleStep = useMobileStore((s) => s.toggleStep);
   const deleteStep = useMobileStore((s) => s.deleteStep);
 
   const [stepDraft, setStepDraft] = useState("");
+  const [dueSheetOpen, setDueSheetOpen] = useState(false);
+  const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
+  const [repeatSheetOpen, setRepeatSheetOpen] = useState(false);
+  const [moveSheetOpen, setMoveSheetOpen] = useState(false);
+
   const task = useMemo(() => taskById(db, id ?? null), [db, id]);
+  const ownerList = useMemo(
+    () => (task ? listById(db, task.listId) : undefined),
+    [db, task],
+  );
 
   if (!task || task.deletedAt) {
     return (
@@ -90,82 +105,6 @@ export default function TaskDetailScreen() {
   const createdDate = new Date(task.createdAt);
   const createdLabel = `创建于 ${createdDate.getMonth() + 1}月${createdDate.getDate()}日 周${"日一二三四五六"[createdDate.getDay()]}`;
 
-  const handleQuickDue = () => {
-    Alert.alert("设置截止日期", undefined, [
-      { text: "今天", onPress: () => updateTask(task.id, { dueDate: today }) },
-      {
-        text: "明天",
-        onPress: () => updateTask(task.id, { dueDate: addDaysISO(today, 1) }),
-      },
-      {
-        text: "下周",
-        onPress: () => updateTask(task.id, { dueDate: addDaysISO(today, 7) }),
-      },
-      { text: "取消", style: "cancel" },
-    ]);
-  };
-
-  const handleQuickRepeat = () => {
-    Alert.alert("设置重复规则", undefined, [
-      {
-        text: "每天",
-        onPress: () =>
-          updateTask(task.id, {
-            recurrence: { freq: "daily", interval: 1 },
-            dueDate: task.dueDate ?? today,
-          }),
-      },
-      {
-        text: "工作日",
-        onPress: () =>
-          updateTask(task.id, {
-            recurrence: { freq: "weekly", interval: 1, byWeekday: [1, 2, 3, 4, 5] },
-            dueDate: task.dueDate ?? today,
-          }),
-      },
-      {
-        text: "每周",
-        onPress: () =>
-          updateTask(task.id, {
-            recurrence: { freq: "weekly", interval: 1 },
-            dueDate: task.dueDate ?? today,
-          }),
-      },
-      {
-        text: "每月",
-        onPress: () =>
-          updateTask(task.id, {
-            recurrence: { freq: "monthly", interval: 1 },
-            dueDate: task.dueDate ?? today,
-          }),
-      },
-      {
-        text: "每年",
-        onPress: () =>
-          updateTask(task.id, {
-            recurrence: { freq: "yearly", interval: 1 },
-            dueDate: task.dueDate ?? today,
-          }),
-      },
-      { text: "取消", style: "cancel" },
-    ]);
-  };
-
-  const handleQuickReminder = () => {
-    const in1h = Date.now() + 60 * 60 * 1000;
-    const tomorrow9 = new Date();
-    tomorrow9.setDate(tomorrow9.getDate() + 1);
-    tomorrow9.setHours(9, 0, 0, 0);
-    Alert.alert("提醒我", undefined, [
-      { text: "1 小时后", onPress: () => updateTask(task.id, { reminderAt: in1h }) },
-      {
-        text: "明天 09:00",
-        onPress: () => updateTask(task.id, { reminderAt: tomorrow9.getTime() }),
-      },
-      { text: "取消", style: "cancel" },
-    ]);
-  };
-
   const handleDelete = () => {
     const perform = () => {
       deleteTask(task.id);
@@ -188,6 +127,19 @@ export default function TaskDetailScreen() {
     setStepDraft("");
   };
 
+  const handlePromoteStep = (stepId: string, title: string) => {
+    Alert.alert("提升为任务", `将步骤“${title}”转为「${ownerList?.name ?? "任务"}」中的独立任务？`, [
+      { text: "取消", style: "cancel" },
+      {
+        text: "提升",
+        onPress: () => {
+          addTask({ listId: task.listId, title });
+          deleteStep(task.id, stepId);
+        },
+      },
+    ]);
+  };
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: palette.bg }]}
@@ -198,7 +150,7 @@ export default function TaskDetailScreen() {
         <Pressable style={styles.backRow} onPress={() => router.back()} hitSlop={10}>
           <ChevronLeft size={24} color={palette.accent} />
           <Text style={[styles.backText, { color: palette.accent }]}>
-            {from || "返回"}
+            {from || ownerList?.name || "返回"}
           </Text>
         </Pressable>
       </View>
@@ -250,7 +202,7 @@ export default function TaskDetailScreen() {
           </Pressable>
         </View>
 
-        {/* 步骤列表 */}
+        {/* 步骤列表（支持勾选、提升为任务、删除） */}
         {activeSteps.map((step) => (
           <View
             key={step.id}
@@ -280,7 +232,18 @@ export default function TaskDetailScreen() {
             >
               {step.title}
             </Text>
-            <Pressable onPress={() => deleteStep(task.id, step.id)} hitSlop={8}>
+            <Pressable
+              onPress={() => handlePromoteStep(step.id, step.title)}
+              hitSlop={8}
+              accessibilityLabel="提升为任务"
+            >
+              <ArrowUpRight size={16} color={palette.textMuted} />
+            </Pressable>
+            <Pressable
+              onPress={() => deleteStep(task.id, step.id)}
+              hitSlop={8}
+              accessibilityLabel="删除步骤"
+            >
               <X size={16} color={palette.textMuted} />
             </Pressable>
           </View>
@@ -324,7 +287,7 @@ export default function TaskDetailScreen() {
         {/* 提醒我 */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={handleQuickReminder}
+          onPress={() => setReminderSheetOpen(true)}
         >
           <Bell
             size={20}
@@ -351,7 +314,7 @@ export default function TaskDetailScreen() {
         {/* 截止日期 */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={handleQuickDue}
+          onPress={() => setDueSheetOpen(true)}
         >
           <Calendar
             size={20}
@@ -394,7 +357,7 @@ export default function TaskDetailScreen() {
         {/* 重复 */}
         <Pressable
           style={[styles.attrRow, { borderBottomColor: palette.border }]}
-          onPress={handleQuickRepeat}
+          onPress={() => setRepeatSheetOpen(true)}
         >
           <Repeat
             size={20}
@@ -418,7 +381,7 @@ export default function TaskDetailScreen() {
           ) : null}
         </Pressable>
 
-        {/* 逾期定期任务提示卡（与截图 1 保持一致） */}
+        {/* 逾期定期任务提示卡 */}
         {jumpTarget ? (
           <View style={[styles.warnCard, { backgroundColor: palette.warnBg }]}>
             <Text style={[styles.warnTitle, { color: palette.warnText }]}>
@@ -438,6 +401,17 @@ export default function TaskDetailScreen() {
             </Pressable>
           </View>
         ) : null}
+
+        {/* 所属清单（点击可移动到其他清单） */}
+        <Pressable
+          style={[styles.attrRow, { borderBottomColor: palette.border }]}
+          onPress={() => setMoveSheetOpen(true)}
+        >
+          <FolderInput size={20} color={palette.textSecondary} />
+          <Text style={[styles.attrText, { color: palette.textSecondary }]}>
+            清单：{ownerList?.name ?? "任务"}
+          </Text>
+        </Pressable>
 
         {/* 附件入口（Phase 3 接入原生文件/相册选择器） */}
         <View style={[styles.attrRow, { borderBottomColor: palette.border }]}>
@@ -480,6 +454,36 @@ export default function TaskDetailScreen() {
           <Trash2 size={20} color={palette.textSecondary} />
         </Pressable>
       </View>
+
+      <DatePickerSheet
+        visible={dueSheetOpen}
+        value={task.dueDate}
+        timeValue={task.dueTime}
+        weekStartsOn={db.settings.weekStartsOn}
+        onClose={() => setDueSheetOpen(false)}
+        onConfirm={(dueDate, dueTime) => updateTask(task.id, { dueDate, dueTime })}
+      />
+      <ReminderPickerSheet
+        visible={reminderSheetOpen}
+        value={task.reminderAt}
+        onClose={() => setReminderSheetOpen(false)}
+        onConfirm={(reminderAt) => updateTask(task.id, { reminderAt })}
+      />
+      <RepeatPickerSheet
+        visible={repeatSheetOpen}
+        value={task.recurrence}
+        onClose={() => setRepeatSheetOpen(false)}
+        onConfirm={(recurrence) =>
+          updateTask(task.id, {
+            recurrence,
+            dueDate: recurrence ? (task.dueDate ?? today) : task.dueDate,
+          })
+        }
+      />
+      <MoveToListSheet
+        task={moveSheetOpen ? task : null}
+        onClose={() => setMoveSheetOpen(false)}
+      />
     </KeyboardAvoidingView>
   );
 }
