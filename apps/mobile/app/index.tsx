@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   Alert,
+  Image,
   Modal,
   Pressable,
   RefreshControl,
@@ -15,22 +16,21 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Calendar,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Cloud,
+  Edit3,
+  FolderMinus,
   FolderPlus,
   Home,
   Infinity as InfinityIcon,
-  ListTodo,
   Plus,
   RefreshCw,
   Search,
   Star,
   Sun,
+  Trash2,
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
-  UNGROUPED_SECTION_KEY,
   activeGroups,
   activeLists,
   activeTasks,
@@ -38,11 +38,16 @@ import {
   listSections,
   profileDisplay,
   smartCounts,
-  splitLeadingEmoji,
+  type ListSection,
   type SmartViewId,
+  type TaskGroup,
   type ToggleableSmartViewId,
 } from "@macrohard-todo/core";
+import { ActionSheet } from "../src/components/ActionSheet";
+import { DraggableListSection } from "../src/components/DraggableListSection";
 import { useMobileStore } from "../src/store/useMobileStore";
+import { useAvatar } from "../src/hooks/useAvatar";
+import { APP_LOGO } from "../src/theme/backgrounds";
 import { usePalette } from "../src/theme/colors";
 
 const SMART_ITEMS: {
@@ -80,22 +85,26 @@ export default function ListsHomeScreen() {
   const sync = useMobileStore((s) => s.sync);
   const syncNow = useMobileStore((s) => s.syncNow);
   const addList = useMobileStore((s) => s.addList);
-  const renameList = useMobileStore((s) => s.renameList);
-  const deleteList = useMobileStore((s) => s.deleteList);
   const addGroup = useMobileStore((s) => s.addGroup);
   const renameGroup = useMobileStore((s) => s.renameGroup);
   const deleteGroup = useMobileStore((s) => s.deleteGroup);
+  const reorganizeLists = useMobileStore((s) => s.reorganizeLists);
   const toggleGroupCollapsed = useMobileStore((s) => s.toggleGroupCollapsed);
+  const { avatarUri } = useAvatar();
 
+  const [isDraggingList, setIsDraggingList] = useState(false);
   const [createKind, setCreateKind] = useState<"list" | "group" | null>(null);
+  const [createInGroupId, setCreateInGroupId] = useState<string | undefined>(
+    undefined,
+  );
   const [draftName, setDraftName] = useState("");
-  const [editingTarget, setEditingTarget] = useState<{
-    kind: "list" | "group";
-    id: string;
-    name: string;
+  const [editingGroup, setEditingGroup] = useState<TaskGroup | null>(null);
+  const [manageGroup, setManageGroup] = useState<{
+    group: TaskGroup;
+    hasLists: boolean;
   } | null>(null);
 
-  const profile = useMemo(() => profileDisplay(db.settings), [db.settings]);
+  const profile = useMemo(() => profileDisplay(db), [db]);
   const counts = useMemo(() => smartCounts(db), [db]);
 
   const listTaskCounts = useMemo(() => {
@@ -135,19 +144,20 @@ export default function ListsHomeScreen() {
   const handleCreateSubmit = () => {
     const trimmed = draftName.trim();
     if (!trimmed) return;
-    if (editingTarget) {
-      if (editingTarget.kind === "list") {
-        renameList(editingTarget.id, trimmed);
-      } else {
-        renameGroup(editingTarget.id, trimmed);
-      }
-      setEditingTarget(null);
+    if (editingGroup) {
+      renameGroup(editingGroup.id, trimmed);
+      setEditingGroup(null);
       setDraftName("");
       return;
     }
     if (createKind === "list") {
-      const id = addList(trimmed);
+      const targetGroup = createInGroupId;
+      const id = addList(trimmed, targetGroup);
+      if (targetGroup && collapsed.has(targetGroup)) {
+        toggleGroupCollapsed(targetGroup);
+      }
       setCreateKind(null);
+      setCreateInGroupId(undefined);
       setDraftName("");
       if (id) router.push(`/list/list:${id}`);
     } else if (createKind === "group") {
@@ -157,35 +167,29 @@ export default function ListsHomeScreen() {
     }
   };
 
-  const openManageItem = (kind: "list" | "group", id: string, name: string) => {
-    Alert.alert(name, kind === "list" ? "清单操作" : "分组操作", [
-      {
-        text: "重命名",
-        onPress: () => {
-          setDraftName(name);
-          setEditingTarget({ kind, id, name });
-        },
-      },
+  const handleReorder = (nextSections: ListSection[], expandGroupId?: string) => {
+    const entries = nextSections.flatMap((section) =>
+      section.ids.map((listId) => ({ id: listId, groupId: section.groupId })),
+    );
+    reorganizeLists(entries);
+    if (expandGroupId && collapsed.has(expandGroupId)) {
+      toggleGroupCollapsed(expandGroupId);
+    }
+  };
+
+  const confirmDeleteGroup = (group: TaskGroup, hasLists: boolean) => {
+    // 非空分组「取消分组列表」与 PC 端一致，不破坏任何列表，直接执行
+    if (hasLists || !db.settings.confirmBeforeDelete) {
+      deleteGroup(group.id);
+      return;
+    }
+    Alert.alert("删除分组", `将删除空分组“${group.name}”？`, [
+      { text: "取消", style: "cancel" },
       {
         text: "删除",
         style: "destructive",
-        onPress: () => {
-          const msg =
-            kind === "list"
-              ? `将删除清单“${name}”，其中任务会自动移动到默认「任务」清单。`
-              : `将删除分组“${name}”，分组下的清单会保留并移回未分组区域。`;
-          Alert.alert(kind === "list" ? "删除清单" : "删除分组", msg, [
-            { text: "取消", style: "cancel" },
-            {
-              text: "删除",
-              style: "destructive",
-              onPress: () =>
-                kind === "list" ? deleteList(id) : deleteGroup(id),
-            },
-          ]);
-        },
+        onPress: () => deleteGroup(group.id),
       },
-      { text: "取消", style: "cancel" },
     ]);
   };
 
@@ -214,10 +218,17 @@ export default function ListsHomeScreen() {
           onPress={() => router.push("/settings")}
           accessibilityLabel="打开设置"
         >
-          <View style={[styles.avatar, { backgroundColor: palette.accent }]}>
-            <Text style={styles.avatarText}>
-              {profile.name.slice(0, 1).toUpperCase()}
-            </Text>
+          <View
+            style={[
+              styles.avatar,
+              { borderColor: palette.border, backgroundColor: palette.bgGrouped },
+            ]}
+          >
+            <Image
+              source={avatarUri ? { uri: avatarUri } : APP_LOGO}
+              style={styles.avatarImg}
+              resizeMode="cover"
+            />
           </View>
           <View>
             <Text style={[styles.profileName, { color: palette.text }]}>
@@ -274,6 +285,7 @@ export default function ListsHomeScreen() {
 
       <ScrollView
         style={styles.scroll}
+        scrollEnabled={!isDraggingList}
         contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={
           <RefreshControl refreshing={sync.running} onRefresh={handleRefresh} />
@@ -327,104 +339,21 @@ export default function ListsHomeScreen() {
 
         <View style={[styles.divider, { backgroundColor: palette.border }]} />
 
-        {/* 自定义清单与分组 */}
-        {sections.map((section) => {
-          if (section.key === UNGROUPED_SECTION_KEY) {
-            return section.ids.map((listId) => {
-              const list = listMap.get(listId);
-              if (!list) return null;
-              const { emoji, text } = splitLeadingEmoji(list.name);
-              const count = listTaskCounts.get(list.id) ?? 0;
-              return (
-                <Pressable
-                  key={list.id}
-                  style={styles.navRow}
-                  onPress={() => router.push(`/list/list:${list.id}`)}
-                  onLongPress={() => openManageItem("list", list.id, list.name)}
-                >
-                  <View style={styles.navLeft}>
-                    {emoji ? (
-                      <Text style={styles.listEmoji}>{emoji}</Text>
-                    ) : (
-                      <ListTodo size={20} color={palette.accent} />
-                    )}
-                    <Text style={[styles.navLabel, { color: palette.text }]}>
-                      {text || list.name}
-                    </Text>
-                  </View>
-                  {count > 0 ? (
-                    <Text style={[styles.countText, { color: palette.textMuted }]}>
-                      {count}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              );
-            });
+        {/* 自定义列表与分组（长按列表拖动排序或移入/移出分组） */}
+        <DraggableListSection
+          sections={sections}
+          listMap={listMap}
+          groupMap={groupMap}
+          collapsed={collapsed}
+          listTaskCounts={listTaskCounts}
+          onOpenList={(listId) => router.push(`/list/list:${listId}`)}
+          onToggleGroup={toggleGroupCollapsed}
+          onOpenGroupMenu={(group, hasLists) =>
+            setManageGroup({ group, hasLists })
           }
-
-          const group = section.groupId ? groupMap.get(section.groupId) : undefined;
-          if (!group) return null;
-          const isCollapsed = collapsed.has(group.id);
-          return (
-            <View key={group.id}>
-              <Pressable
-                style={styles.navRow}
-                onPress={() => toggleGroupCollapsed(group.id)}
-                onLongPress={() => openManageItem("group", group.id, group.name)}
-              >
-                <View style={styles.navLeft}>
-                  {isCollapsed ? (
-                    <ChevronRight size={19} color={palette.textSecondary} />
-                  ) : (
-                    <ChevronDown size={19} color={palette.textSecondary} />
-                  )}
-                  <Text
-                    style={[
-                      styles.navLabel,
-                      { color: palette.text, fontWeight: "600" },
-                    ]}
-                  >
-                    {group.name}
-                  </Text>
-                </View>
-              </Pressable>
-              {!isCollapsed
-                ? section.ids.map((listId) => {
-                    const list = listMap.get(listId);
-                    if (!list) return null;
-                    const { emoji, text } = splitLeadingEmoji(list.name);
-                    const count = listTaskCounts.get(list.id) ?? 0;
-                    return (
-                      <Pressable
-                        key={list.id}
-                        style={[styles.navRow, styles.nestedRow]}
-                        onPress={() => router.push(`/list/list:${list.id}`)}
-                        onLongPress={() => openManageItem("list", list.id, list.name)}
-                      >
-                        <View style={styles.navLeft}>
-                          {emoji ? (
-                            <Text style={styles.listEmoji}>{emoji}</Text>
-                          ) : (
-                            <ListTodo size={19} color={palette.accent} />
-                          )}
-                          <Text style={[styles.navLabel, { color: palette.text }]}>
-                            {text || list.name}
-                          </Text>
-                        </View>
-                        {count > 0 ? (
-                          <Text
-                            style={[styles.countText, { color: palette.textMuted }]}
-                          >
-                            {count}
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                    );
-                  })
-                : null}
-            </View>
-          );
-        })}
+          onDragStateChange={setIsDraggingList}
+          onReorder={handleReorder}
+        />
       </ScrollView>
 
       {/* 固定底部操作栏：+ 新建列表 | 新建分组 */}
@@ -442,6 +371,7 @@ export default function ListsHomeScreen() {
           style={styles.newListBtn}
           onPress={() => {
             setDraftName("");
+            setCreateInGroupId(undefined);
             setCreateKind("list");
           }}
         >
@@ -455,6 +385,7 @@ export default function ListsHomeScreen() {
           style={styles.newGroupBtn}
           onPress={() => {
             setDraftName("");
+            setCreateInGroupId(undefined);
             setCreateKind("group");
           }}
           hitSlop={10}
@@ -464,21 +395,68 @@ export default function ListsHomeScreen() {
         </Pressable>
       </View>
 
+      {/* 分组右侧 ••• 管理菜单 */}
+      <ActionSheet
+        visible={Boolean(manageGroup)}
+        title={manageGroup?.group.name}
+        onClose={() => setManageGroup(null)}
+        items={
+          manageGroup
+            ? [
+                {
+                  key: "new-list",
+                  label: "在此分组新建列表",
+                  icon: <Plus size={19} color={palette.textSecondary} />,
+                  onPress: () => {
+                    setDraftName("");
+                    setCreateInGroupId(manageGroup.group.id);
+                    setCreateKind("list");
+                  },
+                },
+                {
+                  key: "rename",
+                  label: "重命名分组",
+                  icon: <Edit3 size={19} color={palette.textSecondary} />,
+                  onPress: () => {
+                    setDraftName(manageGroup.group.name);
+                    setEditingGroup(manageGroup.group);
+                  },
+                },
+                {
+                  key: "delete",
+                  label: manageGroup.hasLists ? "取消分组列表" : "删除分组",
+                  icon: manageGroup.hasLists ? (
+                    <FolderMinus size={19} color={palette.textSecondary} />
+                  ) : (
+                    <Trash2 size={19} color={palette.danger} />
+                  ),
+                  danger: !manageGroup.hasLists,
+                  dividerBefore: true,
+                  onPress: () =>
+                    confirmDeleteGroup(manageGroup.group, manageGroup.hasLists),
+                },
+              ]
+            : []
+        }
+      />
+
       {/* 新建 / 重命名 列表或分组弹窗 */}
       <Modal
-        visible={createKind !== null || editingTarget !== null}
+        visible={createKind !== null || editingGroup !== null}
         transparent
         animationType="fade"
         onRequestClose={() => {
           setCreateKind(null);
-          setEditingTarget(null);
+          setCreateInGroupId(undefined);
+          setEditingGroup(null);
         }}
       >
         <Pressable
           style={styles.modalBackdrop}
           onPress={() => {
             setCreateKind(null);
-            setEditingTarget(null);
+            setCreateInGroupId(undefined);
+            setEditingGroup(null);
           }}
         >
           <Pressable
@@ -486,10 +464,8 @@ export default function ListsHomeScreen() {
             onPress={(e) => e.stopPropagation()}
           >
             <Text style={[styles.modalTitle, { color: palette.text }]}>
-              {editingTarget
-                ? editingTarget.kind === "group"
-                  ? "重命名分组"
-                  : "重命名列表"
+              {editingGroup
+                ? "重命名分组"
                 : createKind === "group"
                   ? "新建分组"
                   : "新建列表"}
@@ -499,9 +475,9 @@ export default function ListsHomeScreen() {
               value={draftName}
               onChangeText={setDraftName}
               placeholder={
-                (editingTarget?.kind ?? createKind) === "group"
+                editingGroup || createKind === "group"
                   ? "输入分组名称"
-                  : "输入列表名称（支持前置 Emoji）"
+                  : "输入列表名称"
               }
               placeholderTextColor={palette.textMuted}
               onSubmitEditing={handleCreateSubmit}
@@ -514,7 +490,8 @@ export default function ListsHomeScreen() {
               <Pressable
                 onPress={() => {
                   setCreateKind(null);
-                  setEditingTarget(null);
+                  setCreateInGroupId(undefined);
+                  setEditingGroup(null);
                 }}
               >
                 <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
@@ -529,7 +506,7 @@ export default function ListsHomeScreen() {
                     fontWeight: "600",
                   }}
                 >
-                  {editingTarget ? "保存" : "创建"}
+                  {editingGroup ? "保存" : "创建"}
                 </Text>
               </Pressable>
             </View>
@@ -558,13 +535,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
   },
-  avatarText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
+  avatarImg: {
+    width: "100%",
+    height: "100%",
   },
   profileName: {
     fontSize: 18,
@@ -589,18 +565,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 13,
   },
-  nestedRow: {
-    paddingLeft: 42,
-  },
   navLeft: {
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
-  },
-  listEmoji: {
-    fontSize: 20,
-    width: 22,
-    textAlign: "center",
   },
   navLabel: {
     fontSize: 16.5,

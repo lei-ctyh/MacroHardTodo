@@ -14,7 +14,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import {
   ArrowUpDown,
   Check,
+  ChevronRight,
   Edit3,
+  Folder,
+  FolderMinus,
   Palette,
   RotateCcw,
   Trash2,
@@ -27,6 +30,7 @@ import {
   parseGradientStops,
   type ListTheme,
   type SortKey,
+  type TaskGroup,
 } from "@macrohard-todo/core";
 import { PRESET_BACKGROUNDS } from "../theme/backgrounds";
 import { usePalette } from "../theme/colors";
@@ -39,11 +43,17 @@ interface ViewMenuSheetProps {
   listId?: string;
   currentSort: SortKey;
   currentTheme?: ListTheme;
+  groups?: TaskGroup[];
+  currentGroupId?: string;
+  confirmBeforeDelete?: boolean;
   onSelectSort: (sort: SortKey) => void;
   onSelectTheme: (theme: ListTheme | undefined) => void;
   onRenameList?: (name: string) => void;
+  onMoveToGroup?: (groupId: string | undefined) => void;
   onDeleteList?: () => void;
 }
+
+type SubMode = "main" | "rename" | "group";
 
 export function ViewMenuSheet({
   visible,
@@ -53,40 +63,56 @@ export function ViewMenuSheet({
   listId,
   currentSort,
   currentTheme,
+  groups = [],
+  currentGroupId,
+  confirmBeforeDelete = true,
   onSelectSort,
   onSelectTheme,
   onRenameList,
+  onMoveToGroup,
   onDeleteList,
 }: ViewMenuSheetProps) {
   const palette = usePalette();
-  const [renaming, setRenaming] = useState(false);
+  const [mode, setMode] = useState<SubMode>("main");
   const [draftName, setDraftName] = useState(title);
 
-  const canManageList = isCustomList && listId && listId !== DEFAULT_LIST_ID;
+  const canManageList = Boolean(
+    isCustomList && listId && listId !== DEFAULT_LIST_ID,
+  );
+  const currentGroupName = groups.find((g) => g.id === currentGroupId)?.name;
+
+  const closeAll = () => {
+    setMode("main");
+    onClose();
+  };
 
   const openRename = () => {
     setDraftName(title);
-    setRenaming(true);
+    setMode("rename");
   };
 
   const commitRename = () => {
     const trimmed = draftName.trim();
     if (trimmed && onRenameList) onRenameList(trimmed);
-    setRenaming(false);
-    onClose();
+    closeAll();
   };
 
   const confirmDelete = () => {
+    if (!confirmBeforeDelete) {
+      closeAll();
+      onDeleteList?.();
+      return;
+    }
     Alert.alert(
-      "删除清单",
-      `将删除清单“${title}”，其中的任务会自动保留并移动到默认「任务」清单。`,
+      "删除列表",
+      `将删除列表“${title}”，其中的任务会自动保留并移动到默认「任务」列表。`,
       [
         { text: "取消", style: "cancel" },
         {
           text: "删除",
           style: "destructive",
           onPress: () => {
-            onClose();
+            closeAll();
             onDeleteList?.();
           },
         },
@@ -94,77 +120,182 @@ export function ViewMenuSheet({
     );
   };
 
+  const headerLabel =
+    mode === "rename"
+      ? "重命名列表"
+      : mode === "group"
+        ? "移动到分组"
+        : "列表选项";
+
   return (
     <Modal
       visible={visible}
       transparent
       animationType="slide"
-      onRequestClose={() => {
-        setRenaming(false);
-        onClose();
-      }}
+      onRequestClose={closeAll}
     >
-      <Pressable
-        style={styles.backdrop}
-        onPress={() => {
-          setRenaming(false);
-          onClose();
-        }}
-      >
+      <Pressable style={styles.backdrop} onPress={closeAll}>
         <Pressable
           style={[styles.sheet, { backgroundColor: palette.card }]}
           onPress={(e) => e.stopPropagation()}
         >
           <View style={[styles.handle, { backgroundColor: palette.border }]} />
           <View style={styles.headerRow}>
+            {mode !== "main" ? (
+              <Pressable onPress={() => setMode("main")} hitSlop={10}>
+                <Text style={{ color: palette.accent, fontSize: 15 }}>返回</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.headerSpacer} />
+            )}
             <Text style={[styles.headerTitle, { color: palette.text }]}>
-              视图选项
+              {headerLabel}
             </Text>
             <Pressable
-              onPress={() => {
-                setRenaming(false);
-                onClose();
-              }}
+              style={styles.headerRight}
+              onPress={mode === "rename" ? commitRename : closeAll}
               hitSlop={10}
             >
               <Text style={{ color: palette.accent, fontSize: 15, fontWeight: "600" }}>
-                完成
+                {mode === "rename" ? "保存" : "完成"}
               </Text>
             </Pressable>
           </View>
 
-          {renaming ? (
+          {mode === "rename" ? (
             <View style={styles.renameBox}>
               <TextInput
                 autoFocus
                 value={draftName}
                 onChangeText={setDraftName}
-                placeholder="输入新的清单名称（支持前置 Emoji）"
+                placeholder="输入新的列表名称"
                 placeholderTextColor={palette.textMuted}
+                clearButtonMode="while-editing"
+                returnKeyType="done"
                 onSubmitEditing={commitRename}
                 style={[
                   styles.renameInput,
                   { color: palette.text, borderColor: palette.border },
                 ]}
               />
-              <View style={styles.renameActions}>
-                <Pressable onPress={() => setRenaming(false)}>
-                  <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                    取消
-                  </Text>
-                </Pressable>
-                <Pressable onPress={commitRename}>
-                  <Text style={{ color: palette.accent, fontSize: 15, fontWeight: "600" }}>
-                    保存
-                  </Text>
-                </Pressable>
-              </View>
             </View>
+          ) : mode === "group" ? (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.scrollBody}
+            >
+              {currentGroupId ? (
+                <Pressable
+                  style={[
+                    styles.groupPickRow,
+                    { borderBottomColor: palette.border },
+                  ]}
+                  onPress={() => {
+                    onMoveToGroup?.(undefined);
+                    closeAll();
+                  }}
+                >
+                  <FolderMinus size={18} color={palette.textSecondary} />
+                  <Text style={[styles.actionText, { color: palette.text, flex: 1 }]}>
+                    移出分组
+                  </Text>
+                </Pressable>
+              ) : null}
+              {groups.map((g) => {
+                const selected = g.id === currentGroupId;
+                return (
+                  <Pressable
+                    key={g.id}
+                    style={[
+                      styles.groupPickRow,
+                      { borderBottomColor: palette.border },
+                    ]}
+                    onPress={() => {
+                      onMoveToGroup?.(g.id);
+                      closeAll();
+                    }}
+                  >
+                    <Folder size={18} color={palette.accent} />
+                    <Text
+                      style={[styles.actionText, { color: palette.text, flex: 1 }]}
+                    >
+                      {g.name}
+                    </Text>
+                    {selected ? (
+                      <Check size={18} color={palette.accent} strokeWidth={2.5} />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           ) : (
             <ScrollView
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollBody}
             >
+              {/* 自定义列表快捷操作：置顶显示，无需滚动即可重命名/移分组/删除 */}
+              {canManageList ? (
+                <View
+                  style={[
+                    styles.topActionsCard,
+                    {
+                      backgroundColor: palette.bgGrouped,
+                      borderColor: palette.border,
+                    },
+                  ]}
+                >
+                  <Pressable
+                    style={[
+                      styles.actionRow,
+                      { borderBottomColor: palette.border },
+                    ]}
+                    onPress={openRename}
+                  >
+                    <Edit3 size={18} color={palette.text} />
+                    <Text style={[styles.actionText, { color: palette.text, flex: 1 }]}>
+                      重命名列表
+                    </Text>
+                    <ChevronRight size={16} color={palette.textMuted} />
+                  </Pressable>
+
+                  {groups.length > 0 && onMoveToGroup ? (
+                    <Pressable
+                      style={[
+                        styles.actionRow,
+                        { borderBottomColor: palette.border },
+                      ]}
+                      onPress={() => setMode("group")}
+                    >
+                      <Folder size={18} color={palette.text} />
+                      <Text
+                        style={[styles.actionText, { color: palette.text, flex: 1 }]}
+                      >
+                        移动到分组
+                      </Text>
+                      {currentGroupName ? (
+                        <Text
+                          style={{ color: palette.textSecondary, fontSize: 13.5 }}
+                          numberOfLines={1}
+                        >
+                          {currentGroupName}
+                        </Text>
+                      ) : null}
+                      <ChevronRight size={16} color={palette.textMuted} />
+                    </Pressable>
+                  ) : null}
+
+                  <Pressable
+                    style={[styles.actionRow, { borderBottomWidth: 0 }]}
+                    onPress={confirmDelete}
+                  >
+                    <Trash2 size={18} color={palette.danger} />
+                    <Text style={[styles.actionText, { color: palette.danger }]}>
+                      删除列表
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
               {/* 排序方式 */}
               <View style={styles.sectionHeader}>
                 <ArrowUpDown size={15} color={palette.textSecondary} />
@@ -202,7 +333,7 @@ export function ViewMenuSheet({
                 })}
               </View>
 
-              {/* 主题：14 套纯色渐变 */}
+              {/* 主题颜色 */}
               <View style={styles.sectionHeader}>
                 <Palette size={15} color={palette.textSecondary} />
                 <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
@@ -261,14 +392,14 @@ export function ViewMenuSheet({
                 })}
               </ScrollView>
 
-              {/* 主题：14 套 CC0 实景壁纸 */}
+              {/* 壁纸 */}
               <Text
                 style={[
                   styles.sectionTitle,
                   { color: palette.textSecondary, marginTop: 12, marginBottom: 8 },
                 ]}
               >
-                实景壁纸（14 套 CC0）
+                壁纸
               </Text>
               <ScrollView
                 horizontal
@@ -309,24 +440,6 @@ export function ViewMenuSheet({
                   );
                 })}
               </ScrollView>
-
-              {/* 清单管理 */}
-              {canManageList ? (
-                <View style={[styles.listActions, { borderTopColor: palette.border }]}>
-                  <Pressable style={styles.actionRow} onPress={openRename}>
-                    <Edit3 size={18} color={palette.text} />
-                    <Text style={[styles.actionText, { color: palette.text }]}>
-                      重命名清单
-                    </Text>
-                  </Pressable>
-                  <Pressable style={styles.actionRow} onPress={confirmDelete}>
-                    <Trash2 size={18} color={palette.danger} />
-                    <Text style={[styles.actionText, { color: palette.danger }]}>
-                      删除清单
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
             </ScrollView>
           )}
         </Pressable>
@@ -347,7 +460,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 28,
-    maxHeight: "78%",
+    maxHeight: "82%",
   },
   handle: {
     width: 38,
@@ -360,7 +473,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 14,
+  },
+  headerSpacer: {
+    width: 44,
+  },
+  headerRight: {
+    width: 44,
+    alignItems: "flex-end",
   },
   headerTitle: {
     fontSize: 17,
@@ -368,6 +488,31 @@ const styles = StyleSheet.create({
   },
   scrollBody: {
     paddingBottom: 12,
+  },
+  topActionsCard: {
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+    marginBottom: 14,
+  },
+  actionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  actionText: {
+    fontSize: 15.5,
+    fontWeight: "500",
+  },
+  groupPickRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   sectionHeader: {
     flexDirection: "row",
@@ -448,35 +593,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  listActions: {
-    marginTop: 16,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  actionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 13,
-  },
-  actionText: {
-    fontSize: 15.5,
-    fontWeight: "500",
-  },
   renameBox: {
-    gap: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   renameInput: {
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15.5,
-  },
-  renameActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: 20,
+    paddingVertical: 11,
+    fontSize: 16,
   },
 });

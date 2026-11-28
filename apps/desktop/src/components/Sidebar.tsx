@@ -101,7 +101,7 @@ export function Sidebar() {
   const toggleGroupCollapsed = useStore((s) => s.toggleGroupCollapsed);
   const reorganizeLists = useStore((s) => s.reorganizeLists);
   const { avatarUrl, pickAvatar: pickAvatarFile } = useAvatar();
-  const profile = profileDisplay(db.settings);
+  const profile = profileDisplay(db);
 
   const allLists = useMemo(() => activeLists(db), [db]);
   const lists = useMemo(

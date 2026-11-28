@@ -3,7 +3,13 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../lib/api";
-import { profileDisplay, type ToggleableSmartViewId } from "@macrohard-todo/core";
+import {
+  WEEK_START_OPTIONS,
+  profileDisplay,
+  resolveProfile,
+  type ToggleableSmartViewId,
+  type WeekStartsOnSetting,
+} from "@macrohard-todo/core";
 import { useStore } from "../store/useStore";
 import { useAvatar } from "./useAvatar";
 import { Modal } from "./Modal";
@@ -90,6 +96,7 @@ export function SettingsPage() {
   const closeSettings = useStore((s) => s.closeSettings);
   const openDialog = useStore((s) => s.openDialog);
   const updateSettings = useStore((s) => s.updateSettings);
+  const updateProfile = useStore((s) => s.updateProfile);
   const exportJson = useStore((s) => s.exportJson);
   const importJson = useStore((s) => s.importJson);
   const exportCsv = useStore((s) => s.exportCsv);
@@ -139,18 +146,19 @@ export function SettingsPage() {
   }, []);
 
   const settings = db.settings;
-  const profile = profileDisplay(settings);
+  const rawProfile = resolveProfile(db);
+  const profile = profileDisplay(db);
 
   const startEditProfile = () => {
-    setNameDraft(settings.profileName ?? "");
-    setSubtitleDraft(settings.profileSubtitle ?? "");
+    setNameDraft(rawProfile.name ?? "");
+    setSubtitleDraft(rawProfile.subtitle ?? "");
     setEditingProfile(true);
   };
 
   const saveProfile = () => {
-    updateSettings({
-      profileName: nameDraft.trim() || undefined,
-      profileSubtitle: subtitleDraft.trim() || undefined,
+    updateProfile({
+      name: nameDraft.trim() || undefined,
+      subtitle: subtitleDraft.trim() || undefined,
     });
     setEditingProfile(false);
   };
@@ -389,15 +397,21 @@ export function SettingsPage() {
               <select
                 id="week-start-select"
                 className="settings-select"
-                value={settings.weekStartsOn}
-                onChange={(e) =>
-                  updateSettings({
-                    weekStartsOn: Number(e.target.value) === 0 ? 0 : 1,
-                  })
-                }
+                value={String(settings.weekStartsOn)}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const next: WeekStartsOnSetting =
+                    raw === "system"
+                      ? "system"
+                      : (Number(raw) as Exclude<WeekStartsOnSetting, "system">);
+                  updateSettings({ weekStartsOn: next });
+                }}
               >
-                <option value={1}>周一</option>
-                <option value={0}>周日</option>
+                {WEEK_START_OPTIONS.map((opt) => (
+                  <option key={String(opt.value)} value={String(opt.value)}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
           </section>

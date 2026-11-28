@@ -35,6 +35,12 @@ const config: ExpoConfig = {
         color: "#2564cf",
       },
     ],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "允许 MacroHard Todo 访问相册以更换头像或选择自定义背景图片",
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,

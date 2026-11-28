@@ -7,20 +7,26 @@ import {
   Clock,
   X,
 } from "lucide-react-native";
-import { addDaysISO, dateToISO, isoToDate, todayISO } from "@macrohard-todo/core";
+import {
+  addDaysISO,
+  dateToISO,
+  isoToDate,
+  resolveWeekStartsOn,
+  todayISO,
+  type WeekStartsOnSetting,
+} from "@macrohard-todo/core";
 import { usePalette } from "../theme/colors";
 
 interface DatePickerSheetProps {
   visible: boolean;
   value?: string;
   timeValue?: string;
-  weekStartsOn: 0 | 1;
+  weekStartsOn: WeekStartsOnSetting;
   onClose: () => void;
   onConfirm: (dueDate: string | undefined, dueTime: string | undefined) => void;
 }
 
-const WEEK_SUN = ["日", "一", "二", "三", "四", "五", "六"];
-const WEEK_MON = ["一", "二", "三", "四", "五", "六", "日"];
+const WEEK_BASE = ["日", "一", "二", "三", "四", "五", "六"];
 const QUICK_TIMES = ["09:00", "12:00", "15:00", "18:00", "21:00"];
 
 export function DatePickerSheet({
@@ -49,9 +55,11 @@ export function DatePickerSheet({
     setSelectedTime(timeValue);
   }, [visible, value, timeValue]);
 
+  const firstDay = useMemo(() => resolveWeekStartsOn(weekStartsOn), [weekStartsOn]);
+
   const cells = useMemo(() => {
     const first = new Date(cursorYear, cursorMonth, 1);
-    const offset = (first.getDay() - weekStartsOn + 7) % 7;
+    const offset = (first.getDay() - firstDay + 7) % 7;
     const daysInMonth = new Date(cursorYear, cursorMonth + 1, 0).getDate();
     const out: ({ iso: string; day: number } | null)[] = [];
     for (let i = 0; i < offset; i++) out.push(null);
@@ -62,7 +70,7 @@ export function DatePickerSheet({
       });
     }
     return out;
-  }, [cursorYear, cursorMonth, weekStartsOn]);
+  }, [cursorYear, cursorMonth, firstDay]);
 
   const shiftMonth = (delta: number) => {
     const next = new Date(cursorYear, cursorMonth + delta, 1);
@@ -75,7 +83,10 @@ export function DatePickerSheet({
     onClose();
   };
 
-  const weekHeaders = weekStartsOn === 1 ? WEEK_MON : WEEK_SUN;
+  const weekHeaders = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => WEEK_BASE[(firstDay + i) % 7]),
+    [firstDay],
+  );
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>

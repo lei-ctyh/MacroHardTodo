@@ -3,7 +3,7 @@ import { DayPicker, type DropdownProps } from "react-day-picker";
 import { zhCN } from "react-day-picker/locale/zh-CN";
 import "react-day-picker/style.css";
 import { ChevronDownIcon, ChevronUpIcon } from "./icons";
-import { dateToISO } from "@macrohard-todo/core";
+import { dateToISO, resolveWeekStartsOn } from "@macrohard-todo/core";
 import { useStore } from "../store/useStore";
 
 function parseISO(iso?: string): Date | undefined {
@@ -115,7 +115,8 @@ export function DateTimePicker({
   onCancel: () => void;
   onSave: (date: string, time: string) => void;
 }) {
-  const weekStartsOn = useStore((s) => s.db.settings.weekStartsOn ?? 1);
+  const weekStartsOnPref = useStore((s) => s.db.settings.weekStartsOn);
+  const weekStartsOn = resolveWeekStartsOn(weekStartsOnPref);
   const initial = parseISO(initialDate) ?? new Date();
   const [selected, setSelected] = useState<Date>(initial);
   const [hours, setHours] = useState(() => {

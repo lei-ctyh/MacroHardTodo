@@ -124,6 +124,73 @@ export interface SharedValue {
   updatedBy: string;
 }
 
+export const SHARED_PROFILE_KEY = "profile";
+
+/** 跨设备同步的个人资料（通过 db.shared["profile"] LWW 合并） */
+export interface SharedProfile {
+  name?: string;
+  subtitle?: string;
+  avatar?: ThemeImage;
+}
+
+/** 0 = 周日 … 6 = 周六 */
+export type WeekStartDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type WeekStartsOnSetting = "system" | WeekStartDay;
+
+export const WEEK_START_OPTIONS: {
+  value: WeekStartsOnSetting;
+  label: string;
+}[] = [
+  { value: "system", label: "系统默认" },
+  { value: 0, label: "周日" },
+  { value: 1, label: "周一" },
+  { value: 2, label: "周二" },
+  { value: 3, label: "周三" },
+  { value: 4, label: "周四" },
+  { value: 5, label: "周五" },
+  { value: 6, label: "周六" },
+];
+
+export function isValidWeekStartsOn(value: unknown): value is WeekStartsOnSetting {
+  return (
+    value === "system" ||
+    (typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= 0 &&
+      value <= 6)
+  );
+}
+
+/** 将「一周的开始」偏好解析为日历首列星期（0 = 周日 … 6 = 周六） */
+export function resolveWeekStartsOn(
+  pref: WeekStartsOnSetting | undefined,
+): WeekStartDay {
+  if (typeof pref === "number" && pref >= 0 && pref <= 6) {
+    return pref;
+  }
+  try {
+    const localeName = Intl.DateTimeFormat().resolvedOptions().locale;
+    const loc = new Intl.Locale(localeName) as Intl.Locale & {
+      getWeekInfo?: () => { firstDay?: number };
+      weekInfo?: { firstDay?: number };
+    };
+    const info = loc.getWeekInfo?.() ?? loc.weekInfo;
+    if (info && typeof info.firstDay === "number") {
+      // Intl weekInfo: 1 = 周一 … 6 = 周六, 7 = 周日
+      return (info.firstDay % 7) as WeekStartDay;
+    }
+    if (/-(US|CA|JP|TW|IL)\b/i.test(localeName)) return 0;
+  } catch {
+    /* ignore */
+  }
+  return 1;
+}
+
+export function weekStartsOnLabel(pref: WeekStartsOnSetting | undefined): string {
+  const hit = WEEK_START_OPTIONS.find((opt) => opt.value === pref);
+  return hit ? hit.label : "周一";
+}
+
 export interface Settings {
   theme: "light" | "dark" | "system";
   autoPurgeCompletedDays: number;
@@ -157,8 +224,8 @@ export interface Settings {
   playCompletionSound: boolean;
   /** 删除任务/列表/空分组前弹窗确认 */
   confirmBeforeDelete: boolean;
-  /** 一周的开始：0 = 周日，1 = 周一 */
-  weekStartsOn: 0 | 1;
+  /** 一周的开始：系统默认 或 0 = 周日 … 6 = 周六 */
+  weekStartsOn: WeekStartsOnSetting;
   /** 侧栏智能列表显隐（我的一天固定显示） */
   smartListVisibility: Record<ToggleableSmartViewId, boolean>;
   /** 自动隐藏空的智能列表 */
@@ -439,13 +506,45 @@ export function listById(db: DB, id: string | null): TaskList | undefined {
   return db.lists.find((l) => l.id === id);
 }
 
+export function resolveProfile(
+  db: Pick<DB, "shared" | "settings">,
+): SharedProfile {
+  const shared = db.shared?.[SHARED_PROFILE_KEY]?.value;
+  if (shared && typeof shared === "object") {
+    const raw = shared as SharedProfile;
+    return {
+      name: typeof raw.name === "string" ? raw.name : undefined,
+      subtitle: typeof raw.subtitle === "string" ? raw.subtitle : undefined,
+      avatar:
+        raw.avatar && typeof raw.avatar === "object" && raw.avatar.relPath
+          ? raw.avatar
+          : undefined,
+    };
+  }
+  return {
+    name: db.settings.profileName,
+    subtitle: db.settings.profileSubtitle,
+    avatar: db.settings.avatar,
+  };
+}
+
 export function profileDisplay(
-  settings: Pick<Settings, "profileName" | "profileSubtitle" | "webdavUser">,
+  source:
+    | Pick<DB, "shared" | "settings">
+    | Pick<Settings, "profileName" | "profileSubtitle" | "webdavUser">,
 ): { name: string; subtitle?: string } {
-  const name = settings.profileName?.trim() || "MacroHard Todo";
+  if ("settings" in source && "shared" in source) {
+    const p = resolveProfile(source);
+    return {
+      name: p.name?.trim() || "MacroHard Todo",
+      subtitle:
+        p.subtitle?.trim() || source.settings.webdavUser?.trim() || undefined,
+    };
+  }
+  const name = source.profileName?.trim() || "MacroHard Todo";
   const subtitle =
-    settings.profileSubtitle?.trim() ||
-    settings.webdavUser?.trim() ||
+    source.profileSubtitle?.trim() ||
+    source.webdavUser?.trim() ||
     undefined;
   return { name, subtitle };
 }

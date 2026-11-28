@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -28,6 +29,7 @@ interface SwipeableTaskCardProps {
   listName?: string;
   showListName?: boolean;
   onPress: () => void;
+  onLongPress?: () => void;
   onToggleComplete: () => void;
   onToggleStar: () => void;
   onToggleMyDay: () => void;
@@ -41,6 +43,7 @@ export function SwipeableTaskCard({
   listName,
   showListName,
   onPress,
+  onLongPress,
   onToggleComplete,
   onToggleStar,
   onToggleMyDay,
@@ -110,6 +113,17 @@ export function SwipeableTaskCard({
         <Pressable
           style={[styles.card, { backgroundColor: palette.card }]}
           onPress={onPress}
+          onLongPress={
+            onLongPress
+              ? () => {
+                  void Haptics.impactAsync(
+                    Haptics.ImpactFeedbackStyle.Medium,
+                  ).catch(() => {});
+                  onLongPress();
+                }
+              : undefined
+          }
+          delayLongPress={320}
         >
           <Pressable
             style={[

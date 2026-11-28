@@ -1,5 +1,7 @@
 import type { ImageSourcePropType } from "react-native";
 
+export const APP_LOGO: ImageSourcePropType = require("../../../../packages/assets/logo.png");
+
 /** 直接引用 packages/assets/backgrounds 下的 14 套 CC0 实景壁纸（与桌面端零重复共享） */
 export const PRESET_BACKGROUNDS: Record<string, ImageSourcePropType> = {
   dawn: require("../../../../packages/assets/backgrounds/dawn.jpg"),

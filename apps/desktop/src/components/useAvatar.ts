@@ -1,33 +1,38 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { resolveProfile } from "@macrohard-todo/core";
 import { api } from "../lib/api";
 import { useStore } from "../store/useStore";
 
 export function useAvatar() {
-  const avatar = useStore((s) => s.db.settings.avatar);
-  const updateSettings = useStore((s) => s.updateSettings);
+  const db = useStore((s) => s.db);
+  const updateProfile = useStore((s) => s.updateProfile);
+  const ensureAttachment = useStore((s) => s.ensureAttachment);
+  const avatar = resolveProfile(db).avatar;
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>();
 
   useEffect(() => {
     let alive = true;
     setAvatarUrl(undefined);
     if (!avatar?.relPath) return;
-    api
-      .attachmentRead(avatar.relPath)
-      .then((base64) => {
+    const relPath = avatar.relPath;
+    const mime = avatar.mime || "image/png";
+    void (async () => {
+      try {
+        const ok = await ensureAttachment(relPath);
+        if (!ok || !alive) return;
+        const base64 = await api.attachmentRead(relPath);
         if (alive) {
-          setAvatarUrl(
-            `data:${avatar.mime || "image/png"};base64,${base64}`,
-          );
+          setAvatarUrl(`data:${mime};base64,${base64}`);
         }
-      })
-      .catch(() => {
+      } catch {
         /* 文件缺失时回退到应用图标 */
-      });
+      }
+    })();
     return () => {
       alive = false;
     };
-  }, [avatar?.relPath, avatar?.mime]);
+  }, [avatar?.relPath, avatar?.mime, ensureAttachment]);
 
   const pickAvatar = async () => {
     try {
@@ -43,7 +48,7 @@ export function useAvatar() {
       });
       if (typeof path !== "string") return;
       const info = await api.attachmentAdd(path);
-      updateSettings({
+      updateProfile({
         avatar: {
           relPath: info.relPath,
           mime: info.mime,
@@ -57,7 +62,7 @@ export function useAvatar() {
   };
 
   const clearAvatar = () => {
-    updateSettings({ avatar: undefined });
+    updateProfile({ avatar: undefined });
   };
 
   return {

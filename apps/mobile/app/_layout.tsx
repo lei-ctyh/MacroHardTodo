@@ -50,6 +50,7 @@ export default function RootLayout() {
             options={{
               presentation: "modal",
               animation: "slide_from_bottom",
+              gestureEnabled: true,
             }}
           />
           <Stack.Screen
@@ -57,6 +58,7 @@ export default function RootLayout() {
             options={{
               presentation: "modal",
               animation: "slide_from_bottom",
+              gestureEnabled: true,
             }}
           />
         </Stack>

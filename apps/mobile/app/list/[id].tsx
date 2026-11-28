@@ -31,11 +31,14 @@ import {
 import {
   DEFAULT_LIST_ID,
   THEME_COLORS,
+  activeGroups,
   activeLists,
   completedTasksForView,
   defaultCollapsedSections,
   dueDateLabel,
   listById,
+  listSections,
+  moveList,
   parseGradientStops,
   resolveThemeBackgroundWith,
   sectionsForView,
@@ -45,6 +48,7 @@ import {
   tasksForView,
   themeAccent,
   todayISO,
+  UNGROUPED_SECTION_KEY,
   viewKey,
   type ListTheme,
   type PlannedBucketKey,
@@ -56,6 +60,7 @@ import { mobileAdapter } from "../../src/adapter/mobileAdapter";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { SwipeableTaskCard } from "../../src/components/SwipeableTaskCard";
+import { TaskActionSheet } from "../../src/components/TaskActionSheet";
 import { ViewMenuSheet } from "../../src/components/ViewMenuSheet";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { PRESET_BACKGROUNDS } from "../../src/theme/backgrounds";
@@ -110,6 +115,8 @@ export default function TaskListScreen() {
   const toggleComplete = useMobileStore((s) => s.toggleComplete);
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
   const setMyDay = useMobileStore((s) => s.setMyDay);
+  const updateTask = useMobileStore((s) => s.updateTask);
+  const duplicateTask = useMobileStore((s) => s.duplicateTask);
   const deleteTask = useMobileStore((s) => s.deleteTask);
   const toggleSection = useMobileStore((s) => s.toggleSection);
   const setSort = useMobileStore((s) => s.setSort);
@@ -117,6 +124,7 @@ export default function TaskListScreen() {
   const setShared = useMobileStore((s) => s.setShared);
   const renameList = useMobileStore((s) => s.renameList);
   const deleteList = useMobileStore((s) => s.deleteList);
+  const reorganizeLists = useMobileStore((s) => s.reorganizeLists);
   const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
 
   const [quickTitle, setQuickTitle] = useState("");
@@ -128,6 +136,8 @@ export default function TaskListScreen() {
 
   const [plannedFilter, setPlannedFilter] = useState<"all" | PlannedBucketKey>("all");
   const [moveTarget, setMoveTarget] = useState<Task | null>(null);
+  const [menuTask, setMenuTask] = useState<Task | null>(null);
+  const [dueEditTask, setDueEditTask] = useState<Task | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [customImageUri, setCustomImageUri] = useState<string | undefined>(undefined);
 
@@ -217,6 +227,7 @@ export default function TaskListScreen() {
     () => new Map(activeLists(db).map((l) => [l.id, l.name])),
     [db],
   );
+  const groups = useMemo(() => activeGroups(db), [db]);
   const sort = db.settings.sortBy?.[vKey] ?? "manual";
   const tasks = useMemo(() => sortTasks(tasksForView(db, view), sort), [db, view, sort]);
   const sections = useMemo(() => sectionsForView(db, view, tasks), [db, view, tasks]);
@@ -276,6 +287,7 @@ export default function TaskListScreen() {
           params: { id: task.id, from: title },
         })
       }
+      onLongPress={() => setMenuTask(task)}
       onToggleComplete={() => toggleComplete(task.id)}
       onToggleStar={() => toggleImportance(task.id)}
       onToggleMyDay={() => {
@@ -520,6 +532,32 @@ export default function TaskListScreen() {
       ) : null}
 
       <MoveToListSheet task={moveTarget} onClose={() => setMoveTarget(null)} />
+      <TaskActionSheet
+        task={menuTask}
+        listName={menuTask ? listNames.get(menuTask.listId) : undefined}
+        onClose={() => setMenuTask(null)}
+        onToggleMyDay={(t) => {
+          const today = todayISO();
+          setMyDay(t.id, t.myDay === today ? null : today);
+        }}
+        onToggleStar={(t) => toggleImportance(t.id)}
+        onToggleComplete={(t) => toggleComplete(t.id)}
+        onSetDueDate={(t, dueDate) => updateTask(t.id, { dueDate })}
+        onPickDueDate={(t) => setDueEditTask(t)}
+        onMoveToList={(t) => setMoveTarget(t)}
+        onDuplicate={(t) => duplicateTask(t.id)}
+        onDelete={handleDelete}
+      />
+      <DatePickerSheet
+        visible={Boolean(dueEditTask)}
+        value={dueEditTask?.dueDate}
+        timeValue={dueEditTask?.dueTime}
+        weekStartsOn={db.settings.weekStartsOn}
+        onClose={() => setDueEditTask(null)}
+        onConfirm={(dueDate, dueTime) => {
+          if (dueEditTask) updateTask(dueEditTask.id, { dueDate, dueTime });
+        }}
+      />
       <ViewMenuSheet
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -528,10 +566,26 @@ export default function TaskListScreen() {
         listId={view.type === "list" ? view.id : undefined}
         currentSort={sort}
         currentTheme={theme}
+        groups={groups}
+        currentGroupId={list?.groupId}
+        confirmBeforeDelete={db.settings.confirmBeforeDelete}
         onSelectSort={(nextSort) => setSort(vKey, nextSort)}
         onSelectTheme={handleSelectTheme}
         onRenameList={(name) => {
           if (view.type === "list") renameList(view.id, name);
+        }}
+        onMoveToGroup={(groupId) => {
+          if (view.type !== "list") return;
+          const customLists = activeLists(db).filter(
+            (l) => l.id !== DEFAULT_LIST_ID,
+          );
+          const currentSections = listSections(customLists, groups);
+          const overId = `group:${groupId ?? UNGROUPED_SECTION_KEY}`;
+          const next = moveList(currentSections, view.id, overId);
+          if (!next) return;
+          reorganizeLists(
+            next.flatMap((s) => s.ids.map((itemId) => ({ id: itemId, groupId: s.groupId }))),
+          );
         }}
         onDeleteList={() => {
           if (view.type === "list") {

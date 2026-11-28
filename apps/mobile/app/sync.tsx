@@ -248,15 +248,19 @@ export default function SyncScreen() {
           {
             backgroundColor: palette.card,
             borderBottomColor: palette.border,
-            paddingTop: Math.max(insets.top, 14),
+            paddingTop: Platform.OS === "ios" ? 16 : insets.top + 12,
           },
         ]}
       >
-        <View style={{ width: 48 }} />
+        <View style={styles.headerSpacer} />
         <Text style={[styles.headerTitle, { color: palette.text }]}>
           WebDAV 同步
         </Text>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          style={styles.doneWrap}
+          onPress={() => router.back()}
+          hitSlop={10}
+        >
           <Text style={[styles.doneBtn, { color: palette.accent }]}>完成</Text>
         </Pressable>
       </View>
@@ -341,7 +345,7 @@ export default function SyncScreen() {
           />
 
           <Text style={[styles.label, { color: palette.textSecondary }]}>
-            {currentProvider.passLabel}（存系统安全凭据库）
+            {currentProvider.passLabel}
           </Text>
           <View
             style={[
@@ -403,38 +407,33 @@ export default function SyncScreen() {
           </View>
 
           {encrypt ? (
-            <>
-              <View
-                style={[
-                  styles.passwordWrap,
-                  { borderColor: palette.border },
-                ]}
+            <View
+              style={[
+                styles.passwordWrap,
+                { borderColor: palette.border },
+              ]}
+            >
+              <TextInput
+                value={passphrase}
+                onChangeText={setPassphrase}
+                secureTextEntry={!showPassphrase}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="输入加密口令"
+                placeholderTextColor={palette.textMuted}
+                style={[styles.passwordInput, { color: palette.text }]}
+              />
+              <Pressable
+                onPress={() => setShowPassphrase((v) => !v)}
+                hitSlop={10}
               >
-                <TextInput
-                  value={passphrase}
-                  onChangeText={setPassphrase}
-                  secureTextEntry={!showPassphrase}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  placeholder="输入与 PC 端一致的加密口令（丢失无法恢复）"
-                  placeholderTextColor={palette.textMuted}
-                  style={[styles.passwordInput, { color: palette.text }]}
-                />
-                <Pressable
-                  onPress={() => setShowPassphrase((v) => !v)}
-                  hitSlop={10}
-                >
-                  {showPassphrase ? (
-                    <EyeOff size={18} color={palette.textMuted} />
-                  ) : (
-                    <Eye size={18} color={palette.textMuted} />
-                  )}
-                </Pressable>
-              </View>
-              <Text style={[styles.encryptNote, { color: palette.textSecondary }]}>
-                说明：移动端 AES-256 原生加解密模块将在 Phase 3（Development Build）接入；当前 Expo Go 预览建议先用明文模式测试互通。
-              </Text>
-            </>
+                {showPassphrase ? (
+                  <EyeOff size={18} color={palette.textMuted} />
+                ) : (
+                  <Eye size={18} color={palette.textMuted} />
+                )}
+              </Pressable>
+            </View>
           ) : null}
         </View>
 
@@ -558,11 +557,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 18,
-    paddingBottom: 12,
+    paddingBottom: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerTitle: { fontSize: 17, fontWeight: "600" },
-  doneBtn: { fontSize: 16, fontWeight: "600", width: 48, textAlign: "right" },
+  headerSpacer: { width: 48 },
+  doneWrap: { width: 48, alignItems: "flex-end" },
+  doneBtn: { fontSize: 16, fontWeight: "600" },
   content: { padding: 16, gap: 14 },
   segmented: {
     flexDirection: "row",
@@ -630,10 +631,6 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 11.5,
     fontWeight: "600",
-  },
-  encryptNote: {
-    fontSize: 12.5,
-    lineHeight: 18,
   },
   statusCard: {
     flexDirection: "row",

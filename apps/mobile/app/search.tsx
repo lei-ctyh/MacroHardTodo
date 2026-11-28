@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,8 +18,10 @@ import {
   todayISO,
   type Task,
 } from "@macrohard-todo/core";
+import { DatePickerSheet } from "../src/components/DatePickerSheet";
 import { MoveToListSheet } from "../src/components/MoveToListSheet";
 import { SwipeableTaskCard } from "../src/components/SwipeableTaskCard";
+import { TaskActionSheet } from "../src/components/TaskActionSheet";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
@@ -29,10 +32,25 @@ export default function SearchScreen() {
   const toggleComplete = useMobileStore((s) => s.toggleComplete);
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
   const setMyDay = useMobileStore((s) => s.setMyDay);
+  const updateTask = useMobileStore((s) => s.updateTask);
+  const duplicateTask = useMobileStore((s) => s.duplicateTask);
   const deleteTask = useMobileStore((s) => s.deleteTask);
 
   const [query, setQuery] = useState("");
   const [moveTarget, setMoveTarget] = useState<Task | null>(null);
+  const [menuTask, setMenuTask] = useState<Task | null>(null);
+  const [dueEditTask, setDueEditTask] = useState<Task | null>(null);
+
+  const handleDelete = (task: Task) => {
+    if (!db.settings.confirmBeforeDelete) {
+      deleteTask(task.id);
+      return;
+    }
+    Alert.alert("删除任务", `将永久删除任务“${task.title}”？`, [
+      { text: "取消", style: "cancel" },
+      { text: "删除", style: "destructive", onPress: () => deleteTask(task.id) },
+    ]);
+  };
 
   const listNames = useMemo(
     () => new Map(activeLists(db).map((l) => [l.id, l.name])),
@@ -96,6 +114,7 @@ export default function SearchScreen() {
                 params: { id: task.id, from: "搜索" },
               })
             }
+            onLongPress={() => setMenuTask(task)}
             onToggleComplete={() => toggleComplete(task.id)}
             onToggleStar={() => toggleImportance(task.id)}
             onToggleMyDay={() => {
@@ -103,12 +122,38 @@ export default function SearchScreen() {
               setMyDay(task.id, task.myDay === today ? null : today);
             }}
             onMoveToList={() => setMoveTarget(task)}
-            onDelete={() => deleteTask(task.id)}
+            onDelete={() => handleDelete(task)}
           />
         ))}
       </ScrollView>
 
       <MoveToListSheet task={moveTarget} onClose={() => setMoveTarget(null)} />
+      <TaskActionSheet
+        task={menuTask}
+        listName={menuTask ? listNames.get(menuTask.listId) : undefined}
+        onClose={() => setMenuTask(null)}
+        onToggleMyDay={(t) => {
+          const today = todayISO();
+          setMyDay(t.id, t.myDay === today ? null : today);
+        }}
+        onToggleStar={(t) => toggleImportance(t.id)}
+        onToggleComplete={(t) => toggleComplete(t.id)}
+        onSetDueDate={(t, dueDate) => updateTask(t.id, { dueDate })}
+        onPickDueDate={(t) => setDueEditTask(t)}
+        onMoveToList={(t) => setMoveTarget(t)}
+        onDuplicate={(t) => duplicateTask(t.id)}
+        onDelete={handleDelete}
+      />
+      <DatePickerSheet
+        visible={Boolean(dueEditTask)}
+        value={dueEditTask?.dueDate}
+        timeValue={dueEditTask?.dueTime}
+        weekStartsOn={db.settings.weekStartsOn}
+        onClose={() => setDueEditTask(null)}
+        onConfirm={(dueDate, dueTime) => {
+          if (dueEditTask) updateTask(dueEditTask.id, { dueDate, dueTime });
+        }}
+      />
     </View>
   );
 }

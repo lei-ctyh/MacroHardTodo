@@ -9,9 +9,13 @@ vi.mock("../src/lib/api", () => ({
 import {
   DEFAULT_LIST_ID,
   DEFAULT_SETTINGS,
+  SHARED_PROFILE_KEY,
   createDB,
   createTask,
+  fingerprint,
+  mergeDB,
   profileDisplay,
+  resolveProfile,
   type DB,
 } from "@macrohard-todo/core";
 import { todayISO } from "@macrohard-todo/core";
@@ -77,6 +81,16 @@ describe("normalizeDb settings backward compatibility", () => {
       all: true,
       completed: true,
     });
+  });
+
+  it("支持 weekStartsOn 设为系统默认或周日到周六任意一天", () => {
+    for (const value of ["system", 0, 1, 2, 3, 4, 5, 6] as const) {
+      const db = normalizeDb({
+        ...createDB("dev"),
+        settings: { ...DEFAULT_SETTINGS, weekStartsOn: value },
+      });
+      expect(db.settings.weekStartsOn).toBe(value);
+    }
   });
 });
 
@@ -292,6 +306,53 @@ describe("profileDisplay", () => {
     ).toEqual({
       name: "MacroHard Todo",
       subtitle: "alice@example.com",
+    });
+  });
+
+  it("个人资料与头像通过 shared.profile 跨设备 LWW 合并并回退兼容旧 settings", () => {
+    const legacyDb = createDB("dev-old");
+    legacyDb.settings.profileName = "旧昵称";
+    legacyDb.settings.avatar = {
+      relPath: "attachments/old.png",
+      mime: "image/png",
+      name: "old.png",
+      size: 100,
+    };
+    expect(resolveProfile(legacyDb).name).toBe("旧昵称");
+    expect(resolveProfile(legacyDb).avatar?.relPath).toBe("attachments/old.png");
+
+    // 设备 A 更新资料与头像
+    const dbA = createDB("dev-a");
+    useStore.setState({ db: dbA });
+    useStore.getState().updateProfile({
+      name: "新昵称",
+      subtitle: "保持专注",
+      avatar: {
+        relPath: "attachments/att_new.jpg",
+        mime: "image/jpeg",
+        name: "avatar.jpg",
+        size: 2048,
+      },
+    });
+    const updatedA = useStore.getState().db;
+    expect(updatedA.shared[SHARED_PROFILE_KEY]).toBeDefined();
+    expect(fingerprint(updatedA)).not.toBe(fingerprint(dbA));
+
+    // 合并到设备 B（原为旧 settings）后应以较新的 shared.profile 为准
+    const merged = mergeDB(legacyDb, updatedA).db;
+    expect(resolveProfile(merged)).toEqual({
+      name: "新昵称",
+      subtitle: "保持专注",
+      avatar: {
+        relPath: "attachments/att_new.jpg",
+        mime: "image/jpeg",
+        name: "avatar.jpg",
+        size: 2048,
+      },
+    });
+    expect(profileDisplay(merged)).toEqual({
+      name: "新昵称",
+      subtitle: "保持专注",
     });
   });
 });

@@ -4,6 +4,7 @@ import type { PlatformAdapter } from "./adapter";
 import {
   DEFAULT_LIST_ID,
   DEFAULT_SETTINGS,
+  SHARED_PROFILE_KEY,
   activeGroups,
   activeLists,
   activeTasks,
@@ -12,12 +13,15 @@ import {
   createStep,
   createTask,
   ensureDefaultList,
+  isValidWeekStartsOn,
   newDeviceId,
   nowMs,
+  resolveProfile,
   uid,
   type DB,
   type ListTheme,
   type Settings,
+  type SharedProfile,
   type SortKey,
   type Step,
   type Task,
@@ -115,6 +119,7 @@ export interface StoreState {
   ensureAttachment: (relPath: string) => Promise<boolean>;
 
   updateSettings: (patch: Partial<Settings>) => void;
+  updateProfile: (patch: Partial<SharedProfile>) => void;
   setSort: (key: string, sort: SortKey) => void;
 
   exportJson: (path: string) => Promise<void>;
@@ -131,7 +136,9 @@ export function normalizeDb(raw: Partial<DB>): DB {
   const mergedSettings: Settings = {
     ...DEFAULT_SETTINGS,
     ...(raw.settings ?? {}),
-    weekStartsOn: raw.settings?.weekStartsOn === 0 ? 0 : 1,
+    weekStartsOn: isValidWeekStartsOn(raw.settings?.weekStartsOn)
+      ? raw.settings.weekStartsOn
+      : DEFAULT_SETTINGS.weekStartsOn,
     smartListVisibility: {
       ...DEFAULT_SETTINGS.smartListVisibility,
       ...(raw.settings?.smartListVisibility ?? {}),
@@ -846,6 +853,39 @@ export function createTodoStore(adapter: PlatformAdapter) {
         commit((db) => ({ ...db, settings: { ...db.settings, ...patch } }), true);
       },
 
+      updateProfile: (patch) => {
+        commit((db) => {
+          const current = resolveProfile(db);
+          const next: SharedProfile = { ...current };
+          if ("name" in patch) {
+            next.name = patch.name?.trim() || undefined;
+          }
+          if ("subtitle" in patch) {
+            next.subtitle = patch.subtitle?.trim() || undefined;
+          }
+          if ("avatar" in patch) {
+            next.avatar = patch.avatar;
+          }
+          return {
+            ...db,
+            shared: {
+              ...db.shared,
+              [SHARED_PROFILE_KEY]: {
+                value: next,
+                updatedAt: nowMs(),
+                updatedBy: db.deviceId,
+              },
+            },
+            settings: {
+              ...db.settings,
+              profileName: next.name,
+              profileSubtitle: next.subtitle,
+              avatar: next.avatar,
+            },
+          };
+        });
+      },
+
       setSort: (key, sort) => {
         commit(
           (db) => ({
@@ -998,9 +1038,30 @@ export function createTodoStore(adapter: PlatformAdapter) {
             encrypt: Boolean(s.webdavEncrypt),
             passphrase,
           };
-          const outcome = await doSyncWith(db, cfg, adapter);
+          // 兼容旧版：若本地曾配置过头像/昵称/副标题但尚未写入 shared.profile，以极小时间戳补入，确保远端无资料时能上传、远端已有较新资料时自动让位
+          const localForSync: DB =
+            !db.shared?.[SHARED_PROFILE_KEY] &&
+            (s.avatar?.relPath || s.profileName?.trim() || s.profileSubtitle?.trim())
+              ? {
+                  ...db,
+                  shared: {
+                    ...db.shared,
+                    [SHARED_PROFILE_KEY]: {
+                      value: {
+                        name: s.profileName?.trim() || undefined,
+                        subtitle: s.profileSubtitle?.trim() || undefined,
+                        avatar: s.avatar,
+                      } satisfies SharedProfile,
+                      updatedAt: 1,
+                      updatedBy: db.deviceId,
+                    },
+                  },
+                }
+              : db;
 
-          // 附件：把本地已有、尚未上传的文件推上去
+          const outcome = await doSyncWith(localForSync, cfg, adapter);
+
+          // 附件：把本地已有、尚未上传的文件推上去（任务附件 + 列表/智能视图主题图 + 头像）
           try {
             const base = await remoteBase(s);
             const uploadedRaw = (await kvGetSafe(UPLOADED_KEY)) ?? "[]";
@@ -1017,11 +1078,16 @@ export function createTodoStore(adapter: PlatformAdapter) {
                 files.set(list.theme.image.relPath, list.theme.image.relPath);
               }
             }
-            const myDay = outcome.db.shared["mydayTheme"]?.value as
-              | ListTheme
-              | undefined;
-            if (myDay?.image?.relPath) {
-              files.set(myDay.image.relPath, myDay.image.relPath);
+            for (const entry of Object.values(outcome.db.shared ?? {})) {
+              const val = entry?.value as
+                | (ListTheme & SharedProfile)
+                | undefined;
+              if (val?.image?.relPath) {
+                files.set(val.image.relPath, val.image.relPath);
+              }
+              if (val?.avatar?.relPath) {
+                files.set(val.avatar.relPath, val.avatar.relPath);
+              }
             }
 
             for (const relPath of files.keys()) {

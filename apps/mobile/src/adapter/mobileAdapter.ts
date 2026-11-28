@@ -53,11 +53,15 @@ async function readKvStore(): Promise<Record<string, string>> {
   return kvCache;
 }
 
-function safeAttachmentUri(relPath: string): string {
+export function resolveAttachmentUri(relPath: string): string {
   if (relPath.includes("..") || !relPath.startsWith("attachments/")) {
     throw new Error("非法的附件路径");
   }
   return `${ROOT_DIR}${relPath}`;
+}
+
+function safeAttachmentUri(relPath: string): string {
+  return resolveAttachmentUri(relPath);
 }
 
 function guessMime(name: string): string {
