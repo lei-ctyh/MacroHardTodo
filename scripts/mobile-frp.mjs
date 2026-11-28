@@ -91,6 +91,7 @@ if (frpDir) {
     `localIP = "127.0.0.1"`,
     `localPort = ${port}`,
     `remotePort = ${port}`,
+    `transport.useCompression = true`,
     "",
   );
 
@@ -136,6 +137,7 @@ const expoChild = spawn(
     env: {
       ...process.env,
       REACT_NATIVE_PACKAGER_HOSTNAME: host,
+      FRP_GZIP_BUNDLE: "1",
     },
     stdio: "inherit",
     shell: process.platform === "win32",
