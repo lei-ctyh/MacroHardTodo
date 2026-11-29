@@ -38,6 +38,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - `any` and unsafe casts (see `type-safety.md`).
 - Blocking the UI thread with large base64 work without a size guard (theme images warn above 12 MB).
 - Removing the fixed bottom `QuickAdd` or showing it on the Completed page.
+- Adding explanatory/footnote hint paragraphs under settings items, toggles, or option lists (e.g. `styles.hint` captions below selection cards); keep labels and option names self-explanatory.
 
 ---
 

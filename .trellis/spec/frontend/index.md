@@ -44,3 +44,4 @@
 | [Quality Guidelines](./quality-guidelines.md) | Commands, testing, forbidden patterns | Filled |
 | [Type Safety](./type-safety.md) | Type organization, validation, casts | Filled |
 | [Internationalization (i18n)](./i18n.md) | EN/ZH dictionary contract, OS locale detection, tray & mobile rules | Filled |
+| [Notifications & App Badge](./notifications.md) | Reminder scheduling, badge modes, dev-mode toast limits, taskbar overlay rendering | Filled |
