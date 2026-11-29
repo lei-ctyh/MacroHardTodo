@@ -15,6 +15,7 @@ export default function SettingsStackLayout() {
       <Stack.Screen name="profile" />
       <Stack.Screen name="week-start" />
       <Stack.Screen name="language" />
+      <Stack.Screen name="badge" />
       <Stack.Screen name="auto-purge" />
     </Stack>
   );

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Image,
   Linking,
   Platform,
@@ -16,6 +17,8 @@ import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
+  BellDot,
+  BellOff,
   Calendar,
   Check,
   CheckCircle2,
@@ -32,6 +35,7 @@ import {
   X,
 } from "lucide-react-native";
 import {
+  appBadgeModeLabel,
   formatTimestamp,
   profileDisplay,
   weekStartsOnLabel,
@@ -39,6 +43,12 @@ import {
   type ToggleableSmartViewId,
 } from "@macrohard-todo/core";
 import { useI18n } from "../../src/hooks/useI18n";
+import {
+  ensureNotificationPermissionWithAlert,
+  getNotificationPermissionState,
+  syncNotificationsAndBadgeNow,
+  type NotificationPermissionState,
+} from "../../src/notifications/scheduler";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { useAvatar } from "../../src/hooks/useAvatar";
 import { APP_LOGO } from "../../src/theme/backgrounds";
@@ -103,6 +113,46 @@ export default function SettingsScreen() {
 
   const profile = useMemo(() => profileDisplay(db), [db]);
   const [starBannerVisible, setStarBannerVisible] = useState(true);
+  const [notifPerm, setNotifPerm] =
+    useState<NotificationPermissionState>("undetermined");
+
+  useEffect(() => {
+    let alive = true;
+    const refreshPerm = () => {
+      void getNotificationPermissionState().then((st) => {
+        if (alive) setNotifPerm(st);
+      });
+    };
+    refreshPerm();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshPerm();
+    });
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+
+  const handleToggleReminder = async (enabled: boolean) => {
+    updateSettings({ reminderEnabled: enabled });
+    if (enabled) {
+      const state = await ensureNotificationPermissionWithAlert(t);
+      setNotifPerm(state);
+    }
+    await syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+  };
+
+  const handlePermissionRowPress = async () => {
+    if (notifPerm === "undetermined") {
+      const state = await ensureNotificationPermissionWithAlert(t);
+      setNotifPerm(state);
+      if (state === "granted") {
+        await syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+      }
+      return;
+    }
+    void Linking.openSettings().catch(() => {});
+  };
 
   const openProfileEdit = () => {
     router.push("/settings/profile");
@@ -337,19 +387,53 @@ export default function SettingsScreen() {
           {t("settings.section.notifications")}
         </Text>
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
-          <View style={styles.switchRow}>
+          <SwitchRow
+            icon={<Bell size={18} color={palette.textSecondary} />}
+            label={t("date.reminder")}
+            value={settings.reminderEnabled}
+            onValueChange={(v) => void handleToggleReminder(v)}
+          />
+          <Pressable
+            style={[
+              styles.linkRow,
+              notifPerm === "denied"
+                ? { borderBottomColor: palette.border }
+                : { borderBottomWidth: 0 },
+            ]}
+            onPress={() => router.push("/settings/badge" as Href)}
+          >
             <View style={styles.iconRowLeft}>
-              <Bell size={18} color={palette.textSecondary} />
+              <BellDot size={18} color={palette.textSecondary} />
               <Text style={[styles.rowLabel, { color: palette.text }]}>
-                {t("date.reminder")}
+                {t("notifications.badgeLabel")}
               </Text>
             </View>
-            <Switch
-              value={settings.reminderEnabled}
-              onValueChange={(v) => updateSettings({ reminderEnabled: v })}
-              trackColor={{ true: palette.accent }}
-            />
-          </View>
+            <View style={styles.rowRight}>
+              <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
+                {appBadgeModeLabel(settings.appBadgeMode, locale, true)}
+              </Text>
+              <ChevronRight size={18} color={palette.textMuted} />
+            </View>
+          </Pressable>
+          {notifPerm === "denied" ? (
+            <Pressable
+              style={[styles.linkRow, { borderBottomWidth: 0 }]}
+              onPress={() => void handlePermissionRowPress()}
+            >
+              <View style={styles.iconRowLeft}>
+                <BellOff size={18} color={palette.danger} />
+                <Text style={[styles.rowLabel, { color: palette.danger }]}>
+                  {t("notifications.permissionDenied")}
+                </Text>
+              </View>
+              <View style={styles.rowRight}>
+                <Text style={{ color: palette.accent, fontSize: 15 }}>
+                  {t("notifications.openSystemSettings")}
+                </Text>
+                <ChevronRight size={18} color={palette.textMuted} />
+              </View>
+            </Pressable>
+          ) : null}
         </View>
 
         {/* 6. 同步与数据 */}
@@ -361,7 +445,7 @@ export default function SettingsScreen() {
             style={[styles.syncRow, { borderBottomColor: palette.border }]}
             onPress={() => router.push("/sync")}
           >
-            <Cloud size={19} color={palette.accent} />
+            <Cloud size={18} color={palette.accent} />
             <View style={styles.syncTextWrap}>
               <Text style={[styles.rowTitle, { color: palette.text }]}>
                 {t("sync.title")}
@@ -529,11 +613,13 @@ export default function SettingsScreen() {
 }
 
 function SwitchRow({
+  icon,
   label,
   value,
   onValueChange,
   last,
 }: {
+  icon?: React.ReactNode;
   label: string;
   value: boolean;
   onValueChange: (v: boolean) => void;
@@ -550,7 +636,14 @@ function SwitchRow({
         },
       ]}
     >
-      <Text style={[styles.rowLabel, { color: palette.text }]}>{label}</Text>
+      {icon ? (
+        <View style={styles.iconRowLeft}>
+          {icon}
+          <Text style={[styles.rowLabel, { color: palette.text }]}>{label}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.rowLabel, { color: palette.text }]}>{label}</Text>
+      )}
       <Switch
         value={value}
         onValueChange={onValueChange}
@@ -638,8 +731,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    minHeight: 50,
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
   iconRowLeft: {
     flexDirection: "row",
@@ -652,8 +746,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    minHeight: 50,
     paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowLabel: {

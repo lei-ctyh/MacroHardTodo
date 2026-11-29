@@ -576,4 +576,20 @@ export const en: MessageDictionary = {
   "avatar.permissionBody": "Please allow photo library access in system settings to change your avatar.",
   "avatar.failedTitle": "Failed to update avatar",
   "avatar.failedBody": "Could not read the selected image. Please try again.",
+
+  // Mobile notifications & app badge
+  "notifications.badgeLabel": "App badge",
+  "notifications.badgeOff": "Off",
+  "notifications.badgeMyDay": "Added to My Day and not completed",
+  "notifications.badgeMyDayShort": "My Day",
+  "notifications.badgeOverdueToday": "Due today & overdue",
+  "notifications.badgeOverdueTodayShort": "Due today & overdue",
+  "notifications.badgeHint": "Choose what count appears on the app icon badge.",
+  "notifications.channelName": "Task reminders",
+  "notifications.permissionGranted": "Notifications enabled",
+  "notifications.permissionDenied": "Notifications disabled",
+  "notifications.permissionUndetermined": "Permission not requested",
+  "notifications.openSystemSettings": "Open Settings",
+  "notifications.permissionAlertTitle": "Notification permission required",
+  "notifications.permissionAlertBody": "Please allow notifications for MacroHard Todo in system settings to receive task reminders and badge updates.",
 };

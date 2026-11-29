@@ -141,6 +141,280 @@ fn set_tray_language(app: tauri::AppHandle, locale: String) -> Result<(), String
 }
 
 #[cfg(windows)]
+fn glyph_5x7(ch: char) -> [u8; 7] {
+    match ch {
+        '0' => [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
+        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        '2' => [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
+        '3' => [0b01110, 0b10001, 0b00001, 0b00110, 0b00001, 0b10001, 0b01110],
+        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+        '6' => [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
+        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
+        '+' => [0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000],
+        _ => [0; 7],
+    }
+}
+
+/// 任务栏叠加图标在 Windows 上以 16 逻辑像素绘制；按 DPI 缩放渲染成物理像素，
+/// 避免系统把 32x32 强行缩放导致边缘发虚。
+#[cfg(windows)]
+fn badge_overlay_size(scale_factor: f64) -> u32 {
+    (16.0 * scale_factor).round().clamp(16.0, 64.0) as u32
+}
+
+/// 读取系统自带的 Segoe UI 字体用于角标数字，避免点阵字形在高 DPI 下发糊。
+#[cfg(windows)]
+fn badge_font() -> Option<&'static fontdue::Font> {
+    use std::sync::OnceLock;
+    static FONT: OnceLock<Option<fontdue::Font>> = OnceLock::new();
+    FONT.get_or_init(|| {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".to_string());
+        for file in ["seguisb.ttf", "segoeuib.ttf", "segoeui.ttf"] {
+            let path = format!("{windir}\\Fonts\\{file}");
+            if let Ok(bytes) = std::fs::read(&path) {
+                if let Ok(font) = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default())
+                {
+                    return Some(font);
+                }
+            }
+        }
+        None
+    })
+    .as_ref()
+}
+
+/// 使用系统字体将角标数字抗锯齿地合成到红色圆上。
+#[cfg(windows)]
+fn draw_badge_text(rgba: &mut [u8], size: u32, label: &str, font: &fontdue::Font) {
+    let chars: Vec<char> = label.chars().collect();
+    if chars.is_empty() {
+        return;
+    }
+    let max_w = size as f32 * 0.72;
+    let max_h = size as f32 * 0.52;
+
+    let measure = |px: f32| -> (f32, f32, i32, i32) {
+        let mut width = 0f32;
+        let mut top = 0i32;
+        let mut bottom = 0i32;
+        for ch in &chars {
+            let metrics = font.metrics(*ch, px);
+            width += metrics.advance_width;
+            top = top.max(metrics.ymin + metrics.height as i32);
+            bottom = bottom.min(metrics.ymin);
+        }
+        (width, (top - bottom) as f32, top, bottom)
+    };
+
+    let mut px = (size as f32 * 0.62).max(7.0);
+    let (mut width, mut height, _, _) = measure(px);
+    if width > max_w && width > 0.0 {
+        px *= max_w / width;
+        let (w2, h2, _, _) = measure(px);
+        width = w2;
+        height = h2;
+    }
+    if height > max_h && height > 0.0 {
+        px *= max_h / height;
+        let (w3, h3, _, _) = measure(px);
+        width = w3;
+        height = h3;
+    }
+    if width <= 0.0 || height <= 0.0 {
+        return;
+    }
+
+    let (_, _, top, bottom) = measure(px);
+    let baseline = size as f32 / 2.0 + (top + bottom) as f32 / 2.0;
+    let mut pen_x = (size as f32 - width) / 2.0;
+
+    for ch in &chars {
+        let (metrics, bitmap) = font.rasterize(*ch, px);
+        let gx = pen_x + metrics.xmin as f32;
+        let gy = baseline - metrics.ymin as f32 - metrics.height as f32;
+        for row in 0..metrics.height {
+            for col in 0..metrics.width {
+                let coverage = bitmap[row * metrics.width + col];
+                if coverage == 0 {
+                    continue;
+                }
+                let x = gx.round() as i32 + col as i32;
+                let y = gy.round() as i32 + row as i32;
+                if x < 0 || y < 0 || x >= size as i32 || y >= size as i32 {
+                    continue;
+                }
+                let idx = ((y as u32 * size + x as u32) * 4) as usize;
+                if rgba[idx + 3] == 0 {
+                    continue;
+                }
+                let alpha = coverage as f32 / 255.0;
+                for channel in 0..3 {
+                    rgba[idx + channel] =
+                        (rgba[idx + channel] as f32 * (1.0 - alpha) + 255.0 * alpha).round() as u8;
+                }
+            }
+        }
+        pen_x += metrics.advance_width;
+    }
+}
+
+/// 绘制 Windows 任务栏红色圆形数字叠加角标（1-99 / 99+）。
+///
+/// 圆形以 4x 超采样降采样得到平滑边缘；数字优先用系统 Segoe UI 抗锯齿渲染，
+/// 系统字体不可用时退回 5x7 点阵（同样超采样）。
+#[cfg(windows)]
+fn render_badge_overlay(count: u32, size: u32) -> tauri::image::Image<'static> {
+    const SS: u32 = 4;
+    let hi = size * SS;
+    let hi_usize = hi as usize;
+
+    let center = hi as f32 / 2.0;
+    let radius = hi as f32 * 0.47;
+    let radius_sq = radius * radius;
+
+    // 圆形的超采样覆盖掩码
+    let mut circle = vec![0f32; hi_usize * hi_usize];
+    for y in 0..hi {
+        for x in 0..hi {
+            let dx = x as f32 + 0.5 - center;
+            let dy = y as f32 + 0.5 - center;
+            if dx * dx + dy * dy <= radius_sq {
+                circle[(y * hi + x) as usize] = 1.0;
+            }
+        }
+    }
+
+    let label = if count > 99 {
+        "99+".to_string()
+    } else {
+        count.to_string()
+    };
+
+    // 字体不可用时才需要准备点阵文字掩码
+    let font = badge_font();
+    let mut text = if font.is_some() {
+        Vec::new()
+    } else {
+        vec![0f32; hi_usize * hi_usize]
+    };
+    if font.is_none() {
+        let chars: Vec<char> = label.chars().collect();
+        let n = chars.len() as f32;
+        const GLYPH_UNITS_W: f32 = 5.0;
+        const GAP_UNITS: f32 = 1.2;
+        let total_units = n * GLYPH_UNITS_W + (n - 1.0).max(0.0) * GAP_UNITS;
+        let max_w = hi as f32 * 0.72;
+        let max_h = hi as f32 * 0.48;
+        let glyph_scale = (max_w / total_units).min(max_h / 7.0);
+
+        let glyph_w = GLYPH_UNITS_W * glyph_scale;
+        let glyph_h = 7.0 * glyph_scale;
+        let gap = GAP_UNITS * glyph_scale;
+        let total_w = n * glyph_w + (n - 1.0).max(0.0) * gap;
+        let start_x = (hi as f32 - total_w) / 2.0;
+        let start_y = (hi as f32 - glyph_h) / 2.0;
+
+        for (ci, ch) in chars.iter().enumerate() {
+            let rows = glyph_5x7(*ch);
+            let ox = start_x + ci as f32 * (glyph_w + gap);
+            for (ry, bits) in rows.iter().enumerate() {
+                for rx in 0..5usize {
+                    if (bits >> (4 - rx)) & 1 == 0 {
+                        continue;
+                    }
+                    let rx0 = ox + rx as f32 * glyph_scale;
+                    let ry0 = start_y + ry as f32 * glyph_scale;
+                    let rx1 = rx0 + glyph_scale;
+                    let ry1 = ry0 + glyph_scale;
+                    let px_start = rx0.floor().max(0.0) as u32;
+                    let px_end = rx1.ceil().min(hi as f32) as u32;
+                    let py_start = ry0.floor().max(0.0) as u32;
+                    let py_end = ry1.ceil().min(hi as f32) as u32;
+                    for py in py_start..py_end {
+                        for px in px_start..px_end {
+                            let cx = px as f32 + 0.5;
+                            let cy = py as f32 + 0.5;
+                            if cx >= rx0 && cx <= rx1 && cy >= ry0 && cy <= ry1 {
+                                text[(py * hi + px) as usize] = 1.0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut rgba = vec![0u8; size as usize * size as usize * 4];
+    let samples = (SS * SS) as f32;
+    for oy in 0..size {
+        for ox in 0..size {
+            let mut circle_cov = 0f32;
+            let mut text_cov = 0f32;
+            for sy in 0..SS {
+                for sx in 0..SS {
+                    let idx = ((oy * SS + sy) * hi + (ox * SS + sx)) as usize;
+                    circle_cov += circle[idx];
+                    if !text.is_empty() {
+                        text_cov += text[idx];
+                    }
+                }
+            }
+            circle_cov /= samples;
+            text_cov /= samples;
+            if circle_cov <= 0.0 {
+                continue;
+            }
+            // 文字只在圆内合成
+            let white = (text_cov * circle_cov).clamp(0.0, 1.0);
+            let idx = ((oy * size + ox) * 4) as usize;
+            // Fluent red #D13438 与白色按文字覆盖混合
+            rgba[idx] = (0xD1 as f32 * (1.0 - white) + 255.0 * white).round() as u8;
+            rgba[idx + 1] = (0x34 as f32 * (1.0 - white) + 255.0 * white).round() as u8;
+            rgba[idx + 2] = (0x38 as f32 * (1.0 - white) + 255.0 * white).round() as u8;
+            rgba[idx + 3] = (circle_cov * 255.0).round() as u8;
+        }
+    }
+
+    if let Some(font) = font {
+        draw_badge_text(&mut rgba, size, &label, font);
+    }
+
+    tauri::image::Image::new_owned(rgba, size, size)
+}
+
+#[tauri::command]
+fn set_app_badge(app: tauri::AppHandle, count: u32) {
+    if let Some(window) = app.get_webview_window("main") {
+        #[cfg(windows)]
+        {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let size = badge_overlay_size(scale);
+            let icon = if count > 0 {
+                Some(render_badge_overlay(count, size))
+            } else {
+                None
+            };
+            let _ = window.set_overlay_icon(icon);
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = window.set_badge_count(if count > 0 { Some(count as i64) } else { None });
+        }
+    }
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let tip = if count > 0 {
+            format!("MacroHard Todo ({count})")
+        } else {
+            "MacroHard Todo".to_string()
+        };
+        let _ = tray.set_tooltip(Some(tip));
+    }
+}
+
+#[cfg(windows)]
 #[link(name = "dwmapi")]
 extern "system" {
     fn DwmSetWindowAttribute(
@@ -282,6 +556,7 @@ pub fn run() {
             set_titlebar_theme,
             get_system_locale,
             set_tray_language,
+            set_app_badge,
             storage::load_db,
             storage::save_db,
             storage::data_dir_path,

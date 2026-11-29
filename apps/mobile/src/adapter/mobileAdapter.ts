@@ -12,6 +12,7 @@ import {
   type PlatformAdapter,
 } from "@macrohard-todo/core";
 import { mobileCryptoDecrypt, mobileCryptoEncrypt } from "./mobileCrypto";
+import { scheduleNotificationSync } from "../notifications/scheduler";
 import {
   mobileWebdavDownload,
   mobileWebdavDownloadBinary,
@@ -262,12 +263,13 @@ export const mobileAdapter: PlatformAdapter = {
   },
 
   onDbSaved: async (db) => {
+    scheduleNotificationSync(db);
     const snapshot = buildMyDayWidgetSnapshot(db);
     await ensureDirs();
     await FileSystem.writeAsStringAsync(
       WIDGET_SNAPSHOT_PATH,
       JSON.stringify(snapshot),
     );
-    // Phase 4: 在此处同步写入 iOS App Group / Android SharedPreferences 并触发小组件刷新
+    // Phase 3: 在此处同步写入 iOS App Group / Android SharedPreferences 并触发小组件刷新
   },
 };

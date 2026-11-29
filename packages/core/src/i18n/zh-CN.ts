@@ -574,6 +574,22 @@ export const zhCN = {
   "avatar.permissionBody": "请在系统设置中允许访问照片以更换头像",
   "avatar.failedTitle": "更换头像失败",
   "avatar.failedBody": "无法读取所选图片，请重试",
+
+  // Mobile notifications & app badge
+  "notifications.badgeLabel": "应用图标角标",
+  "notifications.badgeOff": "关闭",
+  "notifications.badgeMyDay": "添加到「我的一天」且未完成",
+  "notifications.badgeMyDayShort": "我的一天",
+  "notifications.badgeOverdueToday": "今天截止及已逾期",
+  "notifications.badgeOverdueTodayShort": "今天及已逾期",
+  "notifications.badgeHint": "控制桌面图标右上角显示的待办红点数字。",
+  "notifications.channelName": "任务提醒",
+  "notifications.permissionGranted": "已允许系统通知",
+  "notifications.permissionDenied": "系统通知未开启",
+  "notifications.permissionUndetermined": "尚未请求通知权限",
+  "notifications.openSystemSettings": "前往设置",
+  "notifications.permissionAlertTitle": "需要通知权限",
+  "notifications.permissionAlertBody": "请在系统设置中允许 MacroHard Todo 发送通知，以便准时收到任务提醒与角标更新。",
 } as const;
 
 export type MessageKey = keyof typeof zhCN;

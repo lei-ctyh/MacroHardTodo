@@ -6,6 +6,7 @@ export * from "./graphImport";
 export * from "./i18n";
 export * from "./merge";
 export * from "./model";
+export * from "./notifications";
 export * from "./recurrence";
 export * from "./search";
 export * from "./store";

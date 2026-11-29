@@ -77,6 +77,10 @@ import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { DraggableTaskList } from "../../src/components/DraggableTaskList";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
+import {
+  ensureNotificationPermissionWithAlert,
+  syncNotificationsAndBadgeNow,
+} from "../../src/notifications/scheduler";
 import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { SwipeableTaskCard } from "../../src/components/SwipeableTaskCard";
 import { ViewMenuSheet } from "../../src/components/ViewMenuSheet";
@@ -1038,7 +1042,16 @@ export default function TaskListScreen() {
         onClose={() =>
           closeQuickPickerAndRefocus(() => setQuickReminderPickerOpen(false))
         }
-        onConfirm={(ts) => setQuickReminderAt(ts)}
+        onConfirm={(ts) => {
+          setQuickReminderAt(ts);
+          if (ts && db.settings.reminderEnabled) {
+            void ensureNotificationPermissionWithAlert(t).then((st) => {
+              if (st === "granted") {
+                void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+              }
+            });
+          }
+        }}
       />
       <RepeatPickerSheet
         visible={quickRepeatPickerOpen}

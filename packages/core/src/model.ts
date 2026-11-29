@@ -227,12 +227,21 @@ export function displayListName(
   return list.name;
 }
 
+/** 移动端应用图标角标计数模式（仅本地保存） */
+export type AppBadgeMode = "off" | "myday" | "overdue_and_today";
+
+export function isValidAppBadgeMode(value: unknown): value is AppBadgeMode {
+  return value === "off" || value === "myday" || value === "overdue_and_today";
+}
+
 export interface Settings {
   theme: "light" | "dark" | "system";
   /** 界面语言：system（跟随系统，非中文默认英文）| en | zh-CN */
   language: LanguageSetting;
   autoPurgeCompletedDays: number;
   reminderEnabled: boolean;
+  /** 移动端应用图标角标模式：off | myday | overdue_and_today */
+  appBadgeMode: AppBadgeMode;
   startMinimized: boolean;
   globalShortcutEnabled: boolean;
   lastSyncAt?: number;
@@ -379,6 +388,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "system",
   autoPurgeCompletedDays: 0,
   reminderEnabled: true,
+  appBadgeMode: "myday",
   startMinimized: false,
   globalShortcutEnabled: true,
   webdavEncrypt: false,

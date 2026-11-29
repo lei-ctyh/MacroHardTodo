@@ -8,6 +8,7 @@ import {
   getWeekStartOptions,
   profileDisplay,
   resolveProfile,
+  type AppBadgeMode,
   type LanguageSetting,
   type MessageKey,
   type ToggleableSmartViewId,
@@ -93,6 +94,15 @@ const LANGUAGE_OPTIONS: readonly {
   { value: "system", labelKey: "language.system" },
   { value: "en", labelKey: "language.en" },
   { value: "zh-CN", labelKey: "language.zhCN" },
+];
+
+const APP_BADGE_OPTIONS: readonly {
+  value: AppBadgeMode;
+  labelKey: MessageKey;
+}[] = [
+  { value: "off", labelKey: "notifications.badgeOff" },
+  { value: "myday", labelKey: "notifications.badgeMyDay" },
+  { value: "overdue_and_today", labelKey: "notifications.badgeOverdueToday" },
 ];
 
 const PURGE_DAY_PRESETS = [0, 7, 14, 30, 90, 180, 365] as const;
@@ -544,6 +554,27 @@ export function SettingsPage() {
                 updateSettings({ reminderEnabled: checked })
               }
             />
+            <div className="settings-item">
+              <label className="settings-item-label" htmlFor="app-badge-select">
+                {t("notifications.badgeLabel")}
+              </label>
+              <select
+                id="app-badge-select"
+                className="settings-select"
+                value={settings.appBadgeMode}
+                onChange={(e) =>
+                  updateSettings({
+                    appBadgeMode: e.target.value as AppBadgeMode,
+                  })
+                }
+              >
+                {APP_BADGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {t(opt.labelKey)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </section>
 
           <section className="settings-section">

@@ -1,10 +1,15 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { AppState } from "react-native";
-import { Stack } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { router, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { applyMobileSystemLocale, useI18n } from "../src/hooks/useI18n";
+import {
+  extractTaskIdFromResponse,
+  syncNotificationsAndBadgeNow,
+} from "../src/notifications/scheduler";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
@@ -12,19 +17,52 @@ export default function RootLayout() {
   useI18n();
   const palette = usePalette();
   const ready = useMobileStore((s) => s.ready);
+  const handledNotifIdRef = useRef<string | null>(null);
+
+  const openTaskFromResponse = useCallback(
+    (response: Notifications.NotificationResponse | null | undefined) => {
+      if (!response) return;
+      const responseId = response.notification.request.identifier;
+      if (handledNotifIdRef.current === responseId) return;
+      const taskId = extractTaskIdFromResponse(response);
+      if (!taskId) return;
+      const exists = useMobileStore
+        .getState()
+        .db.tasks.some((item) => item.id === taskId && !item.deletedAt);
+      if (!exists) return;
+      handledNotifIdRef.current = responseId;
+      router.push(`/task/${taskId}`);
+    },
+    [],
+  );
 
   useEffect(() => {
     applyMobileSystemLocale();
     void useMobileStore.getState().init();
   }, []);
 
-  // 切回前台时刷新系统语言并自动拉取同步（间隔超过 60 秒）
+  // 启动就绪后同步通知/角标，并处理冷启动及运行中点击通知直达任务详情
+  useEffect(() => {
+    if (!ready) return;
+    void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+    void Notifications.getLastNotificationResponseAsync()
+      .then((res) => openTaskFromResponse(res))
+      .catch(() => {});
+
+    const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+      openTaskFromResponse(res);
+    });
+    return () => sub.remove();
+  }, [ready, openTaskFromResponse]);
+
+  // 切回前台时刷新系统语言、通知/角标并自动拉取同步（间隔超过 60 秒）
   useEffect(() => {
     if (!ready) return;
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
       applyMobileSystemLocale();
       const st = useMobileStore.getState();
+      void syncNotificationsAndBadgeNow(st.db);
       const s = st.db.settings;
       if (!s.webdavUrl || !s.webdavUser || st.sync.running) return;
       if (Date.now() - (s.lastSyncAt ?? 0) > 60 * 1000) {

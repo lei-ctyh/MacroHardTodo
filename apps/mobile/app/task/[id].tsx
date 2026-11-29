@@ -60,6 +60,10 @@ import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { NotesSheetModal } from "../../src/components/NotesSheetModal";
 import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
+import {
+  ensureNotificationPermissionWithAlert,
+  syncNotificationsAndBadgeNow,
+} from "../../src/notifications/scheduler";
 import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
@@ -747,7 +751,16 @@ export default function TaskDetailScreen() {
         value={task.reminderAt}
         weekStartsOn={db.settings.weekStartsOn}
         onClose={() => setReminderSheetOpen(false)}
-        onConfirm={(reminderAt) => updateTask(task.id, { reminderAt })}
+        onConfirm={(reminderAt) => {
+          updateTask(task.id, { reminderAt });
+          if (reminderAt && db.settings.reminderEnabled) {
+            void ensureNotificationPermissionWithAlert(t).then((st) => {
+              if (st === "granted") {
+                void syncNotificationsAndBadgeNow(useMobileStore.getState().db);
+              }
+            });
+          }
+        }}
       />
       <RepeatPickerSheet
         visible={repeatSheetOpen}

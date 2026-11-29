@@ -20,6 +20,7 @@ import {
   createTask,
   displayListName,
   ensureDefaultList,
+  isValidAppBadgeMode,
   isValidWeekStartsOn,
   newDeviceId,
   nowMs,
@@ -147,6 +148,9 @@ export function normalizeDb(raw: Partial<DB>): DB {
     language: isValidLanguageSetting(raw.settings?.language)
       ? raw.settings.language
       : DEFAULT_SETTINGS.language,
+    appBadgeMode: isValidAppBadgeMode(raw.settings?.appBadgeMode)
+      ? raw.settings.appBadgeMode
+      : DEFAULT_SETTINGS.appBadgeMode,
     weekStartsOn: isValidWeekStartsOn(raw.settings?.weekStartsOn)
       ? raw.settings.weekStartsOn
       : DEFAULT_SETTINGS.weekStartsOn,

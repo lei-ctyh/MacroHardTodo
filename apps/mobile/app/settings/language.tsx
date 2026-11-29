@@ -95,9 +95,6 @@ export default function LanguageScreen() {
             );
           })}
         </View>
-        <Text style={[styles.hint, { color: palette.textSecondary }]}>
-          {t("language.hint")}
-        </Text>
       </ScrollView>
     </View>
   );
@@ -145,11 +142,5 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: 16,
-  },
-  hint: {
-    fontSize: 13,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    lineHeight: 18,
   },
 });

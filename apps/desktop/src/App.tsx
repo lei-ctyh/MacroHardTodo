@@ -14,7 +14,13 @@ import {
 import { useStore } from "./store/useStore";
 import { api } from "./lib/api";
 import { applyDesktopSystemLocale, useI18n } from "./lib/useI18n";
-import { t as coreT, todayISO } from "@macrohard-todo/core";
+import {
+  computeAppBadgeCount,
+  displayListName,
+  dueLabel,
+  t as coreT,
+  todayISO,
+} from "@macrohard-todo/core";
 import { Sidebar } from "./components/Sidebar";
 import { MainPane } from "./components/MainPane";
 import { TaskDetail } from "./components/TaskDetail";
@@ -272,8 +278,12 @@ export default function App() {
         }
         if (t.reminderAt <= now && !notified.has(key)) {
           notified.add(key);
+          const list = st.db.lists.find((l) => l.id === t.listId && !l.deletedAt);
+          const listName = displayListName(list ?? { id: t.listId, name: "" });
+          const due = t.dueDate ? dueLabel(t.dueDate, t.dueTime) : "";
+          const body = due ? `${listName} · ${due}` : listName;
           try {
-            sendNotification({ title: coreT("task.reminderNotifyTitle"), body: t.title });
+            sendNotification({ title: t.title, body });
           } catch {
             /* ignore */
           }
@@ -300,6 +310,23 @@ export default function App() {
       clearInterval(timer);
     };
   }, [ready]);
+
+  // 同步任务栏 / Dock / 托盘应用角标计数
+  useEffect(() => {
+    if (!ready) return;
+    const syncBadge = () => {
+      const count = computeAppBadgeCount(useStore.getState().db);
+      void api.setAppBadge(count).catch(() => {});
+    };
+    syncBadge();
+    const midnightTimer = setInterval(syncBadge, 60 * 1000);
+    return () => clearInterval(midnightTimer);
+  }, [
+    ready,
+    db.tasks,
+    db.settings.appBadgeMode,
+    db.settings.showDueTodayInMyDay,
+  ]);
 
   // 定时自动同步
   useEffect(() => {
