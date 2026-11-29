@@ -19,6 +19,7 @@
 - Search `src/lib/` for an existing pure helper before writing new logic (`merge.ts`, `recurrence.ts`, `views.ts`, `themes.ts`, `graphImport.ts`, `syncClient.ts`).
 - If data is synced, update `mergeDB`/`fingerprint` semantics and add a Vitest case.
 - Check whether the change also needs a Rust command (`src-tauri/src/*.rs`) and a typed wrapper in `src/lib/api.ts`.
+- All new user-facing copy MUST be added to both `packages/core/src/i18n/zh-CN.ts` and `en.ts` and consumed via `useI18n()` / `t()` (see [i18n](./i18n.md)).
 
 ---
 
@@ -42,3 +43,4 @@
 | [State Management](./state-management.md) | Zustand store, DB document, persistence | Filled |
 | [Quality Guidelines](./quality-guidelines.md) | Commands, testing, forbidden patterns | Filled |
 | [Type Safety](./type-safety.md) | Type organization, validation, casts | Filled |
+| [Internationalization (i18n)](./i18n.md) | EN/ZH dictionary contract, OS locale detection, tray & mobile rules | Filled |

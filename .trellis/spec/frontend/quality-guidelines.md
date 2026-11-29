@@ -25,7 +25,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - All persistence through `useStore.commit`; all I/O through `src/lib/api.ts`.
 - Soft delete + `updatedAt`/`updatedBy` on every entity write.
 - Design tokens in `styles.css`; no hard-coded hex values in components (data-driven colors excepted).
-- New user-facing strings in Simplified Chinese; code and comments in English or Chinese matching the file.
+- New user-facing strings MUST be localized in both `packages/core/src/i18n/zh-CN.ts` and `en.ts` (and `crate::msg(zh, en)` in Rust); code and comments in English or Chinese matching the file (see [i18n.md](./i18n.md)).
 
 ---
 
@@ -58,4 +58,4 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - [ ] Fixed bottom add bar present on all pages except Completed
 - [ ] Theme/background behavior verified on a list and at least one smart view (if touched)
 - [ ] Sync/import changes covered by tests or a documented manual scenario
-- [ ] Chinese UI strings render; dark mode contrast OK
+- [ ] Both `en` and `zh-CN` UI strings render with no hardcoded Chinese leaks; dark mode contrast OK
