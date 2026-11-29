@@ -1,14 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Calendar as CalendarIcon,
   CalendarDays,
   CalendarRange,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  X,
+  ChevronUp,
 } from "lucide-react-native";
 import {
   addDaysISO,
@@ -19,6 +27,9 @@ import {
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
 import { usePalette } from "../theme/colors";
+import { getLunarDayLabel } from "../utils/lunar";
+import { BottomSheetOverlay } from "./BottomSheetOverlay";
+import { YearMonthWheelPicker } from "./TimeWheelPicker";
 
 interface DatePickerSheetProps {
   visible: boolean;
@@ -27,36 +38,11 @@ interface DatePickerSheetProps {
   weekStartsOn: WeekStartsOnSetting;
   initialMode?: "presets" | "calendar";
   onClose: () => void;
+  onDismiss?: () => void;
   onConfirm: (dueDate: string | undefined, dueTime: string | undefined) => void;
 }
 
 const WEEK_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-const QUICK_TIMES = ["09:00", "12:00", "15:00", "18:00", "21:00"];
-const LUNAR_DAYS = [
-  "",
-  "初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十",
-  "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十",
-  "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十",
-];
-
-let lunarFormatter: Intl.DateTimeFormat | null | undefined;
-function getLunarDayLabel(d: Date): string {
-  try {
-    if (lunarFormatter === undefined) {
-      lunarFormatter = new Intl.DateTimeFormat("zh-CN-u-ca-chinese", {
-        day: "numeric",
-      });
-    }
-    if (!lunarFormatter) return "";
-    const raw = lunarFormatter.format(d);
-    const num = Number(raw.replace(/[^\d]/g, ""));
-    if (num >= 1 && num <= 30) return LUNAR_DAYS[num];
-    return raw.length <= 2 ? raw : "";
-  } catch {
-    lunarFormatter = null;
-    return "";
-  }
-}
 
 function nextMondayISO(fromISO: string): string {
   const d = isoToDate(fromISO);
@@ -67,10 +53,10 @@ function nextMondayISO(fromISO: string): string {
 export function DatePickerSheet({
   visible,
   value,
-  timeValue,
   weekStartsOn,
   initialMode = "presets",
   onClose,
+  onDismiss,
   onConfirm,
 }: DatePickerSheetProps) {
   const insets = useSafeAreaInsets();
@@ -79,20 +65,21 @@ export function DatePickerSheet({
   const initialDate = value ? isoToDate(value) : new Date();
 
   const [mode, setMode] = useState<"presets" | "calendar">(initialMode);
+  const [yearMonthOpen, setYearMonthOpen] = useState(false);
   const [cursorYear, setCursorYear] = useState(initialDate.getFullYear());
   const [cursorMonth, setCursorMonth] = useState(initialDate.getMonth());
   const [selectedDate, setSelectedDate] = useState<string | undefined>(value);
-  const [selectedTime, setSelectedTime] = useState<string | undefined>(timeValue);
+  const swipeX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!visible) return;
     setMode(initialMode);
+    setYearMonthOpen(false);
     const base = value ? isoToDate(value) : new Date();
     setCursorYear(base.getFullYear());
     setCursorMonth(base.getMonth());
     setSelectedDate(value ?? today);
-    setSelectedTime(timeValue);
-  }, [visible, value, timeValue, initialMode, today]);
+  }, [visible, value, initialMode, today]);
 
   const firstDay = useMemo(
     () => resolveWeekStartsOn(weekStartsOn),
@@ -147,6 +134,44 @@ export function DatePickerSheet({
     setCursorMonth(next.getMonth());
   };
 
+  const shiftMonthRef = useRef(shiftMonth);
+  shiftMonthRef.current = shiftMonth;
+
+  const calendarPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, g) =>
+          Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.25,
+        onPanResponderMove: (_evt, g) => {
+          swipeX.setValue(Math.max(-90, Math.min(90, g.dx * 0.45)));
+        },
+        onPanResponderRelease: (_evt, g) => {
+          const threshold = Math.abs(g.dx) > 44 || Math.abs(g.vx) > 0.45;
+          if (threshold) {
+            const delta = g.dx < 0 ? 1 : -1;
+            shiftMonthRef.current(delta);
+            void Haptics.selectionAsync().catch(() => {});
+            swipeX.setValue(delta > 0 ? 32 : -32);
+          }
+          Animated.spring(swipeX, {
+            toValue: 0,
+            useNativeDriver: true,
+            speed: 24,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(swipeX, {
+            toValue: 0,
+            useNativeDriver: true,
+            speed: 24,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [swipeX],
+  );
+
   const todayDate = isoToDate(today);
   const tomorrowISO = addDaysISO(today, 1);
   const tomorrowDate = isoToDate(tomorrowISO);
@@ -154,24 +179,19 @@ export function DatePickerSheet({
   const nextMonDate = isoToDate(nextMonISO);
 
   return (
-    <Modal
+    <BottomSheetOverlay
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      onDismiss={onDismiss}
+      sheetStyle={[
+        styles.sheet,
+        {
+          backgroundColor: palette.card,
+          paddingBottom: insets.bottom + 28,
+        },
+      ]}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: palette.card,
-              paddingBottom: Math.max(insets.bottom, 22),
-            },
-          ]}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <View style={[styles.handle, { backgroundColor: palette.border }]} />
+      <View style={[styles.handle, { backgroundColor: palette.border }]} />
 
           {mode === "presets" ? (
             <>
@@ -219,7 +239,7 @@ export function DatePickerSheet({
                     pressed && { backgroundColor: palette.bgGrouped },
                   ]}
                   onPress={() => {
-                    onConfirm(today, selectedTime);
+                    onConfirm(today, undefined);
                     onClose();
                   }}
                 >
@@ -240,7 +260,7 @@ export function DatePickerSheet({
                     pressed && { backgroundColor: palette.bgGrouped },
                   ]}
                   onPress={() => {
-                    onConfirm(tomorrowISO, selectedTime);
+                    onConfirm(tomorrowISO, undefined);
                     onClose();
                   }}
                 >
@@ -261,7 +281,7 @@ export function DatePickerSheet({
                     pressed && { backgroundColor: palette.bgGrouped },
                   ]}
                   onPress={() => {
-                    onConfirm(nextMonISO, selectedTime);
+                    onConfirm(nextMonISO, undefined);
                     onClose();
                   }}
                 >
@@ -296,30 +316,43 @@ export function DatePickerSheet({
               <View style={styles.headerRow}>
                 <Pressable
                   style={styles.headerLeft}
-                  onPress={() =>
-                    initialMode === "calendar" ? onClose() : setMode("presets")
-                  }
+                  onPress={() => {
+                    if (yearMonthOpen) {
+                      setYearMonthOpen(false);
+                    } else if (initialMode === "calendar") {
+                      onClose();
+                    } else {
+                      setMode("presets");
+                    }
+                  }}
                   hitSlop={10}
                 >
                   <ChevronLeft size={23} color={palette.accent} />
                 </Pressable>
 
-                <View style={styles.monthSwitch}>
-                  <Pressable onPress={() => shiftMonth(-1)} hitSlop={8}>
-                    <ChevronLeft size={18} color={palette.textSecondary} />
-                  </Pressable>
+                <Pressable
+                  style={styles.monthTrigger}
+                  onPress={() => setYearMonthOpen((v) => !v)}
+                  hitSlop={8}
+                >
                   <Text style={[styles.headerTitle, { color: palette.text }]}>
-                    {cursorYear}年 {cursorMonth + 1}月
+                    {cursorYear}年{cursorMonth + 1}月
                   </Text>
-                  <Pressable onPress={() => shiftMonth(1)} hitSlop={8}>
-                    <ChevronRight size={18} color={palette.textSecondary} />
-                  </Pressable>
-                </View>
+                  {yearMonthOpen ? (
+                    <ChevronUp size={16} color={palette.accent} />
+                  ) : (
+                    <ChevronDown size={16} color={palette.textSecondary} />
+                  )}
+                </Pressable>
 
                 <Pressable
                   style={styles.headerRight}
                   onPress={() => {
-                    onConfirm(selectedDate ?? today, selectedTime);
+                    if (yearMonthOpen) {
+                      setYearMonthOpen(false);
+                      return;
+                    }
+                    onConfirm(selectedDate ?? today, undefined);
                     onClose();
                   }}
                   hitSlop={10}
@@ -331,162 +364,125 @@ export function DatePickerSheet({
                       fontWeight: "600",
                     }}
                   >
-                    设置
+                    {yearMonthOpen ? "完成" : "设置"}
                   </Text>
                 </Pressable>
               </View>
 
-              {/* 星期表头 */}
-              <View
-                style={[styles.gridRow, { borderBottomColor: palette.border }]}
-              >
-                {weekHeaders.map((w) => (
-                  <Text
-                    key={w}
-                    style={[styles.weekCell, { color: palette.textSecondary }]}
+              {yearMonthOpen ? (
+                <YearMonthWheelPicker
+                  year={cursorYear}
+                  month={cursorMonth}
+                  onChangeYear={setCursorYear}
+                  onChangeMonth={setCursorMonth}
+                />
+              ) : (
+                <>
+                  {/* 星期表头 */}
+                  <View
+                    style={[
+                      styles.gridRow,
+                      { borderBottomColor: palette.border },
+                    ]}
                   >
-                    {w}
-                  </Text>
-                ))}
-              </View>
-
-              {/* 6 行日历网格（公历 + 农历） */}
-              <View style={styles.gridWrap}>
-                {cells.map((cell) => {
-                  const isSelected = selectedDate === cell.iso;
-                  const isToday = cell.iso === today;
-                  return (
-                    <Pressable
-                      key={cell.iso}
-                      style={styles.dayCell}
-                      onPress={() => {
-                        setSelectedDate(cell.iso);
-                        if (!cell.inMonth) {
-                          const d = isoToDate(cell.iso);
-                          setCursorYear(d.getFullYear());
-                          setCursorMonth(d.getMonth());
-                        }
-                      }}
-                    >
-                      <View
+                    {weekHeaders.map((w) => (
+                      <Text
+                        key={w}
                         style={[
-                          styles.dayCircle,
-                          isSelected && { backgroundColor: palette.accent },
-                          !isSelected &&
-                            isToday && {
-                              borderWidth: 1.5,
-                              borderColor: palette.accent,
-                            },
+                          styles.weekCell,
+                          { color: palette.textSecondary },
                         ]}
                       >
-                        <Text
-                          style={{
-                            fontSize: 16,
-                            fontWeight: isSelected || isToday ? "600" : "400",
-                            color: isSelected
-                              ? "#ffffff"
-                              : !cell.inMonth
-                                ? palette.textMuted
-                                : isToday
-                                  ? palette.accent
-                                  : palette.text,
-                          }}
-                        >
-                          {cell.day}
-                        </Text>
-                        {cell.lunar ? (
-                          <Text
-                            style={{
-                              fontSize: 10,
-                              marginTop: 1,
-                              color: isSelected
-                                ? "rgba(255,255,255,0.88)"
-                                : !cell.inMonth
-                                  ? palette.textMuted
-                                  : palette.textSecondary,
-                            }}
-                          >
-                            {cell.lunar}
-                          </Text>
-                        ) : null}
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* 可选截止时间 */}
-              <View
-                style={[styles.timeSection, { borderTopColor: palette.border }]}
-              >
-                <View style={styles.timeHeader}>
-                  <Clock size={14} color={palette.textSecondary} />
-                  <Text
-                    style={[styles.timeLabel, { color: palette.textSecondary }]}
-                  >
-                    截止时间
-                  </Text>
-                  {selectedTime ? (
-                    <Pressable
-                      onPress={() => setSelectedTime(undefined)}
-                      hitSlop={8}
-                      style={styles.clearTimeBtn}
-                    >
-                      <X size={13} color={palette.textMuted} />
-                      <Text style={{ color: palette.textMuted, fontSize: 12 }}>
-                        清除
+                        {w}
                       </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-                <View style={styles.timeRow}>
-                  {QUICK_TIMES.map((t) => {
-                    const active = selectedTime === t;
-                    return (
-                      <Pressable
-                        key={t}
-                        style={[
-                          styles.timeChip,
-                          {
-                            backgroundColor: active
-                              ? palette.accent
-                              : palette.bgGrouped,
-                          },
-                        ]}
-                        onPress={() => setSelectedTime(active ? undefined : t)}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 13,
-                            fontWeight: "500",
-                            color: active ? "#ffffff" : palette.text,
+                    ))}
+                  </View>
+
+                  {/* 6 行日历网格（公历 + 农历，支持左右滑动切月） */}
+                  <Animated.View
+                    {...calendarPan.panHandlers}
+                    style={[
+                      styles.gridWrap,
+                      { transform: [{ translateX: swipeX }] },
+                    ]}
+                  >
+                    {cells.map((cell) => {
+                      const isSelected = selectedDate === cell.iso;
+                      const isToday = cell.iso === today;
+                      return (
+                        <Pressable
+                          key={cell.iso}
+                          style={styles.dayCell}
+                          onPress={() => {
+                            setSelectedDate(cell.iso);
+                            if (!cell.inMonth) {
+                              const d = isoToDate(cell.iso);
+                              setCursorYear(d.getFullYear());
+                              setCursorMonth(d.getMonth());
+                            }
                           }}
                         >
-                          {t}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+                          <View
+                            style={[
+                              styles.dayCircle,
+                              isSelected && { backgroundColor: palette.accent },
+                              !isSelected &&
+                                isToday && {
+                                  borderWidth: 1.5,
+                                  borderColor: palette.accent,
+                                },
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 16,
+                                fontWeight:
+                                  isSelected || isToday ? "600" : "400",
+                                color: isSelected
+                                  ? "#ffffff"
+                                  : !cell.inMonth
+                                    ? palette.textMuted
+                                    : isToday
+                                      ? palette.accent
+                                      : palette.text,
+                              }}
+                            >
+                              {cell.day}
+                            </Text>
+                            {cell.lunar ? (
+                              <Text
+                                style={{
+                                  fontSize: 10,
+                                  marginTop: 1,
+                                  color: isSelected
+                                    ? "rgba(255,255,255,0.88)"
+                                    : !cell.inMonth
+                                      ? palette.textMuted
+                                      : palette.textSecondary,
+                                }}
+                              >
+                                {cell.lunar}
+                              </Text>
+                            ) : null}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </Animated.View>
+                </>
+              )}
             </>
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    </BottomSheetOverlay>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
   sheet: {
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingTop: 10,
+    minHeight: 336,
   },
   handle: {
     width: 38,
@@ -514,10 +510,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "600",
   },
-  monthSwitch: {
+  monthTrigger: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
   },
   listBody: {
     paddingBottom: 6,
@@ -566,37 +564,5 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-  },
-  timeSection: {
-    marginTop: 8,
-    paddingTop: 12,
-    paddingHorizontal: 18,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  timeHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 8,
-  },
-  timeLabel: {
-    fontSize: 13.5,
-    fontWeight: "500",
-    flex: 1,
-  },
-  clearTimeBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  timeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  timeChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 8,
   },
 });

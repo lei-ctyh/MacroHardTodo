@@ -108,6 +108,8 @@ export default function SearchScreen() {
             accentColor={palette.accent}
             listName={listNames.get(task.listId)}
             showListName
+            showMyDay
+            includeDueToday={db.settings.showDueTodayInMyDay ?? true}
             onPress={() =>
               router.push({
                 pathname: "/task/[id]",

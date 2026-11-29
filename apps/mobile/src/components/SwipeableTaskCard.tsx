@@ -1,6 +1,7 @@
 import { Fragment, useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import { RectButton } from "react-native-gesture-handler";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -10,6 +11,7 @@ import {
   Check,
   FileText,
   FolderInput,
+  Paperclip,
   Repeat,
   Star,
   Sun,
@@ -18,6 +20,7 @@ import {
 import {
   dueDateLabel,
   isOverdue,
+  isTaskInMyDay,
   todayISO,
   type Task,
 } from "@macrohard-todo/core";
@@ -28,6 +31,8 @@ interface SwipeableTaskCardProps {
   accentColor: string;
   listName?: string;
   showListName?: boolean;
+  showMyDay?: boolean;
+  includeDueToday?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
   onToggleComplete: () => void;
@@ -42,6 +47,8 @@ export function SwipeableTaskCard({
   accentColor,
   listName,
   showListName,
+  showMyDay = true,
+  includeDueToday = true,
   onPress,
   onLongPress,
   onToggleComplete,
@@ -52,20 +59,40 @@ export function SwipeableTaskCard({
 }: SwipeableTaskCardProps) {
   const palette = usePalette();
   const swipeRef = useRef<SwipeableMethods | null>(null);
+  const today = todayISO();
   const activeSteps = task.steps.filter((s) => !s.deletedAt);
   const doneSteps = activeSteps.filter((s) => s.completed).length;
+  const activeAttachments = (task.attachments ?? []).filter(
+    (a) => !a.deletedAt,
+  );
   const dueText = dueDateLabel(task.dueDate);
   const pastDue = isOverdue(task.dueDate, task.dueTime);
   const overdue = !task.completed && pastDue;
   const recurringOverdue = overdue && Boolean(task.recurrence);
-  const inMyDay = task.myDay === todayISO();
+  const manuallyInMyDay = task.myDay === today;
+  const inMyDay = isTaskInMyDay(task, today, includeDueToday);
 
   const closeAnd = (fn: () => void) => () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     swipeRef.current?.close();
     fn();
   };
 
   const metaItems: { key: string; node: ReactNode }[] = [];
+
+  if (showMyDay && inMyDay) {
+    metaItems.push({
+      key: "myday",
+      node: (
+        <View style={styles.metaChip}>
+          <Sun size={12} color={palette.textSecondary} />
+          <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+            我的一天
+          </Text>
+        </View>
+      ),
+    });
+  }
 
   if (showListName && listName) {
     metaItems.push({
@@ -115,6 +142,13 @@ export function SwipeableTaskCard({
     });
   }
 
+  if (activeAttachments.length > 0) {
+    metaItems.push({
+      key: "attachments",
+      node: <Paperclip size={12} color={palette.textSecondary} />,
+    });
+  }
+
   if (task.notes?.trim()) {
     metaItems.push({
       key: "notes",
@@ -133,17 +167,22 @@ export function SwipeableTaskCard({
         rightThreshold={40}
         renderLeftActions={() => (
           <View style={styles.leftActions}>
-            <Pressable
+            <RectButton
               style={[
                 styles.actionBox,
                 { backgroundColor: palette.swipeMyDay },
               ]}
               onPress={closeAnd(onToggleMyDay)}
-              accessibilityLabel={inMyDay ? "移出我的一天" : "添加到我的一天"}
+              accessibilityLabel={
+                manuallyInMyDay ? "移出我的一天" : "添加到我的一天"
+              }
             >
-              <Sun size={22} color="#ffffff" />
-            </Pressable>
-            <Pressable
+              <Sun size={20} color="#ffffff" />
+              <Text style={styles.actionLabel}>
+                {manuallyInMyDay ? "移出" : "我的一天"}
+              </Text>
+            </RectButton>
+            <RectButton
               style={[
                 styles.actionBox,
                 { backgroundColor: palette.swipeMove },
@@ -151,12 +190,13 @@ export function SwipeableTaskCard({
               onPress={closeAnd(onMoveToList)}
               accessibilityLabel="移动到其他列表"
             >
-              <FolderInput size={22} color="#ffffff" />
-            </Pressable>
+              <FolderInput size={20} color="#ffffff" />
+              <Text style={styles.actionLabel}>移动</Text>
+            </RectButton>
           </View>
         )}
         renderRightActions={() => (
-          <Pressable
+          <RectButton
             style={[
               styles.actionBox,
               styles.rightAction,
@@ -165,8 +205,9 @@ export function SwipeableTaskCard({
             onPress={closeAnd(onDelete)}
             accessibilityLabel="删除任务"
           >
-            <Trash2 size={22} color="#ffffff" />
-          </Pressable>
+            <Trash2 size={20} color="#ffffff" />
+            <Text style={styles.actionLabel}>删除</Text>
+          </RectButton>
         )}
       >
         <Pressable
@@ -313,11 +354,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   actionBox: {
-    width: 68,
+    width: 72,
     alignItems: "center",
     justifyContent: "center",
+    gap: 4,
+  },
+  actionLabel: {
+    color: "#ffffff",
+    fontSize: 11,
+    fontWeight: "600",
   },
   rightAction: {
-    width: 72,
+    width: 74,
   },
 });

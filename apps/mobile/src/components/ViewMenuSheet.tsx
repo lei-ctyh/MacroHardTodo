@@ -149,7 +149,8 @@ export function ViewMenuSheet({
             styles.sheet,
             {
               backgroundColor: palette.card,
-              paddingBottom: Math.max(insets.bottom, 20),
+              paddingBottom: insets.bottom + 28,
+              minHeight: 336,
             },
           ]}
           onPress={(e) => e.stopPropagation()}

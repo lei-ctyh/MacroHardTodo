@@ -1,15 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Calendar,
   CalendarClock,
   CalendarRange,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
-  Minus,
-  Plus,
 } from "lucide-react-native";
 import {
   addDaysISO,
@@ -20,14 +28,20 @@ import {
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
 import { usePalette } from "../theme/colors";
+import { getLunarDayLabel } from "../utils/lunar";
+import { BottomSheetOverlay } from "./BottomSheetOverlay";
+import { TimeWheelPicker, YearMonthWheelPicker } from "./TimeWheelPicker";
 
 interface ReminderPickerSheetProps {
   visible: boolean;
   value?: number;
   weekStartsOn?: WeekStartsOnSetting;
   onClose: () => void;
+  onDismiss?: () => void;
   onConfirm: (reminderAt: number | undefined) => void;
 }
+
+type SheetMode = "presets" | "calendar" | "time";
 
 const WEEK_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
@@ -41,7 +55,7 @@ function nextMondayISO(fromISO: string): string {
   return addDaysISO(fromISO, diff);
 }
 
-/** 计算「今日晚些时候」整点时间（至少 1 小时后，若已超过 22:00 则不可用） */
+/** 计算「今日晚些时候」整点时间（若已超过 22:00 则不可用） */
 function computeLaterToday(): Date | null {
   const now = new Date();
   const nextHour = now.getHours() + 3;
@@ -57,29 +71,42 @@ export function ReminderPickerSheet({
   value,
   weekStartsOn = 1,
   onClose,
+  onDismiss,
   onConfirm,
 }: ReminderPickerSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
   const today = todayISO();
 
-  const [mode, setMode] = useState<"presets" | "custom">("presets");
+  const [mode, setMode] = useState<SheetMode>("presets");
+  const [yearMonthOpen, setYearMonthOpen] = useState(false);
   const [cursorYear, setCursorYear] = useState(new Date().getFullYear());
   const [cursorMonth, setCursorMonth] = useState(new Date().getMonth());
   const [dateISO, setDateISO] = useState(today);
   const [hour, setHour] = useState(9);
   const [minute, setMinute] = useState(0);
+  const swipeX = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!visible) return;
     setMode("presets");
-    const base = value ? new Date(value) : new Date(Date.now() + 60 * 60 * 1000);
-    setCursorYear(base.getFullYear());
-    setCursorMonth(base.getMonth());
-    setDateISO(dateToISO(base));
-    setHour(base.getHours());
-    setMinute(Math.floor(base.getMinutes() / 5) * 5);
-  }, [visible, value]);
+    setYearMonthOpen(false);
+    if (value) {
+      const base = new Date(value);
+      setCursorYear(base.getFullYear());
+      setCursorMonth(base.getMonth());
+      setDateISO(dateToISO(base));
+      setHour(base.getHours());
+      setMinute(base.getMinutes());
+    } else {
+      const base = isoToDate(today);
+      setCursorYear(base.getFullYear());
+      setCursorMonth(base.getMonth());
+      setDateISO(today);
+      setHour(9);
+      setMinute(0);
+    }
+  }, [visible, value, today]);
 
   const firstDay = useMemo(
     () => resolveWeekStartsOn(weekStartsOn),
@@ -94,22 +121,35 @@ export function ReminderPickerSheet({
     const first = new Date(cursorYear, cursorMonth, 1);
     const offset = (first.getDay() - firstDay + 7) % 7;
     const daysInMonth = new Date(cursorYear, cursorMonth + 1, 0).getDate();
-    const out: { iso: string; day: number; inMonth: boolean }[] = [];
+    const out: { iso: string; day: number; lunar: string; inMonth: boolean }[] =
+      [];
     for (let i = offset - 1; i >= 0; i--) {
       const d = new Date(cursorYear, cursorMonth, -i);
-      out.push({ iso: dateToISO(d), day: d.getDate(), inMonth: false });
+      out.push({
+        iso: dateToISO(d),
+        day: d.getDate(),
+        lunar: getLunarDayLabel(d),
+        inMonth: false,
+      });
     }
     for (let d = 1; d <= daysInMonth; d++) {
+      const dateObj = new Date(cursorYear, cursorMonth, d);
       out.push({
-        iso: dateToISO(new Date(cursorYear, cursorMonth, d)),
+        iso: dateToISO(dateObj),
         day: d,
+        lunar: getLunarDayLabel(dateObj),
         inMonth: true,
       });
     }
-    while (out.length % 7 !== 0) {
+    while (out.length < 42) {
       const idx = out.length - offset - daysInMonth + 1;
       const d = new Date(cursorYear, cursorMonth + 1, idx);
-      out.push({ iso: dateToISO(d), day: d.getDate(), inMonth: false });
+      out.push({
+        iso: dateToISO(d),
+        day: d.getDate(),
+        lunar: getLunarDayLabel(d),
+        inMonth: false,
+      });
     }
     return out;
   }, [cursorYear, cursorMonth, firstDay]);
@@ -142,201 +182,259 @@ export function ReminderPickerSheet({
     setCursorMonth(next.getMonth());
   };
 
+  const shiftMonthRef = useRef(shiftMonth);
+  shiftMonthRef.current = shiftMonth;
+
+  const calendarPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, g) =>
+          Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.25,
+        onPanResponderMove: (_evt, g) => {
+          swipeX.setValue(Math.max(-90, Math.min(90, g.dx * 0.45)));
+        },
+        onPanResponderRelease: (_evt, g) => {
+          const threshold = Math.abs(g.dx) > 44 || Math.abs(g.vx) > 0.45;
+          if (threshold) {
+            const delta = g.dx < 0 ? 1 : -1;
+            shiftMonthRef.current(delta);
+            void Haptics.selectionAsync().catch(() => {});
+            swipeX.setValue(delta > 0 ? 32 : -32);
+          }
+          Animated.spring(swipeX, {
+            toValue: 0,
+            useNativeDriver: true,
+            speed: 24,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(swipeX, {
+            toValue: 0,
+            useNativeDriver: true,
+            speed: 24,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [swipeX],
+  );
+
+  const monthLabel = `${cursorYear}年${cursorMonth + 1}月`;
+
   return (
-    <Modal
+    <BottomSheetOverlay
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      onDismiss={onDismiss}
+      sheetStyle={[
+        styles.sheet,
+        {
+          backgroundColor: palette.card,
+          paddingBottom: insets.bottom + 24,
+        },
+      ]}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: palette.card,
-              paddingBottom: Math.max(insets.bottom, 22),
-            },
-          ]}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <View style={[styles.handle, { backgroundColor: palette.border }]} />
+      <View style={[styles.handle, { backgroundColor: palette.border }]} />
 
-          {mode === "presets" ? (
-            <>
-              <View style={styles.headerRow}>
-                {value ? (
-                  <Pressable
-                    style={styles.headerLeft}
-                    onPress={() => {
-                      onConfirm(undefined);
-                      onClose();
-                    }}
-                    hitSlop={10}
-                  >
-                    <Text style={{ color: palette.danger, fontSize: 15.5 }}>
-                      清除
-                    </Text>
-                  </Pressable>
-                ) : (
-                  <View style={styles.headerLeft} />
-                )}
-                <Text style={[styles.headerTitle, { color: palette.text }]}>
-                  提醒
+      {mode === "presets" ? (
+        <>
+          <View style={styles.headerRow}>
+            {value ? (
+              <Pressable
+                style={styles.headerLeft}
+                onPress={() => {
+                  onConfirm(undefined);
+                  onClose();
+                }}
+                hitSlop={10}
+              >
+                <Text style={{ color: palette.danger, fontSize: 15.5 }}>
+                  清除
                 </Text>
-                <Pressable
-                  style={styles.headerRight}
-                  onPress={onClose}
-                  hitSlop={10}
-                >
-                  <Text
-                    style={{
-                      color: palette.accent,
-                      fontSize: 16,
-                      fontWeight: "600",
-                    }}
-                  >
-                    完成
-                  </Text>
-                </Pressable>
-              </View>
+              </Pressable>
+            ) : (
+              <View style={styles.headerLeft} />
+            )}
+            <Text style={[styles.headerTitle, { color: palette.text }]}>
+              提醒
+            </Text>
+            <Pressable
+              style={styles.headerRight}
+              onPress={onClose}
+              hitSlop={10}
+            >
+              <Text
+                style={{
+                  color: palette.accent,
+                  fontSize: 16,
+                  fontWeight: "600",
+                }}
+              >
+                完成
+              </Text>
+            </Pressable>
+          </View>
 
-              <View style={styles.listBody}>
-                <Pressable
-                  disabled={!laterToday}
-                  style={({ pressed }) => [
-                    styles.presetRow,
-                    pressed && { backgroundColor: palette.bgGrouped },
-                  ]}
-                  onPress={() => {
-                    if (!laterToday) return;
-                    onConfirm(laterToday.getTime());
-                    onClose();
-                  }}
+          <View style={styles.listBody}>
+            <Pressable
+              disabled={!laterToday}
+              style={({ pressed }) => [
+                styles.presetRow,
+                pressed && { backgroundColor: palette.bgGrouped },
+              ]}
+              onPress={() => {
+                if (!laterToday) return;
+                onConfirm(laterToday.getTime());
+                onClose();
+              }}
+            >
+              <Clock
+                size={20}
+                color={laterToday ? palette.textSecondary : palette.textMuted}
+              />
+              <Text
+                style={[
+                  styles.presetLabel,
+                  {
+                    color: laterToday ? palette.text : palette.textMuted,
+                  },
+                ]}
+              >
+                今日晚些时候
+              </Text>
+              {laterToday ? (
+                <Text
+                  style={[styles.presetHint, { color: palette.textSecondary }]}
                 >
-                  <Clock
-                    size={20}
-                    color={laterToday ? palette.textSecondary : palette.textMuted}
-                  />
-                  <Text
-                    style={[
-                      styles.presetLabel,
-                      {
-                        color: laterToday ? palette.text : palette.textMuted,
-                      },
-                    ]}
-                  >
-                    今日晚些时候
-                  </Text>
-                  {laterToday ? (
-                    <Text
-                      style={[
-                        styles.presetHint,
-                        { color: palette.textSecondary },
-                      ]}
-                    >
-                      {pad2(laterToday.getHours())}:00
-                    </Text>
-                  ) : null}
-                </Pressable>
+                  {pad2(laterToday.getHours())}:00
+                </Text>
+              ) : null}
+            </Pressable>
 
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.presetRow,
-                    pressed && { backgroundColor: palette.bgGrouped },
-                  ]}
-                  onPress={() => {
-                    onConfirm(tomorrow.getTime());
-                    onClose();
-                  }}
-                >
-                  <Calendar size={20} color={palette.textSecondary} />
-                  <Text style={[styles.presetLabel, { color: palette.text }]}>
-                    明天
-                  </Text>
-                  <Text
-                    style={[styles.presetHint, { color: palette.textSecondary }]}
-                  >
-                    {WEEK_SHORT[tomorrow.getDay()]} 09:00
-                  </Text>
-                </Pressable>
+            <Pressable
+              style={({ pressed }) => [
+                styles.presetRow,
+                pressed && { backgroundColor: palette.bgGrouped },
+              ]}
+              onPress={() => {
+                onConfirm(tomorrow.getTime());
+                onClose();
+              }}
+            >
+              <Calendar size={20} color={palette.textSecondary} />
+              <Text style={[styles.presetLabel, { color: palette.text }]}>
+                明天
+              </Text>
+              <Text
+                style={[styles.presetHint, { color: palette.textSecondary }]}
+              >
+                {WEEK_SHORT[tomorrow.getDay()]} 09:00
+              </Text>
+            </Pressable>
 
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.presetRow,
-                    pressed && { backgroundColor: palette.bgGrouped },
-                  ]}
-                  onPress={() => {
-                    onConfirm(nextWeek.getTime());
-                    onClose();
-                  }}
-                >
-                  <CalendarRange size={20} color={palette.textSecondary} />
-                  <Text style={[styles.presetLabel, { color: palette.text }]}>
-                    下周
-                  </Text>
-                  <Text
-                    style={[styles.presetHint, { color: palette.textSecondary }]}
-                  >
-                    {WEEK_SHORT[nextWeek.getDay()]} 09:00
-                  </Text>
-                </Pressable>
+            <Pressable
+              style={({ pressed }) => [
+                styles.presetRow,
+                pressed && { backgroundColor: palette.bgGrouped },
+              ]}
+              onPress={() => {
+                onConfirm(nextWeek.getTime());
+                onClose();
+              }}
+            >
+              <CalendarRange size={20} color={palette.textSecondary} />
+              <Text style={[styles.presetLabel, { color: palette.text }]}>
+                下周
+              </Text>
+              <Text
+                style={[styles.presetHint, { color: palette.textSecondary }]}
+              >
+                {WEEK_SHORT[nextWeek.getDay()]} 09:00
+              </Text>
+            </Pressable>
 
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.presetRow,
-                    pressed && { backgroundColor: palette.bgGrouped },
-                  ]}
-                  onPress={() => setMode("custom")}
-                >
-                  <CalendarClock size={20} color={palette.textSecondary} />
-                  <Text style={[styles.presetLabel, { color: palette.text }]}>
-                    选择日期和时间
-                  </Text>
-                  <ChevronRight size={19} color={palette.textMuted} />
-                </Pressable>
-              </View>
-            </>
+            <Pressable
+              style={({ pressed }) => [
+                styles.presetRow,
+                pressed && { backgroundColor: palette.bgGrouped },
+              ]}
+              onPress={() => setMode("calendar")}
+            >
+              <CalendarClock size={20} color={palette.textSecondary} />
+              <Text style={[styles.presetLabel, { color: palette.text }]}>
+                选择日期和时间
+              </Text>
+              <ChevronRight size={19} color={palette.textMuted} />
+            </Pressable>
+          </View>
+        </>
+      ) : mode === "calendar" ? (
+        <>
+          <View style={styles.headerRow}>
+            <Pressable
+              style={styles.headerLeft}
+              onPress={() => {
+                if (yearMonthOpen) {
+                  setYearMonthOpen(false);
+                } else {
+                  setMode("presets");
+                }
+              }}
+              hitSlop={10}
+            >
+              <ChevronLeft size={23} color={palette.accent} />
+            </Pressable>
+            <Pressable
+              style={styles.monthTrigger}
+              onPress={() => setYearMonthOpen((v) => !v)}
+              hitSlop={8}
+            >
+              <Text style={[styles.headerTitle, { color: palette.text }]}>
+                {cursorYear}年{cursorMonth + 1}月
+              </Text>
+              {yearMonthOpen ? (
+                <ChevronUp size={16} color={palette.accent} />
+              ) : (
+                <ChevronDown size={16} color={palette.textSecondary} />
+              )}
+            </Pressable>
+            <Pressable
+              style={styles.headerRight}
+              onPress={() => {
+                if (yearMonthOpen) {
+                  setYearMonthOpen(false);
+                  return;
+                }
+                commitCustom();
+              }}
+              hitSlop={10}
+            >
+              <Text
+                style={{
+                  color: palette.accent,
+                  fontSize: 16,
+                  fontWeight: "600",
+                }}
+              >
+                {yearMonthOpen ? "完成" : "设置"}
+              </Text>
+            </Pressable>
+          </View>
+
+          {yearMonthOpen ? (
+            <YearMonthWheelPicker
+              year={cursorYear}
+              month={cursorMonth}
+              onChangeYear={setCursorYear}
+              onChangeMonth={setCursorMonth}
+            />
           ) : (
             <>
-              <View style={styles.headerRow}>
-                <Pressable
-                  style={styles.headerLeft}
-                  onPress={() => setMode("presets")}
-                  hitSlop={10}
-                >
-                  <ChevronLeft size={23} color={palette.accent} />
-                </Pressable>
-                <View style={styles.monthSwitch}>
-                  <Pressable onPress={() => shiftMonth(-1)} hitSlop={8}>
-                    <ChevronLeft size={18} color={palette.textSecondary} />
-                  </Pressable>
-                  <Text style={[styles.headerTitle, { color: palette.text }]}>
-                    {cursorYear}年 {cursorMonth + 1}月
-                  </Text>
-                  <Pressable onPress={() => shiftMonth(1)} hitSlop={8}>
-                    <ChevronRight size={18} color={palette.textSecondary} />
-                  </Pressable>
-                </View>
-                <Pressable
-                  style={styles.headerRight}
-                  onPress={commitCustom}
-                  hitSlop={10}
-                >
-                  <Text
-                    style={{
-                      color: palette.accent,
-                      fontSize: 16,
-                      fontWeight: "600",
-                    }}
-                  >
-                    设置
-                  </Text>
-                </Pressable>
-              </View>
-
-              {/* 星期头 */}
-              <View style={styles.gridRow}>
+              {/* 星期表头 */}
+              <View
+                style={[styles.gridRow, { borderBottomColor: palette.border }]}
+              >
                 {weekHeaders.map((w) => (
                   <Text
                     key={w}
@@ -347,8 +445,14 @@ export function ReminderPickerSheet({
                 ))}
               </View>
 
-              {/* 日期网格 */}
-              <View style={styles.gridWrap}>
+              {/* 6 行日历网格（公历 + 农历，支持左右滑动切月） */}
+              <Animated.View
+                {...calendarPan.panHandlers}
+                style={[
+                  styles.gridWrap,
+                  { transform: [{ translateX: swipeX }] },
+                ]}
+              >
                 {cells.map((cell) => {
                   const selected = dateISO === cell.iso;
                   const isToday = cell.iso === today;
@@ -378,7 +482,7 @@ export function ReminderPickerSheet({
                       >
                         <Text
                           style={{
-                            fontSize: 15,
+                            fontSize: 16,
                             fontWeight: selected || isToday ? "600" : "400",
                             color: selected
                               ? "#ffffff"
@@ -391,75 +495,110 @@ export function ReminderPickerSheet({
                         >
                           {cell.day}
                         </Text>
+                        {cell.lunar ? (
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              marginTop: 1,
+                              color: selected
+                                ? "rgba(255,255,255,0.88)"
+                                : !cell.inMonth
+                                  ? palette.textMuted
+                                  : palette.textSecondary,
+                            }}
+                          >
+                            {cell.lunar}
+                          </Text>
+                        ) : null}
                       </View>
                     </Pressable>
                   );
                 })}
-              </View>
+              </Animated.View>
 
-              {/* 时间选择行 */}
-              <View
-                style={[styles.timeBar, { borderTopColor: palette.border }]}
+              {/* 底部「选择时间 >」二级入口 */}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.timeEntryRow,
+                  { borderTopColor: palette.border },
+                  pressed && { backgroundColor: palette.bgGrouped },
+                ]}
+                onPress={() => setMode("time")}
               >
-                <Text
-                  style={[styles.timeLabel, { color: palette.textSecondary }]}
-                >
-                  提醒时间
+                <Text style={[styles.timeEntryLabel, { color: palette.text }]}>
+                  选择时间
                 </Text>
-                <View style={styles.timeStepper}>
-                  <Pressable
-                    style={[styles.stepBtn, { backgroundColor: palette.bgGrouped }]}
-                    onPress={() => setHour((h) => (h + 23) % 24)}
+                <View style={styles.timeEntryRight}>
+                  <Text
+                    style={[styles.timeEntryValue, { color: palette.accent }]}
                   >
-                    <Minus size={15} color={palette.text} />
-                  </Pressable>
-                  <Text style={[styles.timeVal, { color: palette.text }]}>
-                    {pad2(hour)}
+                    {pad2(hour)}:{pad2(minute)}
                   </Text>
-                  <Pressable
-                    style={[styles.stepBtn, { backgroundColor: palette.bgGrouped }]}
-                    onPress={() => setHour((h) => (h + 1) % 24)}
-                  >
-                    <Plus size={15} color={palette.text} />
-                  </Pressable>
-                  <Text style={[styles.colon, { color: palette.textSecondary }]}>
-                    :
-                  </Text>
-                  <Pressable
-                    style={[styles.stepBtn, { backgroundColor: palette.bgGrouped }]}
-                    onPress={() => setMinute((m) => (m + 55) % 60)}
-                  >
-                    <Minus size={15} color={palette.text} />
-                  </Pressable>
-                  <Text style={[styles.timeVal, { color: palette.text }]}>
-                    {pad2(minute)}
-                  </Text>
-                  <Pressable
-                    style={[styles.stepBtn, { backgroundColor: palette.bgGrouped }]}
-                    onPress={() => setMinute((m) => (m + 5) % 60)}
-                  >
-                    <Plus size={15} color={palette.text} />
-                  </Pressable>
+                  <ChevronRight size={19} color={palette.textMuted} />
                 </View>
-              </View>
+              </Pressable>
             </>
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </>
+      ) : (
+        <>
+          <View
+            style={[
+              styles.timeHeaderRow,
+              { borderBottomColor: palette.border },
+            ]}
+          >
+            <Pressable
+              style={styles.timeBackBtn}
+              onPress={() => setMode("calendar")}
+              hitSlop={10}
+            >
+              <ChevronLeft size={22} color={palette.accent} />
+              <Text
+                numberOfLines={1}
+                style={[styles.timeBackText, { color: palette.accent }]}
+              >
+                {monthLabel}
+              </Text>
+            </Pressable>
+            <Text style={[styles.headerTitle, { color: palette.text }]}>
+              选择时间
+            </Text>
+            <Pressable
+              style={styles.timeSaveBtn}
+              onPress={commitCustom}
+              hitSlop={10}
+            >
+              <Text
+                style={{
+                  color: palette.accent,
+                  fontSize: 16,
+                  fontWeight: "600",
+                }}
+              >
+                设置
+              </Text>
+            </Pressable>
+          </View>
+
+          <TimeWheelPicker
+            hour={hour}
+            minute={minute}
+            onChangeHour={setHour}
+            onChangeMinute={setMinute}
+          />
+        </>
+      )}
+    </BottomSheetOverlay>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
   sheet: {
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingTop: 10,
+    minHeight: 336,
   },
   handle: {
     width: 38,
@@ -487,10 +626,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "600",
   },
-  monthSwitch: {
+  monthTrigger: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
   },
   listBody: {
     paddingBottom: 6,
@@ -511,66 +652,78 @@ const styles = StyleSheet.create({
   },
   gridRow: {
     flexDirection: "row",
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
+    paddingBottom: 8,
     marginBottom: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   weekCell: {
     width: "14.285%",
     textAlign: "center",
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: "500",
   },
   gridWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
   },
   dayCell: {
     width: "14.285%",
-    height: 40,
+    height: 50,
     alignItems: "center",
     justifyContent: "center",
   },
   dayCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },
-  timeBar: {
+  timeEntryRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 14,
     marginTop: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  timeLabel: {
-    fontSize: 15,
+  timeEntryLabel: {
+    fontSize: 16.5,
   },
-  timeStepper: {
+  timeEntryRight: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
-  stepBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+  timeEntryValue: {
+    fontSize: 16.5,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+  },
+  timeHeaderRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  timeVal: {
-    fontSize: 16,
-    fontWeight: "600",
-    minWidth: 26,
-    textAlign: "center",
+  timeBackBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 1,
+    minWidth: 108,
   },
-  colon: {
+  timeBackText: {
     fontSize: 16,
-    fontWeight: "600",
-    marginHorizontal: 2,
+    fontWeight: "500",
+  },
+  timeSaveBtn: {
+    minWidth: 108,
+    alignItems: "flex-end",
+    paddingRight: 4,
   },
 });

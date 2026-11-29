@@ -44,8 +44,14 @@ export function buildMyDayWidgetSnapshot(
   const sort = db.settings.sortBy?.["smart:myday"] ?? "manual";
   const sortedMyDay = sortTasks(myDayRaw, sort);
 
+  const isTaskOverdue = (dueDate?: string, dueTime?: string): boolean => {
+    if (!dueDate) return false;
+    if (dueDate < today) return true;
+    return dueDate === today && Boolean(dueTime) && isOverdue(dueDate, dueTime);
+  };
+
   const overdueCount = active.filter((t) =>
-    t.dueDate ? t.dueDate < today || (t.dueDate === today && isOverdue(t.dueDate, t.dueTime)) : false,
+    isTaskOverdue(t.dueDate, t.dueTime),
   ).length;
 
   const accent = themeAccent(myDayTheme(db))?.base ?? "#2564cf";
@@ -60,10 +66,7 @@ export function buildMyDayWidgetSnapshot(
     items: sortedMyDay.slice(0, maxItems).map((t) => {
       const steps = t.steps.filter((s) => !s.deletedAt);
       const label = dueDateLabel(t.dueDate);
-      const overdue = Boolean(
-        t.dueDate &&
-          (t.dueDate < today || (t.dueDate === today && isOverdue(t.dueDate, t.dueTime))),
-      );
+      const overdue = isTaskOverdue(t.dueDate, t.dueTime);
       return {
         id: t.id,
         title: t.title,

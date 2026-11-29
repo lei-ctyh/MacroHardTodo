@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -10,18 +13,25 @@ import {
   TextInput,
   View,
 } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowUpRight,
   Bell,
   Calendar,
+  Camera,
   Check,
   ChevronLeft,
+  FileText,
   FolderInput,
+  FolderOpen,
+  Image as ImageIcon,
   Paperclip,
   Plus,
   Repeat,
+  Share2,
   Star,
   Sun,
   Trash2,
@@ -36,13 +46,28 @@ import {
   reminderLabel,
   taskById,
   todayISO,
+  type Attachment,
 } from "@macrohard-todo/core";
+import {
+  mobileAdapter,
+  resolveAttachmentUri,
+  setPendingAttachmentMeta,
+} from "../../src/adapter/mobileAdapter";
+import { ActionSheet } from "../../src/components/ActionSheet";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
+import { NotesSheetModal } from "../../src/components/NotesSheetModal";
 import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
 import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { usePalette } from "../../src/theme/colors";
+
+function formatFileSize(bytes: number): string {
+  if (!bytes || bytes <= 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function TaskDetailScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
@@ -58,12 +83,24 @@ export default function TaskDetailScreen() {
   const addStep = useMobileStore((s) => s.addStep);
   const toggleStep = useMobileStore((s) => s.toggleStep);
   const deleteStep = useMobileStore((s) => s.deleteStep);
+  const addAttachment = useMobileStore((s) => s.addAttachment);
+  const removeAttachment = useMobileStore((s) => s.removeAttachment);
+  const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
 
   const [stepDraft, setStepDraft] = useState("");
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
   const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
   const [repeatSheetOpen, setRepeatSheetOpen] = useState(false);
   const [moveSheetOpen, setMoveSheetOpen] = useState(false);
+  const [notesSheetOpen, setNotesSheetOpen] = useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const [openingAttId, setOpeningAttId] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<{
+    uri: string;
+    name: string;
+    relPath: string;
+  } | null>(null);
 
   const task = useMemo(() => taskById(db, id ?? null), [db, id]);
   const ownerList = useMemo(
@@ -140,11 +177,147 @@ export default function TaskDetailScreen() {
     ]);
   };
 
+  const activeAttachments = (task.attachments ?? []).filter(
+    (a) => !a.deletedAt,
+  );
+
+  const savePickedAttachment = async (
+    uri: string,
+    preferredName?: string | null,
+    preferredMime?: string | null,
+  ) => {
+    setAttaching(true);
+    try {
+      setPendingAttachmentMeta(uri, preferredName, preferredMime);
+      await addAttachment(task.id, uri);
+    } catch (err) {
+      Alert.alert(
+        "添加附件失败",
+        err instanceof Error ? err.message : String(err),
+      );
+    } finally {
+      setAttaching(false);
+    }
+  };
+
+  const handlePickFromCamera = async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("需要相机权限", "请在系统设置中允许访问相机后再试。");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        quality: 0.85,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      const fallbackName = `照片_${Date.now()}.jpg`;
+      await savePickedAttachment(
+        asset.uri,
+        asset.fileName || fallbackName,
+        asset.mimeType,
+      );
+    } catch (err) {
+      Alert.alert(
+        "拍照失败",
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  };
+
+  const handlePickFromLibrary = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("需要相册权限", "请在系统设置中允许访问照片后再试。");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images", "videos"],
+        quality: 0.9,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      await savePickedAttachment(asset.uri, asset.fileName, asset.mimeType);
+    } catch (err) {
+      Alert.alert(
+        "选择照片失败",
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  };
+
+  const handlePickDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "*/*",
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      await savePickedAttachment(asset.uri, asset.name, asset.mimeType);
+    } catch (err) {
+      Alert.alert(
+        "选择文件失败",
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  };
+
+  const handleOpenAttachment = async (att: Attachment) => {
+    setOpeningAttId(att.id);
+    try {
+      const ok = await ensureAttachment(att.relPath);
+      if (!ok) {
+        Alert.alert(
+          "无法打开附件",
+          "该附件尚未下载到本地，请先完成一次 WebDAV 同步后再试。",
+        );
+        return;
+      }
+      if (att.mime.startsWith("image/")) {
+        setPreviewImage({
+          uri: resolveAttachmentUri(att.relPath),
+          name: att.name,
+          relPath: att.relPath,
+        });
+        return;
+      }
+      await mobileAdapter.attachmentReveal(att.relPath);
+    } catch (err) {
+      Alert.alert(
+        "打开附件失败",
+        err instanceof Error ? err.message : String(err),
+      );
+    } finally {
+      setOpeningAttId(null);
+    }
+  };
+
+  const handleRemoveAttachment = (att: Attachment) => {
+    if (!db.settings.confirmBeforeDelete) {
+      removeAttachment(task.id, att.id);
+      return;
+    }
+    Alert.alert("移除附件", `确定要移除附件“${att.name}”吗？`, [
+      { text: "取消", style: "cancel" },
+      {
+        text: "移除",
+        style: "destructive",
+        onPress: () => removeAttachment(task.id, att.id),
+      },
+    ]);
+  };
+
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: palette.bg }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <View style={[styles.container, { backgroundColor: palette.bg }]}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
       {/* 顶部返回 */}
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <Pressable style={styles.backRow} onPress={() => router.back()} hitSlop={10}>
@@ -413,26 +586,103 @@ export default function TaskDetailScreen() {
           </Text>
         </Pressable>
 
-        {/* 附件入口（Phase 3 接入原生文件/相册选择器） */}
-        <View style={[styles.attrRow, { borderBottomColor: palette.border }]}>
-          <Paperclip size={20} color={palette.textSecondary} />
-          <Text style={[styles.attrText, { color: palette.textSecondary }]}>
-            {(task.attachments?.filter((a) => !a.deletedAt).length ?? 0) > 0
-              ? `附件 (${task.attachments?.filter((a) => !a.deletedAt).length})`
-              : "添加文件"}
-          </Text>
-        </View>
+        {/* 附件列表 */}
+        {activeAttachments.map((att) => {
+          const isImg = att.mime.startsWith("image/");
+          const sizeText = formatFileSize(att.size);
+          return (
+            <Pressable
+              key={att.id}
+              style={[styles.attRow, { borderBottomColor: palette.border }]}
+              onPress={() => void handleOpenAttachment(att)}
+            >
+              <View
+                style={[styles.attIconBox, { backgroundColor: palette.bgGrouped }]}
+              >
+                {openingAttId === att.id ? (
+                  <ActivityIndicator size="small" color={palette.accent} />
+                ) : isImg ? (
+                  <ImageIcon size={18} color={palette.accent} />
+                ) : (
+                  <FileText size={18} color={palette.accent} />
+                )}
+              </View>
+              <View style={styles.attMeta}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.attName, { color: palette.text }]}
+                >
+                  {att.name}
+                </Text>
+                {sizeText ? (
+                  <Text
+                    style={[styles.attSize, { color: palette.textMuted }]}
+                  >
+                    {sizeText}
+                  </Text>
+                ) : null}
+              </View>
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  handleRemoveAttachment(att);
+                }}
+                hitSlop={10}
+                accessibilityLabel="移除附件"
+              >
+                <X size={17} color={palette.textMuted} />
+              </Pressable>
+            </Pressable>
+          );
+        })}
 
-        {/* 备注 */}
-        <TextInput
-          value={task.notes ?? ""}
-          onChangeText={(notes) => updateTask(task.id, { notes })}
-          placeholder="添加备注"
-          placeholderTextColor={palette.textMuted}
-          multiline
-          textAlignVertical="top"
-          style={[styles.notesInput, { color: palette.text }]}
-        />
+        {/* 添加文件入口 */}
+        <Pressable
+          style={[styles.attrRow, { borderBottomColor: palette.border }]}
+          onPress={() => setAttachMenuOpen(true)}
+          disabled={attaching}
+        >
+          {attaching ? (
+            <ActivityIndicator size="small" color={palette.accent} />
+          ) : (
+            <Paperclip size={20} color={palette.textSecondary} />
+          )}
+          <Text style={[styles.attrText, { color: palette.textSecondary }]}>
+            {attaching ? "正在保存文件…" : "添加文件"}
+          </Text>
+        </Pressable>
+
+        {/* 备注预览卡片（点击或点「打开」进入独立备注抽屉页） */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.notesPreviewBox,
+            pressed && { opacity: 0.78 },
+          ]}
+          onPress={() => setNotesSheetOpen(true)}
+        >
+          {task.notes?.trim() ? (
+            <>
+              <Text
+                numberOfLines={6}
+                style={[
+                  styles.notesPreviewText,
+                  { color: palette.textSecondary },
+                ]}
+              >
+                {task.notes}
+              </Text>
+              <View style={styles.notesOpenRow}>
+                <Text style={[styles.notesOpenText, { color: palette.accent }]}>
+                  打开
+                </Text>
+              </View>
+            </>
+          ) : (
+            <Text style={[styles.notesPlaceholder, { color: palette.textMuted }]}>
+              添加备注
+            </Text>
+          )}
+        </Pressable>
       </ScrollView>
 
       {/* 固定底部创建日期 + 删除 */}
@@ -454,6 +704,8 @@ export default function TaskDetailScreen() {
           <Trash2 size={20} color={palette.textSecondary} />
         </Pressable>
       </View>
+
+      </KeyboardAvoidingView>
 
       <DatePickerSheet
         visible={dueSheetOpen}
@@ -485,7 +737,92 @@ export default function TaskDetailScreen() {
         task={moveSheetOpen ? task : null}
         onClose={() => setMoveSheetOpen(false)}
       />
-    </KeyboardAvoidingView>
+      <NotesSheetModal
+        visible={notesSheetOpen}
+        taskTitle={task.title}
+        value={task.notes ?? ""}
+        onSave={(notes) => updateTask(task.id, { notes })}
+        onClose={() => setNotesSheetOpen(false)}
+      />
+      <ActionSheet
+        visible={attachMenuOpen}
+        title="添加文件"
+        onClose={() => setAttachMenuOpen(false)}
+        items={[
+          {
+            key: "camera",
+            label: "拍照",
+            icon: <Camera size={20} color={palette.textSecondary} />,
+            onPress: () => void handlePickFromCamera(),
+          },
+          {
+            key: "library",
+            label: "从相册选择照片或视频",
+            icon: <ImageIcon size={20} color={palette.textSecondary} />,
+            onPress: () => void handlePickFromLibrary(),
+          },
+          {
+            key: "document",
+            label: "从文件选取",
+            icon: <FolderOpen size={20} color={palette.textSecondary} />,
+            onPress: () => void handlePickDocument(),
+          },
+        ]}
+      />
+      <Modal
+        visible={Boolean(previewImage)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewImage(null)}
+      >
+        <View style={styles.previewOverlay}>
+          <View
+            style={[
+              styles.previewTopBar,
+              { paddingTop: Math.max(insets.top, 16) + 6 },
+            ]}
+          >
+            <Pressable
+              onPress={() => setPreviewImage(null)}
+              hitSlop={12}
+              style={styles.previewBtn}
+            >
+              <X size={24} color="#ffffff" />
+            </Pressable>
+            <Text
+              numberOfLines={1}
+              style={styles.previewTitle}
+            >
+              {previewImage?.name ?? ""}
+            </Text>
+            <Pressable
+              onPress={() => {
+                if (!previewImage) return;
+                void mobileAdapter
+                  .attachmentReveal(previewImage.relPath)
+                  .catch((err) =>
+                    Alert.alert(
+                      "分享失败",
+                      err instanceof Error ? err.message : String(err),
+                    ),
+                  );
+              }}
+              hitSlop={12}
+              style={styles.previewBtn}
+            >
+              <Share2 size={21} color="#ffffff" />
+            </Pressable>
+          </View>
+          {previewImage ? (
+            <Image
+              source={{ uri: previewImage.uri }}
+              style={styles.previewImage}
+              resizeMode="contain"
+            />
+          ) : null}
+        </View>
+      </Modal>
+    </View>
   );
 }
 
@@ -595,11 +932,24 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontWeight: "600",
   },
-  notesInput: {
-    minHeight: 140,
+  notesPreviewBox: {
     paddingVertical: 16,
+    gap: 10,
+  },
+  notesPreviewText: {
     fontSize: 15.5,
     lineHeight: 24,
+  },
+  notesOpenRow: {
+    alignItems: "flex-end",
+  },
+  notesOpenText: {
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  notesPlaceholder: {
+    fontSize: 15.5,
+    paddingVertical: 4,
   },
   footer: {
     flexDirection: "row",
@@ -611,5 +961,59 @@ const styles = StyleSheet.create({
   },
   createdText: {
     fontSize: 13.5,
+  },
+  attRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  attIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  attMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  attName: {
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  attSize: {
+    fontSize: 12.5,
+  },
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: "#000000",
+  },
+  previewTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    gap: 12,
+  },
+  previewBtn: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewTitle: {
+    flex: 1,
+    color: "#ffffff",
+    fontSize: 15.5,
+    fontWeight: "500",
+    textAlign: "center",
+  },
+  previewImage: {
+    flex: 1,
+    width: "100%",
   },
 });

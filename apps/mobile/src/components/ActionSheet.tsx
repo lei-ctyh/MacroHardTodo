@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePalette } from "../theme/colors";
+import { BottomSheetOverlay } from "./BottomSheetOverlay";
 
 export interface ActionSheetItem {
   key: string;
@@ -22,7 +23,7 @@ interface ActionSheetProps {
   onClose: () => void;
 }
 
-/** 移动端统一自定义底部动作面板（替代 PC 右键菜单与系统 Alert 菜单） */
+/** 移动端统一自定义底部动作面板（与日期/提醒/重复/列表选项抽屉视觉一致） */
 export function ActionSheet({
   visible,
   title,
@@ -34,122 +35,105 @@ export function ActionSheet({
   const palette = usePalette();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: palette.card,
-              paddingBottom: Math.max(insets.bottom, 16),
-            },
-          ]}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <View style={[styles.handle, { backgroundColor: palette.border }]} />
+    <BottomSheetOverlay
+      visible={visible}
+      onClose={onClose}
+      sheetStyle={[
+        styles.sheet,
+        {
+          backgroundColor: palette.card,
+          paddingBottom: insets.bottom + 24,
+        },
+      ]}
+    >
+      <View style={[styles.handle, { backgroundColor: palette.border }]} />
 
+      <View style={styles.headerRow}>
+        <View style={styles.headerSide} />
+        <View style={styles.headerCenter}>
           {title ? (
-            <View style={[styles.header, { borderBottomColor: palette.border }]}>
-              <Text
-                numberOfLines={2}
-                style={[styles.title, { color: palette.text }]}
-              >
-                {title}
-              </Text>
-              {subtitle ? (
-                <Text
-                  numberOfLines={1}
-                  style={[styles.subtitle, { color: palette.textSecondary }]}
-                >
-                  {subtitle}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-
-          <ScrollView
-            style={styles.list}
-            bounces={false}
-            showsVerticalScrollIndicator={false}
-          >
-            {items.map((item, idx) => {
-              const labelColor = item.danger
-                ? palette.danger
-                : item.accent
-                  ? palette.accent
-                  : palette.text;
-              const showDivider = item.dividerBefore && idx > 0;
-              return (
-                <View key={item.key}>
-                  {showDivider ? (
-                    <View
-                      style={[
-                        styles.sectionDivider,
-                        { backgroundColor: palette.bgGrouped },
-                      ]}
-                    />
-                  ) : null}
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.row,
-                      idx > 0 &&
-                        !showDivider && {
-                          borderTopColor: palette.border,
-                          borderTopWidth: StyleSheet.hairlineWidth,
-                        },
-                      pressed && {
-                        backgroundColor: palette.bgGrouped,
-                      },
-                    ]}
-                    onPress={() => {
-                      onClose();
-                      item.onPress();
-                    }}
-                  >
-                    {item.icon ? <View style={styles.iconBox}>{item.icon}</View> : null}
-                    <Text style={[styles.rowLabel, { color: labelColor }]}>
-                      {item.label}
-                    </Text>
-                    {item.sublabel ? (
-                      <Text style={[styles.rowSub, { color: palette.textMuted }]}>
-                        {item.sublabel}
-                      </Text>
-                    ) : null}
-                  </Pressable>
-                </View>
-              );
-            })}
-          </ScrollView>
-
-          <Pressable
-            style={[
-              styles.cancelBtn,
-              {
-                backgroundColor: palette.bgGrouped,
-              },
-            ]}
-            onPress={onClose}
-          >
-            <Text style={[styles.cancelText, { color: palette.textSecondary }]}>
-              取消
+            <Text
+              numberOfLines={1}
+              style={[styles.headerTitle, { color: palette.text }]}
+            >
+              {title}
             </Text>
-          </Pressable>
+          ) : null}
+          {subtitle ? (
+            <Text
+              numberOfLines={1}
+              style={[styles.headerSubtitle, { color: palette.textSecondary }]}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        <Pressable
+          style={styles.headerRight}
+          onPress={onClose}
+          hitSlop={10}
+        >
+          <Text style={[styles.doneText, { color: palette.accent }]}>完成</Text>
         </Pressable>
-      </Pressable>
-    </Modal>
+      </View>
+
+      <ScrollView
+        style={styles.list}
+        contentContainerStyle={styles.listBody}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+      >
+        {items.map((item, idx) => {
+          const labelColor = item.danger
+            ? palette.danger
+            : item.accent
+              ? palette.accent
+              : palette.text;
+          const showDivider = item.dividerBefore && idx > 0;
+          return (
+            <View key={item.key}>
+              {showDivider ? (
+                <View
+                  style={[
+                    styles.sectionDivider,
+                    { backgroundColor: palette.border },
+                  ]}
+                />
+              ) : null}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.row,
+                  pressed && { backgroundColor: palette.bgGrouped },
+                ]}
+                onPress={() => {
+                  onClose();
+                  item.onPress();
+                }}
+              >
+                {item.icon ? <View style={styles.iconBox}>{item.icon}</View> : null}
+                <Text style={[styles.rowLabel, { color: labelColor }]}>
+                  {item.label}
+                </Text>
+                {item.sublabel ? (
+                  <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
+                    {item.sublabel}
+                  </Text>
+                ) : null}
+              </Pressable>
+            </View>
+          );
+        })}
+      </ScrollView>
+    </BottomSheetOverlay>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.42)",
-    justifyContent: "flex-end",
-  },
   sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     paddingTop: 10,
+    minHeight: 336,
     maxHeight: "78%",
   },
   handle: {
@@ -159,31 +143,53 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     marginBottom: 10,
   },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 3,
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingBottom: 14,
   },
-  title: {
-    fontSize: 16,
+  headerSide: {
+    width: 48,
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
+    gap: 2,
+  },
+  headerTitle: {
+    fontSize: 17,
     fontWeight: "600",
   },
-  subtitle: {
+  headerSubtitle: {
     fontSize: 12.5,
+  },
+  headerRight: {
+    width: 48,
+    alignItems: "flex-end",
+  },
+  doneText: {
+    fontSize: 16,
+    fontWeight: "600",
   },
   list: {
     flexGrow: 0,
   },
+  listBody: {
+    paddingBottom: 6,
+  },
   sectionDivider: {
-    height: 6,
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 6,
+    marginHorizontal: 20,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 20,
     paddingVertical: 15,
-    gap: 14,
+    gap: 16,
   },
   iconBox: {
     width: 22,
@@ -191,21 +197,10 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 16.5,
     fontWeight: "400",
   },
   rowSub: {
-    fontSize: 13.5,
-  },
-  cancelBtn: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: "center",
-  },
-  cancelText: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 14.5,
   },
 });

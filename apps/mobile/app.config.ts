@@ -38,9 +38,11 @@ const config: ExpoConfig = {
     [
       "expo-image-picker",
       {
-        photosPermission: "允许 MacroHard Todo 访问相册以更换头像或选择自定义背景图片",
+        photosPermission: "允许 MacroHard Todo 访问相册以更换头像、自定义背景或添加任务附件",
+        cameraPermission: "允许 MacroHard Todo 使用相机拍摄任务附件照片",
       },
     ],
+    "expo-document-picker",
   ],
   experiments: {
     typedRoutes: true,

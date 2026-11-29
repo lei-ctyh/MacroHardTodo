@@ -127,6 +127,8 @@ const expoChild = spawn(
   },
 );
 
+let cleanedUp = false;
+
 function waitForLocalPort(targetPort) {
   return new Promise((resolveReady) => {
     let settled = false;
@@ -177,7 +179,6 @@ if (frpcConfig) {
   });
 }
 
-let cleanedUp = false;
 function cleanup() {
   if (cleanedUp) return;
   cleanedUp = true;

@@ -103,6 +103,7 @@ export interface StoreState {
   deleteTask: (id: string) => void;
   restoreTask: (id: string) => void;
   reorderTasks: (listId: string, ids: string[]) => void;
+  reorderTaskIds: (ids: string[]) => void;
   moveTask: (id: string, listId: string) => void;
   duplicateTask: (id: string) => void;
   toggleImportance: (id: string) => void;
@@ -637,6 +638,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
             ...db,
             tasks: db.tasks.map((t) =>
               t.listId === listId && orderMap.has(t.id)
+                ? { ...t, order: orderMap.get(t.id)!, ...touch(db.deviceId) }
+                : t,
+            ),
+          };
+        });
+      },
+
+      reorderTaskIds: (ids) => {
+        commit((db) => {
+          const orderMap = new Map(ids.map((id, index) => [id, index]));
+          return {
+            ...db,
+            tasks: db.tasks.map((t) =>
+              orderMap.has(t.id)
                 ? { ...t, order: orderMap.get(t.id)!, ...touch(db.deviceId) }
                 : t,
             ),

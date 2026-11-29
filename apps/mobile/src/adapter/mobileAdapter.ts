@@ -1,6 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as Haptics from "expo-haptics";
 import * as SecureStore from "expo-secure-store";
+import * as Sharing from "expo-sharing";
 import {
   buildMyDayWidgetSnapshot,
   todayISO,
@@ -74,13 +75,49 @@ function guessMime(name: string): string {
       return "image/jpeg";
     case "webp":
       return "image/webp";
+    case "gif":
+      return "image/gif";
+    case "heic":
+    case "heif":
+      return "image/heic";
     case "pdf":
       return "application/pdf";
     case "txt":
     case "md":
       return "text/plain";
+    case "doc":
+    case "docx":
+      return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    case "xls":
+    case "xlsx":
+      return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    case "ppt":
+    case "pptx":
+      return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    case "zip":
+      return "application/zip";
     default:
       return "application/octet-stream";
+  }
+}
+
+const pendingAttachmentMeta = new Map<
+  string,
+  { name?: string; mime?: string }
+>();
+
+export function setPendingAttachmentMeta(
+  uri: string,
+  name?: string | null,
+  mime?: string | null,
+): void {
+  const cleanName = name?.trim();
+  const cleanMime = mime?.trim();
+  if (cleanName || cleanMime) {
+    pendingAttachmentMeta.set(uri, {
+      name: cleanName || undefined,
+      mime: cleanMime || undefined,
+    });
   }
 }
 
@@ -126,9 +163,19 @@ export const mobileAdapter: PlatformAdapter = {
 
   attachmentAdd: async (srcPath): Promise<Attachment> => {
     await ensureDirs();
-    const name = srcPath.split("/").pop() || "file";
-    const extMatch = /\.[^.]+$/.exec(name);
-    const ext = extMatch ? extMatch[0] : "";
+    const meta = pendingAttachmentMeta.get(srcPath);
+    pendingAttachmentMeta.delete(srcPath);
+
+    const rawSegment = srcPath.split("?")[0].split("/").pop() || "file";
+    let decoded = rawSegment;
+    try {
+      decoded = decodeURIComponent(rawSegment);
+    } catch {
+      /* keep raw */
+    }
+    const name = meta?.name || decoded || "file";
+    const extMatch = /\.([a-zA-Z0-9]{1,10})$/.exec(name);
+    const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : "";
     const id = uid("att");
     const relPath = `attachments/${id}${ext}`;
     const dest = safeAttachmentUri(relPath);
@@ -138,7 +185,7 @@ export const mobileAdapter: PlatformAdapter = {
       id,
       name,
       size: stat.exists && "size" in stat ? (stat.size ?? 0) : 0,
-      mime: guessMime(name),
+      mime: meta?.mime || guessMime(name),
       relPath,
       updatedAt: Date.now(),
     };
@@ -167,8 +214,19 @@ export const mobileAdapter: PlatformAdapter = {
     if (info.exists) await FileSystem.deleteAsync(uri, { idempotent: true });
   },
 
-  attachmentReveal: async () => {
-    /* Phase 3 接入 expo-sharing / 原生预览 */
+  attachmentReveal: async (relPath) => {
+    const uri = safeAttachmentUri(relPath);
+    const info = await FileSystem.getInfoAsync(uri);
+    if (!info.exists) {
+      throw new Error("附件文件不存在或尚未同步到本地");
+    }
+    if (!(await Sharing.isAvailableAsync())) {
+      throw new Error("当前设备暂不支持系统文件分享与预览");
+    }
+    await Sharing.shareAsync(uri, {
+      mimeType: guessMime(relPath),
+      dialogTitle: "打开或分享附件",
+    });
   },
 
   secretSet: (key, value) => SecureStore.setItemAsync(key, value),

@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import {
   Alert,
   ImageBackground,
@@ -66,11 +72,11 @@ import {
 } from "@macrohard-todo/core";
 import { mobileAdapter } from "../../src/adapter/mobileAdapter";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
+import { DraggableTaskList } from "../../src/components/DraggableTaskList";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
 import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { SwipeableTaskCard } from "../../src/components/SwipeableTaskCard";
-import { TaskActionSheet } from "../../src/components/TaskActionSheet";
 import { ViewMenuSheet } from "../../src/components/ViewMenuSheet";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { PRESET_BACKGROUNDS } from "../../src/theme/backgrounds";
@@ -156,8 +162,9 @@ export default function TaskListScreen() {
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
   const setMyDay = useMobileStore((s) => s.setMyDay);
   const updateTask = useMobileStore((s) => s.updateTask);
-  const duplicateTask = useMobileStore((s) => s.duplicateTask);
   const deleteTask = useMobileStore((s) => s.deleteTask);
+  const reorderTasks = useMobileStore((s) => s.reorderTasks);
+  const reorderTaskIds = useMobileStore((s) => s.reorderTaskIds);
   const toggleSection = useMobileStore((s) => s.toggleSection);
   const setSort = useMobileStore((s) => s.setSort);
   const setListTheme = useMobileStore((s) => s.setListTheme);
@@ -166,6 +173,13 @@ export default function TaskListScreen() {
   const deleteList = useMobileStore((s) => s.deleteList);
   const reorganizeLists = useMobileStore((s) => s.reorganizeLists);
   const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
+
+  const quickInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const quickOpenRef = useRef(false);
+  const anyQuickPickerOpenRef = useRef(false);
+  const suppressAutoCloseRef = useRef(false);
+  const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   const [quickTitle, setQuickTitle] = useState("");
   const [quickOpen, setQuickOpen] = useState(false);
@@ -187,8 +201,7 @@ export default function TaskListScreen() {
     "all",
   );
   const [moveTarget, setMoveTarget] = useState<Task | null>(null);
-  const [menuTask, setMenuTask] = useState<Task | null>(null);
-  const [dueEditTask, setDueEditTask] = useState<Task | null>(null);
+  const [isDraggingTask, setIsDraggingTask] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [customImageUri, setCustomImageUri] = useState<string | undefined>(
     undefined,
@@ -336,7 +349,79 @@ export default function TaskListScreen() {
     [db, view],
   );
 
+  useEffect(() => {
+    quickOpenRef.current = quickOpen;
+  }, [quickOpen]);
+
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
+      suppressAutoCloseRef.current = false;
+      if (suppressTimerRef.current) {
+        clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardVisible(false);
+      // 非选择器切换导致的键盘收起（如点空白处、滑动列表、系统收起键盘）自动退出添加态
+      if (
+        quickOpenRef.current &&
+        !suppressAutoCloseRef.current &&
+        !anyQuickPickerOpenRef.current
+      ) {
+        setQuickOpen(false);
+      }
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+      if (suppressTimerRef.current) {
+        clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const openQuickPicker = (openFn: () => void) => {
+    suppressAutoCloseRef.current = true;
+    anyQuickPickerOpenRef.current = true;
+    if (suppressTimerRef.current) {
+      clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = null;
+    }
+    Keyboard.dismiss();
+    openFn();
+  };
+
+  const closeQuickPickerAndRefocus = (closeFn: () => void) => {
+    anyQuickPickerOpenRef.current = false;
+    closeFn();
+    if (!quickOpenRef.current) return;
+    suppressAutoCloseRef.current = true;
+    if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = setTimeout(() => {
+      suppressAutoCloseRef.current = false;
+      suppressTimerRef.current = null;
+    }, 500);
+    requestAnimationFrame(() => {
+      if (quickOpenRef.current) {
+        quickInputRef.current?.focus();
+      }
+    });
+  };
+
   const closeQuickAdd = () => {
+    suppressAutoCloseRef.current = false;
+    anyQuickPickerOpenRef.current = false;
+    if (suppressTimerRef.current) {
+      clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = null;
+    }
     Keyboard.dismiss();
     setQuickOpen(false);
   };
@@ -400,13 +485,15 @@ export default function TaskListScreen() {
       accentColor={visual.accent}
       listName={listNames.get(task.listId)}
       showListName={view.type === "smart" && view.id !== "all"}
-      onPress={() =>
+      showMyDay={!(view.type === "smart" && view.id === "myday")}
+      includeDueToday={db.settings.showDueTodayInMyDay ?? true}
+      onPress={() => {
+        if (quickOpenRef.current) closeQuickAdd();
         router.push({
           pathname: "/task/[id]",
           params: { id: task.id, from: title },
-        })
-      }
-      onLongPress={() => setMenuTask(task)}
+        });
+      }}
       onToggleComplete={() => toggleComplete(task.id)}
       onToggleStar={() => toggleImportance(task.id)}
       onToggleMyDay={() => {
@@ -430,11 +517,38 @@ export default function TaskListScreen() {
     return sections;
   }, [sections, view, plannedFilter]);
 
+  const canReorderFlat =
+    view.type === "list" ||
+    (view.type === "smart" && (view.id === "myday" || view.id === "important"));
+  const canReorderSection = view.type === "smart" && view.id === "all";
+
+  const handleReorderFlat = (nextIds: string[]) => {
+    if (sort !== "manual") {
+      setSort(vKey, "manual");
+    }
+    if (view.type === "list") {
+      reorderTasks(view.id, nextIds);
+    } else {
+      reorderTaskIds(nextIds);
+    }
+  };
+
+  const handleReorderSection = (sectionKey: string, nextIds: string[]) => {
+    if (sort !== "manual") {
+      setSort(vKey, "manual");
+    }
+    const listId = sectionKey.startsWith("list:")
+      ? sectionKey.slice(5)
+      : sectionKey;
+    reorderTasks(listId, nextIds);
+  };
+
   const content = (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <View style={{ flex: 1 }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
       {/* 顶部导航 */}
       <View style={[styles.headerBar, { paddingTop: insets.top + 8 }]}>
         <Pressable
@@ -514,8 +628,10 @@ export default function TaskListScreen() {
       {/* 任务滚动区 */}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { flexGrow: 1 }]}
+        scrollEnabled={!isDraggingTask}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         refreshControl={
           <RefreshControl
             refreshing={sync.running}
@@ -524,6 +640,13 @@ export default function TaskListScreen() {
           />
         }
       >
+        {quickOpen ? (
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={closeQuickAdd}
+            accessibilityLabel="收起添加任务"
+          />
+        ) : null}
         {visibleSections
           ? visibleSections.map((section) => {
               const isCollapsed = collapsed.has(section.key);
@@ -545,11 +668,31 @@ export default function TaskListScreen() {
                       {section.tasks.length}
                     </Text>
                   </Pressable>
-                  {!isCollapsed ? section.tasks.map(renderTask) : null}
+                  {!isCollapsed ? (
+                    <DraggableTaskList
+                      tasks={section.tasks}
+                      enabled={canReorderSection}
+                      accentColor={visual.accent}
+                      renderCard={renderTask}
+                      onDragStateChange={setIsDraggingTask}
+                      onReorder={(nextIds) =>
+                        handleReorderSection(section.key, nextIds)
+                      }
+                    />
+                  ) : null}
                 </View>
               );
             })
-          : tasks.map(renderTask)}
+          : (
+            <DraggableTaskList
+              tasks={tasks}
+              enabled={canReorderFlat}
+              accentColor={visual.accent}
+              renderCard={renderTask}
+              onDragStateChange={setIsDraggingTask}
+              onReorder={handleReorderFlat}
+            />
+          )}
 
         {completedInList.length > 0 ? (
           <View style={styles.sectionBlock}>
@@ -585,6 +728,9 @@ export default function TaskListScreen() {
               {
                 backgroundColor: palette.card,
                 borderTopColor: palette.border,
+                paddingBottom: keyboardVisible
+                  ? 20
+                  : Math.max(insets.bottom, 18),
               },
             ]}
           >
@@ -596,13 +742,14 @@ export default function TaskListScreen() {
                 ]}
               />
               <TextInput
+                ref={quickInputRef}
                 autoFocus
                 value={quickTitle}
                 onChangeText={setQuickTitle}
                 placeholder="添加任务"
                 placeholderTextColor={palette.textMuted}
                 returnKeyType="done"
-                blurOnSubmit={false}
+                submitBehavior="submit"
                 onSubmitEditing={handleQuickAdd}
                 style={[styles.composerInput, { color: palette.text }]}
               />
@@ -612,7 +759,7 @@ export default function TaskListScreen() {
                   onPress={handleQuickAdd}
                   accessibilityLabel="提交任务"
                 >
-                  <ArrowUp size={16} color="#ffffff" strokeWidth={2.5} />
+                  <ArrowUp size={18} color="#ffffff" strokeWidth={2.5} />
                 </Pressable>
               ) : null}
             </View>
@@ -635,7 +782,7 @@ export default function TaskListScreen() {
                 accessibilityLabel="添加到我的一天"
               >
                 <Sun
-                  size={20}
+                  size={23}
                   color={quickMyDay ? visual.accent : palette.textSecondary}
                 />
                 {quickMyDay ? (
@@ -655,14 +802,13 @@ export default function TaskListScreen() {
                     paddingHorizontal: 10,
                   },
                 ]}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setQuickReminderPickerOpen(true);
-                }}
+                onPress={() =>
+                  openQuickPicker(() => setQuickReminderPickerOpen(true))
+                }
                 accessibilityLabel="设置提醒"
               >
                 <Bell
-                  size={20}
+                  size={22}
                   color={
                     quickReminderAt ? visual.accent : palette.textSecondary
                   }
@@ -695,14 +841,13 @@ export default function TaskListScreen() {
                     paddingHorizontal: 10,
                   },
                 ]}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setQuickDuePickerOpen(true);
-                }}
+                onPress={() =>
+                  openQuickPicker(() => setQuickDuePickerOpen(true))
+                }
                 accessibilityLabel="设置截止日期"
               >
                 <Calendar
-                  size={20}
+                  size={22}
                   color={quickDueDate ? visual.accent : palette.textSecondary}
                 />
                 {quickDueDate ? (
@@ -734,14 +879,13 @@ export default function TaskListScreen() {
                     paddingHorizontal: 10,
                   },
                 ]}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setQuickRepeatPickerOpen(true);
-                }}
+                onPress={() =>
+                  openQuickPicker(() => setQuickRepeatPickerOpen(true))
+                }
                 accessibilityLabel="设置重复"
               >
                 <Repeat
-                  size={19}
+                  size={22}
                   color={
                     quickRecurrence ? visual.accent : palette.textSecondary
                   }
@@ -778,7 +922,7 @@ export default function TaskListScreen() {
                 accessibilityLabel="标记重要"
               >
                 <Star
-                  size={20}
+                  size={22}
                   color={quickImportant ? visual.accent : palette.textSecondary}
                   fill={quickImportant ? visual.accent : "transparent"}
                 />
@@ -812,34 +956,9 @@ export default function TaskListScreen() {
         )
       ) : null}
 
+      </KeyboardAvoidingView>
+
       <MoveToListSheet task={moveTarget} onClose={() => setMoveTarget(null)} />
-      <TaskActionSheet
-        task={menuTask}
-        listName={menuTask ? listNames.get(menuTask.listId) : undefined}
-        onClose={() => setMenuTask(null)}
-        onToggleMyDay={(t) => {
-          const today = todayISO();
-          setMyDay(t.id, t.myDay === today ? null : today);
-        }}
-        onToggleStar={(t) => toggleImportance(t.id)}
-        onToggleComplete={(t) => toggleComplete(t.id)}
-        onSetDueDate={(t, dueDate) => updateTask(t.id, { dueDate })}
-        onPickDueDate={(t) => setDueEditTask(t)}
-        onMoveToList={(t) => setMoveTarget(t)}
-        onDuplicate={(t) => duplicateTask(t.id)}
-        onDelete={handleDelete}
-      />
-      <DatePickerSheet
-        visible={Boolean(dueEditTask)}
-        value={dueEditTask?.dueDate}
-        timeValue={dueEditTask?.dueTime}
-        weekStartsOn={db.settings.weekStartsOn}
-        initialMode="calendar"
-        onClose={() => setDueEditTask(null)}
-        onConfirm={(dueDate, dueTime) => {
-          if (dueEditTask) updateTask(dueEditTask.id, { dueDate, dueTime });
-        }}
-      />
       <ViewMenuSheet
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -883,7 +1002,9 @@ export default function TaskListScreen() {
         value={quickDueDate}
         timeValue={quickDueTime}
         weekStartsOn={db.settings.weekStartsOn}
-        onClose={() => setQuickDuePickerOpen(false)}
+        onClose={() =>
+          closeQuickPickerAndRefocus(() => setQuickDuePickerOpen(false))
+        }
         onConfirm={(d, t) => {
           setQuickDueDate(d);
           setQuickDueTime(t);
@@ -893,16 +1014,20 @@ export default function TaskListScreen() {
         visible={quickReminderPickerOpen}
         value={quickReminderAt}
         weekStartsOn={db.settings.weekStartsOn}
-        onClose={() => setQuickReminderPickerOpen(false)}
+        onClose={() =>
+          closeQuickPickerAndRefocus(() => setQuickReminderPickerOpen(false))
+        }
         onConfirm={(ts) => setQuickReminderAt(ts)}
       />
       <RepeatPickerSheet
         visible={quickRepeatPickerOpen}
         value={quickRecurrence}
-        onClose={() => setQuickRepeatPickerOpen(false)}
+        onClose={() =>
+          closeQuickPickerAndRefocus(() => setQuickRepeatPickerOpen(false))
+        }
         onConfirm={(rule) => setQuickRecurrence(rule)}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 
   if (wallpaperSource) {
@@ -1042,9 +1167,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 14,
-    paddingBottom: 10,
+    paddingBottom: 20,
     paddingHorizontal: 16,
-    gap: 12,
+    gap: 14,
   },
   composerInputRow: {
     flexDirection: "row",
@@ -1052,39 +1177,40 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   emptyCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     borderWidth: 2,
   },
   composerInput: {
     flex: 1,
-    fontSize: 16.5,
+    fontSize: 17,
     paddingVertical: 4,
   },
   sendBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
   composerToolRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    paddingVertical: 2,
+    gap: 16,
+    paddingTop: 2,
+    paddingBottom: 4,
   },
   toolBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    height: 32,
-    paddingHorizontal: 4,
-    borderRadius: 8,
+    gap: 6,
+    height: 38,
+    paddingHorizontal: 6,
+    borderRadius: 9,
   },
   toolChipText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "500",
   },
 });
