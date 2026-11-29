@@ -337,3 +337,26 @@ Prepared v0.1.0 release infrastructure: Vite __APP_VERSION__ injection, bump-ver
 ### Status
 
 [OK] **Completed**
+
+
+## Session 13: Mobile local notifications & app badge (Step 2.3) and desktop badge polish
+<!-- trellis-session: v=2 fp=3493a2085bd188f9 -->
+
+**Date**: 2026-11-29
+**Task**: Mobile local notifications & app badge (Step 2.3) and desktop badge polish
+**Branch**: `master`
+
+### Summary
+
+Implemented Step 2.3: core reminder planning (60-cap) and app badge modes; mobile expo-notifications scheduler with idempotent reconcile, Android channel, permission UX, and tap-to-open deep link plus /settings/badge; desktop reminder toasts with list/due context and a DPI-aware taskbar badge rendered with Segoe UI via fontdue. Verified with 106 Vitest tests, mobile/desktop tsc, and a packaged NSIS build where the reminder toast and badge were confirmed on Windows. Documented the dev-mode AUMID toast limitation and badge rendering rules in .trellis/spec/frontend/notifications.md.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c4a5bd3` | feat(notifications): add local reminders and app badge across mobile and desktop |
+| `cc9090a` | docs(spec): document notification and app badge contracts |
+
+### Status
+
+[OK] **Completed**

@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 12
-- **Last Active**: 2026-11-27
+- **Total Sessions**: 13
+- **Last Active**: 2026-11-29
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~339 | Active |
+| `journal-1.md` | ~362 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 13 | 2026-11-29 | Mobile local notifications & app badge (Step 2.3) and desktop badge polish | `c4a5bd3`, `cc9090a` | `master` |
 | 12 | 2026-11-27 | v0.1.0 release prep, multi-platform CI/CD, bilingual docs, and full-bleed icons | `b2a060d`, `7925327` | `master` |
 | 11 | 2026-11-27 | Dark mode theme adaptation and 14 CC0 photographic wallpapers | `037a82a`, `b05e4d2`, `00a9c42` | `master` |
 | 10 | 2026-11-27 | Suggestion panel polish and seamless return from TaskDetail | `1b815b8` | `master` |
