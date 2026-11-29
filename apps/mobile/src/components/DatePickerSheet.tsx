@@ -21,11 +21,14 @@ import {
 import {
   addDaysISO,
   dateToISO,
+  formatYearMonth,
   isoToDate,
   resolveWeekStartsOn,
   todayISO,
+  type MessageKey,
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { getLunarDayLabel } from "../utils/lunar";
 import { BottomSheetOverlay } from "./BottomSheetOverlay";
@@ -41,8 +44,6 @@ interface DatePickerSheetProps {
   onDismiss?: () => void;
   onConfirm: (dueDate: string | undefined, dueTime: string | undefined) => void;
 }
-
-const WEEK_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 function nextMondayISO(fromISO: string): string {
   const d = isoToDate(fromISO);
@@ -61,8 +62,18 @@ export function DatePickerSheet({
 }: DatePickerSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
+  const isZh = locale === "zh-CN";
   const today = todayISO();
   const initialDate = value ? isoToDate(value) : new Date();
+
+  const weekShort = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) =>
+        t(`weekday.full.${i}` as MessageKey),
+      ),
+    [t],
+  );
 
   const [mode, setMode] = useState<"presets" | "calendar">(initialMode);
   const [yearMonthOpen, setYearMonthOpen] = useState(false);
@@ -87,8 +98,8 @@ export function DatePickerSheet({
   );
 
   const weekHeaders = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => WEEK_SHORT[(firstDay + i) % 7]),
-    [firstDay],
+    () => Array.from({ length: 7 }, (_, i) => weekShort[(firstDay + i) % 7]),
+    [firstDay, weekShort],
   );
 
   const cells = useMemo(() => {
@@ -102,7 +113,7 @@ export function DatePickerSheet({
       out.push({
         iso: dateToISO(d),
         day: d.getDate(),
-        lunar: getLunarDayLabel(d),
+        lunar: isZh ? getLunarDayLabel(d) : "",
         inMonth: false,
       });
     }
@@ -111,7 +122,7 @@ export function DatePickerSheet({
       out.push({
         iso: dateToISO(dateObj),
         day: d,
-        lunar: getLunarDayLabel(dateObj),
+        lunar: isZh ? getLunarDayLabel(dateObj) : "",
         inMonth: true,
       });
     }
@@ -121,12 +132,12 @@ export function DatePickerSheet({
       out.push({
         iso: dateToISO(d),
         day: d.getDate(),
-        lunar: getLunarDayLabel(d),
+        lunar: isZh ? getLunarDayLabel(d) : "",
         inMonth: false,
       });
     }
     return out;
-  }, [cursorYear, cursorMonth, firstDay]);
+  }, [cursorYear, cursorMonth, firstDay, isZh]);
 
   const shiftMonth = (delta: number) => {
     const next = new Date(cursorYear, cursorMonth + delta, 1);
@@ -206,14 +217,14 @@ export function DatePickerSheet({
                     hitSlop={10}
                   >
                     <Text style={{ color: palette.danger, fontSize: 15.5 }}>
-                      清除
+                      {t("common.clear")}
                     </Text>
                   </Pressable>
                 ) : (
                   <View style={styles.headerLeft} />
                 )}
                 <Text style={[styles.headerTitle, { color: palette.text }]}>
-                  截止日期
+                  {t("date.dueDate")}
                 </Text>
                 <Pressable
                   style={styles.headerRight}
@@ -227,7 +238,7 @@ export function DatePickerSheet({
                       fontWeight: "600",
                     }}
                   >
-                    完成
+                    {t("common.done")}
                   </Text>
                 </Pressable>
               </View>
@@ -245,12 +256,12 @@ export function DatePickerSheet({
                 >
                   <CalendarIcon size={20} color={palette.textSecondary} />
                   <Text style={[styles.presetLabel, { color: palette.text }]}>
-                    今天
+                    {t("date.today")}
                   </Text>
                   <Text
                     style={[styles.presetHint, { color: palette.textSecondary }]}
                   >
-                    {WEEK_SHORT[todayDate.getDay()]}
+                    {weekShort[todayDate.getDay()]}
                   </Text>
                 </Pressable>
 
@@ -266,12 +277,12 @@ export function DatePickerSheet({
                 >
                   <CalendarDays size={20} color={palette.textSecondary} />
                   <Text style={[styles.presetLabel, { color: palette.text }]}>
-                    明天
+                    {t("date.tomorrow")}
                   </Text>
                   <Text
                     style={[styles.presetHint, { color: palette.textSecondary }]}
                   >
-                    {WEEK_SHORT[tomorrowDate.getDay()]}
+                    {weekShort[tomorrowDate.getDay()]}
                   </Text>
                 </Pressable>
 
@@ -287,12 +298,12 @@ export function DatePickerSheet({
                 >
                   <CalendarRange size={20} color={palette.textSecondary} />
                   <Text style={[styles.presetLabel, { color: palette.text }]}>
-                    下周
+                    {t("date.nextWeek")}
                   </Text>
                   <Text
                     style={[styles.presetHint, { color: palette.textSecondary }]}
                   >
-                    {WEEK_SHORT[nextMonDate.getDay()]}
+                    {weekShort[nextMonDate.getDay()]}
                   </Text>
                 </Pressable>
 
@@ -305,7 +316,7 @@ export function DatePickerSheet({
                 >
                   <CalendarIcon size={20} color={palette.textSecondary} />
                   <Text style={[styles.presetLabel, { color: palette.text }]}>
-                    选择日期
+                    {t("date.pickDate")}
                   </Text>
                   <ChevronRight size={19} color={palette.textMuted} />
                 </Pressable>
@@ -336,7 +347,7 @@ export function DatePickerSheet({
                   hitSlop={8}
                 >
                   <Text style={[styles.headerTitle, { color: palette.text }]}>
-                    {cursorYear}年{cursorMonth + 1}月
+                    {formatYearMonth(cursorYear, cursorMonth, locale)}
                   </Text>
                   {yearMonthOpen ? (
                     <ChevronUp size={16} color={palette.accent} />
@@ -364,7 +375,7 @@ export function DatePickerSheet({
                       fontWeight: "600",
                     }}
                   >
-                    {yearMonthOpen ? "完成" : "设置"}
+                    {yearMonthOpen ? t("common.done") : t("common.set")}
                   </Text>
                 </Pressable>
               </View>

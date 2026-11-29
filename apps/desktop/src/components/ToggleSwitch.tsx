@@ -1,3 +1,5 @@
+import { useI18n } from "../lib/useI18n";
+
 export function ToggleSwitch({
   checked,
   ariaLabel,
@@ -9,6 +11,7 @@ export function ToggleSwitch({
   onChange: (checked: boolean) => void;
   showText?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
@@ -22,7 +25,9 @@ export function ToggleSwitch({
         <span className="toggle-thumb" />
       </span>
       {showText ? (
-        <span className="toggle-text">{checked ? "开" : "关"}</span>
+        <span className="toggle-text">
+          {checked ? t("common.onShort") : t("common.offShort")}
+        </span>
       ) : null}
     </button>
   );

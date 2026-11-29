@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 /**
  * MacroHard Todo 端到端加密协议规范（MHT1）
  *
@@ -30,10 +32,10 @@ export interface Mht1Parts {
 
 export function packMht1Bytes(parts: Mht1Parts): Uint8Array {
   if (parts.salt.length !== MHT1_SALT_LEN) {
-    throw new Error(`salt 长度必须为 ${MHT1_SALT_LEN} 字节`);
+    throw new Error(`salt length must be ${MHT1_SALT_LEN} bytes`);
   }
   if (parts.nonce.length !== MHT1_NONCE_LEN) {
-    throw new Error(`nonce 长度必须为 ${MHT1_NONCE_LEN} 字节`);
+    throw new Error(`nonce length must be ${MHT1_NONCE_LEN} bytes`);
   }
   const out = new Uint8Array(MHT1_HEADER_LEN + parts.ciphertext.length);
   out.set(MHT1_MAGIC_BYTES, 0);
@@ -45,11 +47,11 @@ export function packMht1Bytes(parts: Mht1Parts): Uint8Array {
 
 export function unpackMht1Bytes(raw: Uint8Array): Mht1Parts {
   if (raw.length < MHT1_HEADER_LEN) {
-    throw new Error("不是 MacroHard Todo 的加密数据");
+    throw new Error(t("sync.errInvalidCipher"));
   }
   for (let i = 0; i < 4; i++) {
     if (raw[i] !== MHT1_MAGIC_BYTES[i]) {
-      throw new Error("不是 MacroHard Todo 的加密数据");
+      throw new Error(t("sync.errInvalidCipher"));
     }
   }
   return {

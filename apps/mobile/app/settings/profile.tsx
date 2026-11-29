@@ -16,6 +16,7 @@ import { Camera, ChevronLeft, Image as ImageIcon, Trash2 } from "lucide-react-na
 import { profileDisplay, resolveProfile } from "@macrohard-todo/core";
 import { ActionSheet, type ActionSheetItem } from "../../src/components/ActionSheet";
 import { useAvatar } from "../../src/hooks/useAvatar";
+import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { APP_LOGO } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
@@ -23,6 +24,7 @@ import { usePalette } from "../../src/theme/colors";
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const updateProfile = useMobileStore((s) => s.updateProfile);
   const { avatarUri, hasCustomAvatar, pickAvatar, clearAvatar } = useAvatar();
@@ -74,13 +76,13 @@ export default function EditProfileScreen() {
   const avatarActions: ActionSheetItem[] = [
     {
       key: "pick",
-      label: "从相册选择照片",
+      label: t("settings.pickFromAlbum"),
       icon: <ImageIcon size={18} color={palette.text} />,
       onPress: () => void pickAvatar(),
     },
     {
       key: "clear",
-      label: "恢复默认头像",
+      label: t("settings.resetAvatar"),
       icon: <Trash2 size={18} color={palette.danger} />,
       danger: true,
       onPress: clearAvatar,
@@ -103,15 +105,17 @@ export default function EditProfileScreen() {
           style={styles.leftBtn}
           onPress={() => router.back()}
           hitSlop={10}
-          accessibilityLabel="返回设置"
+          accessibilityLabel={t("settings.backToSettingsAria")}
         >
           <ChevronLeft size={24} color={palette.accent} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: palette.text }]}>
-          编辑资料
+          {t("settings.editProfileShort")}
         </Text>
         <Pressable style={styles.rightBtn} onPress={saveProfile} hitSlop={10}>
-          <Text style={[styles.saveText, { color: palette.accent }]}>保存</Text>
+          <Text style={[styles.saveText, { color: palette.accent }]}>
+            {t("common.save")}
+          </Text>
         </Pressable>
       </View>
 
@@ -131,7 +135,7 @@ export default function EditProfileScreen() {
             <Pressable
               style={styles.avatarTouch}
               onPress={onAvatarPress}
-              accessibilityLabel="更换头像"
+              accessibilityLabel={t("settings.changeAvatar")}
             >
               <View
                 style={[
@@ -163,7 +167,7 @@ export default function EditProfileScreen() {
 
             <Pressable onPress={onAvatarPress} hitSlop={8}>
               <Text style={[styles.changeAvatarText, { color: palette.accent }]}>
-                更换头像
+                {t("settings.changeAvatar")}
               </Text>
             </Pressable>
 
@@ -200,7 +204,7 @@ export default function EditProfileScreen() {
               ]}
             >
               <Text style={[styles.fieldLabel, { color: palette.text }]}>
-                显示名称
+                {t("settings.profileName")}
               </Text>
               <TextInput
                 value={nameDraft}
@@ -215,12 +219,12 @@ export default function EditProfileScreen() {
 
             <View style={styles.fieldRow}>
               <Text style={[styles.fieldLabel, { color: palette.text }]}>
-                副标题
+                {t("settings.subtitle")}
               </Text>
               <TextInput
                 value={subDraft}
                 onChangeText={setSubDraft}
-                placeholder="可选"
+                placeholder={t("settings.optional")}
                 placeholderTextColor={palette.textMuted}
                 clearButtonMode="while-editing"
                 returnKeyType="done"
@@ -250,7 +254,7 @@ export default function EditProfileScreen() {
                 onPress={resetToDefault}
               >
                 <Text style={[styles.resetText, { color: palette.danger }]}>
-                  恢复默认资料
+                  {t("settings.resetProfile")}
                 </Text>
               </Pressable>
             </View>
@@ -260,7 +264,7 @@ export default function EditProfileScreen() {
 
       <ActionSheet
         visible={avatarSheetOpen}
-        title="更换头像"
+        title={t("settings.changeAvatar")}
         items={avatarActions}
         onClose={() => setAvatarSheetOpen(false)}
       />

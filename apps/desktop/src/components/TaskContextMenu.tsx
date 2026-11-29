@@ -4,12 +4,14 @@ import {
   DEFAULT_LIST_ID,
   activeGroups,
   activeLists,
+  displayListName,
   type Task,
   type TaskList,
 } from "@macrohard-todo/core";
 import { addDaysISO, todayISO } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { listSections } from "@macrohard-todo/core";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
 import {
   CalendarArrowUpIcon,
@@ -41,6 +43,7 @@ export function TaskContextMenu({
   onClose: () => void;
   onPickDate: (task: Task, x: number, y: number) => void;
 }) {
+  const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const setMyDay = useStore((s) => s.setMyDay);
   const toggleImportance = useStore((s) => s.toggleImportance);
@@ -87,9 +90,9 @@ export function TaskContextMenu({
 
   const requestDelete = () => {
     confirmDelete({
-      title: "删除任务",
-      message: `将永久删除任务“${task.title}”？`,
-      confirmLabel: "删除",
+      title: t("task.deleteConfirmTitle"),
+      message: t("task.deleteConfirmMessage", { title: task.title }),
+      confirmLabel: t("common.delete"),
       danger: true,
       onConfirm: () => deleteTask(task.id),
     });
@@ -137,7 +140,7 @@ export function TaskContextMenu({
       ref={menuRef}
       className="menu task-context-menu"
       role="menu"
-      aria-label="任务菜单"
+      aria-label={t("task.menuAria")}
       style={{ position: "fixed", left, top }}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -152,7 +155,7 @@ export function TaskContextMenu({
         }}
       >
         <SunIcon size={18} strokeWidth={1.4} />
-        <span>{inMyDay ? "从“我的一天”中删除" : "添加到“我的一天”"}</span>
+        <span>{inMyDay ? t("task.removeFromMyDay") : t("task.addToMyDay")}</span>
         <span className="menu-hint">Ctrl+T</span>
       </button>
 
@@ -168,7 +171,7 @@ export function TaskContextMenu({
         ) : (
           <StarOutlineIcon size={18} strokeWidth={1.4} />
         )}
-        <span>{isImportant ? "删除重要标记" : "标记为重要"}</span>
+        <span>{isImportant ? t("task.unmarkImportant") : t("task.markImportant")}</span>
       </button>
 
       <button
@@ -183,7 +186,7 @@ export function TaskContextMenu({
         ) : (
           <CompletedIcon size={18} strokeWidth={1.4} />
         )}
-        <span>{task.completed ? "标记为未完成" : "标记为已完成"}</span>
+        <span>{task.completed ? t("task.uncomplete") : t("task.complete")}</span>
         {!task.completed ? <span className="menu-hint">Ctrl+D</span> : null}
       </button>
 
@@ -197,7 +200,7 @@ export function TaskContextMenu({
         }}
       >
         <CalendarTodayIcon size={18} strokeWidth={1.4} />
-        <span>今天到期</span>
+        <span>{t("task.dueTodayAction")}</span>
       </button>
 
       <button
@@ -208,7 +211,7 @@ export function TaskContextMenu({
         }}
       >
         <CalendarArrowUpIcon size={18} strokeWidth={1.4} />
-        <span>明天到期</span>
+        <span>{t("task.dueTomorrowAction")}</span>
       </button>
 
       <button
@@ -219,7 +222,7 @@ export function TaskContextMenu({
         }}
       >
         <CalendarDaysIcon size={18} strokeWidth={1.4} />
-        <span>选择日期</span>
+        <span>{t("date.pickDate")}</span>
       </button>
 
       {task.dueDate ? (
@@ -231,7 +234,7 @@ export function TaskContextMenu({
           }}
         >
           <CalendarDaysIcon size={18} strokeWidth={1.4} />
-          <span>删除截止日期</span>
+          <span>{t("task.removeDueDate")}</span>
         </button>
       ) : null}
 
@@ -250,7 +253,7 @@ export function TaskContextMenu({
           onClick={() => setMoveOpen((open) => !open)}
         >
           <MoveToListIcon size={18} strokeWidth={1.4} />
-          <span>将任务移动到...</span>
+          <span>{t("task.moveToEllipsis")}</span>
           <span className="menu-caret">
             <ChevronRightIcon size={15} strokeWidth={1.4} />
           </span>
@@ -263,17 +266,18 @@ export function TaskContextMenu({
             }`}
             style={{ top: submenuTop }}
             role="menu"
-            aria-label="移动到列表"
+            aria-label={t("task.moveToListAria")}
           >
             {orderedLists.map((list) => {
               const current = task.listId === list.id;
               const isDefault = list.id === DEFAULT_LIST_ID;
-              const display = isDefault ? null : splitLeadingEmoji(list.name);
+              const localizedName = displayListName(list, locale);
+              const display = isDefault ? null : splitLeadingEmoji(localizedName);
               const emoji = isDefault
                 ? undefined
                 : display?.emoji ?? list.theme?.emoji;
               const label =
-                display?.emoji && display.text ? display.text : list.name;
+                display?.emoji && display.text ? display.text : localizedName;
               return (
                 <button
                   key={list.id}
@@ -315,7 +319,7 @@ export function TaskContextMenu({
         }}
       >
         <TrashIcon size={18} strokeWidth={1.4} />
-        <span>删除任务</span>
+        <span>{t("task.delete")}</span>
         <span className="menu-hint">Delete</span>
       </button>
     </div>,

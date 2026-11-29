@@ -14,6 +14,7 @@ import { ChevronLeft, Search, X } from "lucide-react-native";
 import {
   activeLists,
   activeTasks,
+  displayListName,
   searchTasks,
   todayISO,
   type Task,
@@ -22,12 +23,14 @@ import { DatePickerSheet } from "../src/components/DatePickerSheet";
 import { MoveToListSheet } from "../src/components/MoveToListSheet";
 import { SwipeableTaskCard } from "../src/components/SwipeableTaskCard";
 import { TaskActionSheet } from "../src/components/TaskActionSheet";
+import { useI18n } from "../src/hooks/useI18n";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const toggleComplete = useMobileStore((s) => s.toggleComplete);
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
@@ -46,15 +49,26 @@ export default function SearchScreen() {
       deleteTask(task.id);
       return;
     }
-    Alert.alert("删除任务", `将永久删除任务“${task.title}”？`, [
-      { text: "取消", style: "cancel" },
-      { text: "删除", style: "destructive", onPress: () => deleteTask(task.id) },
-    ]);
+    Alert.alert(
+      t("task.deleteConfirmTitle"),
+      t("task.deleteConfirmMessage", { title: task.title }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: () => deleteTask(task.id),
+        },
+      ],
+    );
   };
 
   const listNames = useMemo(
-    () => new Map(activeLists(db).map((l) => [l.id, l.name])),
-    [db],
+    () =>
+      new Map(
+        activeLists(db).map((l) => [l.id, displayListName(l, locale)]),
+      ),
+    [db, locale],
   );
   const results = useMemo(() => {
     if (!query.trim()) return [];
@@ -83,7 +97,7 @@ export default function SearchScreen() {
             autoFocus
             value={query}
             onChangeText={setQuery}
-            placeholder="搜索任务、步骤、备注、标签…"
+            placeholder={t("task.searchPlaceholder")}
             placeholderTextColor={palette.textMuted}
             style={[styles.input, { color: palette.text }]}
           />
@@ -98,7 +112,7 @@ export default function SearchScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         {query.trim() && results.length === 0 ? (
           <Text style={[styles.empty, { color: palette.textSecondary }]}>
-            未找到匹配的任务
+            {t("task.emptySearch")}
           </Text>
         ) : null}
         {results.map((task) => (
@@ -113,7 +127,7 @@ export default function SearchScreen() {
             onPress={() =>
               router.push({
                 pathname: "/task/[id]",
-                params: { id: task.id, from: "搜索" },
+                params: { id: task.id, from: t("common.search") },
               })
             }
             onLongPress={() => setMenuTask(task)}

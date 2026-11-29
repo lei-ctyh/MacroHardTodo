@@ -7,8 +7,10 @@ import {
   resolveAttachmentUri,
 } from "../adapter/mobileAdapter";
 import { useMobileStore } from "../store/useMobileStore";
+import { useI18n } from "./useI18n";
 
 export function useAvatar() {
+  const { t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const updateProfile = useMobileStore((s) => s.updateProfile);
   const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
@@ -38,7 +40,7 @@ export function useAvatar() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("需要相册权限", "请在系统设置中允许访问照片以更换头像");
+        Alert.alert(t("avatar.permissionTitle"), t("avatar.permissionBody"));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -59,9 +61,9 @@ export function useAvatar() {
         },
       });
     } catch {
-      Alert.alert("更换头像失败", "无法读取所选图片，请重试");
+      Alert.alert(t("avatar.failedTitle"), t("avatar.failedBody"));
     }
-  }, [updateProfile]);
+  }, [t, updateProfile]);
 
   const clearAvatar = useCallback(() => {
     updateProfile({ avatar: undefined });

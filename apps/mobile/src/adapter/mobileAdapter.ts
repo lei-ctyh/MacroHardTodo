@@ -4,6 +4,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
 import {
   buildMyDayWidgetSnapshot,
+  t,
   todayISO,
   uid,
   type Attachment,
@@ -56,7 +57,7 @@ async function readKvStore(): Promise<Record<string, string>> {
 
 export function resolveAttachmentUri(relPath: string): string {
   if (relPath.includes("..") || !relPath.startsWith("attachments/")) {
-    throw new Error("非法的附件路径");
+    throw new Error(t("desktop.invalidAttachmentPath"));
   }
   return `${ROOT_DIR}${relPath}`;
 }
@@ -137,7 +138,7 @@ export const mobileAdapter: PlatformAdapter = {
       return {
         db: null,
         path: DB_PATH,
-        warning: `数据文件解析失败（${String(err)}），已自动备份。`,
+        warning: t("storage.corruptWarning", { err: String(err) }),
       };
     }
   },
@@ -218,14 +219,14 @@ export const mobileAdapter: PlatformAdapter = {
     const uri = safeAttachmentUri(relPath);
     const info = await FileSystem.getInfoAsync(uri);
     if (!info.exists) {
-      throw new Error("附件文件不存在或尚未同步到本地");
+      throw new Error(t("desktop.attachmentMissing"));
     }
     if (!(await Sharing.isAvailableAsync())) {
-      throw new Error("当前设备暂不支持系统文件分享与预览");
+      throw new Error(t("desktop.sharingUnavailable"));
     }
     await Sharing.shareAsync(uri, {
       mimeType: guessMime(relPath),
-      dialogTitle: "打开或分享附件",
+      dialogTitle: t("desktop.shareDialogTitle"),
     });
   },
 

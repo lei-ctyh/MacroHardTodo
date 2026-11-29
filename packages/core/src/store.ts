@@ -2,6 +2,12 @@ import { create } from "zustand";
 import Papa from "papaparse";
 import type { PlatformAdapter } from "./adapter";
 import {
+  isValidLanguageSetting,
+  resolveLocale,
+  setActiveLocale,
+  t,
+} from "./i18n";
+import {
   DEFAULT_LIST_ID,
   DEFAULT_SETTINGS,
   SHARED_PROFILE_KEY,
@@ -12,6 +18,7 @@ import {
   createGroup,
   createStep,
   createTask,
+  displayListName,
   ensureDefaultList,
   isValidWeekStartsOn,
   newDeviceId,
@@ -137,6 +144,9 @@ export function normalizeDb(raw: Partial<DB>): DB {
   const mergedSettings: Settings = {
     ...DEFAULT_SETTINGS,
     ...(raw.settings ?? {}),
+    language: isValidLanguageSetting(raw.settings?.language)
+      ? raw.settings.language
+      : DEFAULT_SETTINGS.language,
     weekStartsOn: isValidWeekStartsOn(raw.settings?.weekStartsOn)
       ? raw.settings.weekStartsOn
       : DEFAULT_SETTINGS.weekStartsOn,
@@ -276,6 +286,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           raw = createDB(stored);
         }
         const db = normalizeDb(raw);
+        setActiveLocale(resolveLocale(db.settings.language));
         await kvSetSafe(DEVICE_KEY, db.deviceId);
         set({ db, ready: true, loadWarning: warning });
         void persist(db);
@@ -442,7 +453,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       addGroup: (name) => {
         const db = get().db;
-        const trimmed = name?.trim() || "未命名的组";
+        const trimmed = name?.trim() || t("group.untitled");
         const order = Math.max(-1, ...activeGroups(db).map((g) => g.order)) + 1;
         const group = createGroup(db.deviceId, trimmed, order);
         commit((d) => ({
@@ -459,7 +470,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       renameGroup: (id, name) => {
-        const trimmed = name.trim() || "未命名的组";
+        const trimmed = name.trim() || t("group.untitled");
         commit((db) => ({
           ...db,
           groups: db.groups.map((g) =>
@@ -865,6 +876,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       updateSettings: (patch) => {
+        if (patch.language !== undefined) {
+          setActiveLocale(resolveLocale(patch.language));
+        }
         commit((db) => ({ ...db, settings: { ...db.settings, ...patch } }), true);
       },
 
@@ -922,7 +936,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const text = await adapter.importData(path);
         const parsed = JSON.parse(text) as Partial<DB>;
         if (!parsed || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
-          throw new Error("不是有效的 MacroHard Todo 备份文件");
+          throw new Error(t("sync.errInvalidBackup"));
         }
         const merged = mergeDB(get().db, normalizeDb(parsed)).db;
         get().replaceDb(merged);
@@ -930,20 +944,32 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       exportCsv: async (path) => {
         const db = get().db;
-        const listNames = new Map(db.lists.map((l) => [l.id, l.name]));
-        const rows = activeTasks(db).map((t) => ({
-          列表: listNames.get(t.listId) ?? "",
-          标题: t.title,
-          备注: t.notes ?? "",
-          截止日期: t.dueDate ?? "",
-          截止时间: t.dueTime ?? "",
-          重要: t.importance === "high" ? "是" : "",
-          已完成: t.completed ? "是" : "",
-          步骤: t.steps
-            .filter((s) => !s.deletedAt)
-            .map((s) => `${s.completed ? "[x]" : "[ ]"} ${s.title}`)
-            .join(" | "),
-        }));
+        const listById = new Map(db.lists.map((l) => [l.id, l]));
+        const colList = t("csv.list");
+        const colTitle = t("csv.title");
+        const colNotes = t("csv.notes");
+        const colDueDate = t("csv.dueDate");
+        const colDueTime = t("csv.dueTime");
+        const colImportant = t("csv.important");
+        const colCompleted = t("csv.completed");
+        const colSteps = t("csv.steps");
+        const yesLabel = t("common.yes");
+        const rows = activeTasks(db).map((task) => {
+          const list = listById.get(task.listId);
+          return {
+            [colList]: list ? displayListName(list) : "",
+            [colTitle]: task.title,
+            [colNotes]: task.notes ?? "",
+            [colDueDate]: task.dueDate ?? "",
+            [colDueTime]: task.dueTime ?? "",
+            [colImportant]: task.importance === "high" ? yesLabel : "",
+            [colCompleted]: task.completed ? yesLabel : "",
+            [colSteps]: task.steps
+              .filter((s) => !s.deletedAt)
+              .map((s) => `${s.completed ? "[x]" : "[ ]"} ${s.title}`)
+              .join(" | "),
+          };
+        });
         const csv = Papa.unparse(rows);
         await adapter.exportData(path, "\uFEFF" + csv);
       },
@@ -955,20 +981,25 @@ export function createTodoStore(adapter: PlatformAdapter) {
           skipEmptyLines: true,
         });
         if (parsed.errors.length > 0 && parsed.data.length === 0) {
-          throw new Error(`CSV 解析失败：${parsed.errors[0].message}`);
+          throw new Error(t("csv.parseError", { msg: parsed.errors[0].message }));
         }
         let db = get().db;
         const now = nowMs();
         const lists = [...db.lists];
         const tasks = [...db.tasks];
         const findOrCreateList = (name: string): string => {
-          const target = name.trim() || "任务";
-          const existing = lists.find((l) => !l.deletedAt && l.name === target);
+          const target = name.trim();
+          if (!target || target === "任务" || target === "Tasks") {
+            const def = lists.find((l) => l.id === DEFAULT_LIST_ID && !l.deletedAt);
+            if (def) return def.id;
+          }
+          const finalName = target || t("list.defaultName");
+          const existing = lists.find((l) => !l.deletedAt && l.name === finalName);
           if (existing) return existing.id;
           const id = uid("list");
           lists.push({
             id,
-            name: target,
+            name: finalName,
             order: activeLists({ ...db, lists }).length,
             createdAt: now,
             updatedAt: now,
@@ -977,20 +1008,20 @@ export function createTodoStore(adapter: PlatformAdapter) {
           return id;
         };
         for (const row of parsed.data) {
-          const title = (row["标题"] ?? row["title"] ?? "").trim();
+          const title = (row["标题"] ?? row["Title"] ?? row["title"] ?? "").trim();
           if (!title) continue;
-          const listId = findOrCreateList(row["列表"] ?? row["list"] ?? "");
-          const dueRaw = (row["截止日期"] ?? row["due"] ?? "").trim();
+          const listId = findOrCreateList(row["列表"] ?? row["List"] ?? row["list"] ?? "");
+          const dueRaw = (row["截止日期"] ?? row["Due Date"] ?? row["due"] ?? "").trim();
           const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : undefined;
-          const dueTimeRaw = (row["截止时间"] ?? "").trim();
+          const dueTimeRaw = (row["截止时间"] ?? row["Due Time"] ?? row["dueTime"] ?? "").trim();
           const dueTime = /^\d{2}:\d{2}$/.test(dueTimeRaw) ? dueTimeRaw : undefined;
           const important = ["是", "true", "yes", "1", "high"].includes(
-            (row["重要"] ?? "").trim().toLowerCase(),
+            (row["重要"] ?? row["Important"] ?? row["important"] ?? "").trim().toLowerCase(),
           );
           const completed = ["是", "true", "yes", "1"].includes(
-            (row["已完成"] ?? "").trim().toLowerCase(),
+            (row["已完成"] ?? row["Completed"] ?? row["completed"] ?? "").trim().toLowerCase(),
           );
-          const steps = (row["步骤"] ?? "")
+          const steps = (row["步骤"] ?? row["Steps"] ?? row["steps"] ?? "")
             .split("|")
             .map((part) => part.trim())
             .filter(Boolean)
@@ -1012,7 +1043,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           const task = createTask(db.deviceId, {
             listId,
             title,
-            notes: (row["备注"] ?? "").trim() || undefined,
+            notes: (row["备注"] ?? row["Notes"] ?? row["notes"] ?? "").trim() || undefined,
             dueDate,
             dueTime,
             importance: important ? "high" : "normal",
@@ -1035,7 +1066,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             sync: {
               running: false,
               message: null,
-              error: "请先在同步设置中填写 WebDAV 地址与用户名",
+              error: t("sync.fillRequired"),
             },
           });
           return;
@@ -1138,6 +1169,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       replaceDb: (db) => {
+        setActiveLocale(resolveLocale(db.settings.language));
         set({ db });
         schedule(db, true);
       },

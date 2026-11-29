@@ -4,10 +4,141 @@ mod secret;
 mod storage;
 mod sync;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+static IS_ZH: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn is_zh() -> bool {
+    IS_ZH.load(Ordering::Relaxed)
+}
+
+pub(crate) fn msg(zh: &'static str, en: &'static str) -> &'static str {
+    if is_zh() {
+        zh
+    } else {
+        en
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn detect_windows_locale() -> Option<String> {
+    const MUI_LANGUAGE_NAME: u32 = 0x8;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetUserPreferredUILanguages(
+            dw_flags: u32,
+            pul_num_languages: *mut u32,
+            pwsz_languages_buffer: *mut u16,
+            pcch_languages_buffer: *mut u32,
+        ) -> i32;
+        fn GetUserDefaultLocaleName(lp_locale_name: *mut u16, cch_locale_name: i32) -> i32;
+    }
+
+    unsafe {
+        let mut num_langs: u32 = 0;
+        let mut buf_len: u32 = 0;
+        if GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut num_langs,
+            std::ptr::null_mut(),
+            &mut buf_len,
+        ) != 0
+            && buf_len > 1
+        {
+            let mut buf = vec![0u16; buf_len as usize];
+            if GetUserPreferredUILanguages(
+                MUI_LANGUAGE_NAME,
+                &mut num_langs,
+                buf.as_mut_ptr(),
+                &mut buf_len,
+            ) != 0
+            {
+                let first_len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+                let tag = String::from_utf16_lossy(&buf[..first_len]).trim().to_string();
+                if !tag.is_empty() {
+                    return Some(tag);
+                }
+            }
+        }
+
+        let mut buf = [0u16; 85];
+        let written = GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32);
+        if written > 1 {
+            let len = (written as usize - 1).min(buf.len());
+            let tag = String::from_utf16_lossy(&buf[..len]).trim().to_string();
+            if !tag.is_empty() {
+                return Some(tag);
+            }
+        }
+    }
+    None
+}
+
+fn detect_os_locale() -> Option<String> {
+    for key in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
+        if let Ok(raw) = std::env::var(key) {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let first = trimmed.split(':').next().unwrap_or(trimmed).trim();
+            if first.is_empty() {
+                continue;
+            }
+            let base = first
+                .split(['.', '@'])
+                .next()
+                .unwrap_or(first)
+                .trim();
+            if base.eq_ignore_ascii_case("c") || base.eq_ignore_ascii_case("posix") {
+                return Some("en".to_string());
+            }
+            return Some(base.replace('_', "-"));
+        }
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(win_loc) = detect_windows_locale() {
+        return Some(win_loc);
+    }
+    None
+}
+
+struct TrayMenuItems {
+    open: MenuItem<tauri::Wry>,
+    quick: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+fn tray_labels(zh: bool) -> (&'static str, &'static str, &'static str) {
+    if zh {
+        ("打开主界面", "快速添加", "退出")
+    } else {
+        ("Open MacroHard Todo", "Quick Add", "Quit")
+    }
+}
+
+#[tauri::command]
+fn get_system_locale() -> Option<String> {
+    detect_os_locale()
+}
+
+#[tauri::command]
+fn set_tray_language(app: tauri::AppHandle, locale: String) -> Result<(), String> {
+    let zh = locale.to_ascii_lowercase().starts_with("zh");
+    IS_ZH.store(zh, Ordering::Relaxed);
+    if let Some(items) = app.try_state::<TrayMenuItems>() {
+        let (open_lbl, quick_lbl, quit_lbl) = tray_labels(zh);
+        let _ = items.open.set_text(open_lbl);
+        let _ = items.quick.set_text(quick_lbl);
+        let _ = items.quit.set_text(quit_lbl);
+    }
+    Ok(())
+}
 
 #[cfg(windows)]
 #[link(name = "dwmapi")]
@@ -82,12 +213,21 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let open = MenuItem::with_id(app, "open", "打开主界面", true, None::<&str>)?;
-            let quick = MenuItem::with_id(app, "quick", "快速添加", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+            let init_zh = detect_os_locale()
+                .map(|l| l.to_ascii_lowercase().starts_with("zh"))
+                .unwrap_or(false);
+            IS_ZH.store(init_zh, Ordering::Relaxed);
+            let (open_lbl, quick_lbl, quit_lbl) = tray_labels(init_zh);
+            let open = MenuItem::with_id(app, "open", open_lbl, true, None::<&str>)?;
+            let quick = MenuItem::with_id(app, "quick", quick_lbl, true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", quit_lbl, true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quick, &quit])?;
+            app.manage(TrayMenuItems { open, quick, quit });
             let icon = app.default_window_icon().cloned().ok_or_else(|| {
-                std::io::Error::new(std::io::ErrorKind::NotFound, "缺少窗口图标")
+                std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    msg("缺少窗口图标", "Missing window icon"),
+                )
             })?;
             let tray = TrayIconBuilder::with_id("main-tray")
                 .icon(icon)
@@ -140,6 +280,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_titlebar_theme,
+            get_system_locale,
+            set_tray_language,
             storage::load_db,
             storage::save_db,
             storage::data_dir_path,

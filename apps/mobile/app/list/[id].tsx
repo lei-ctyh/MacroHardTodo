@@ -47,6 +47,7 @@ import {
   completedTasksForView,
   defaultCollapsedSections,
   describeRecurrence,
+  displayListName,
   dueDateLabel,
   formatTimestamp,
   listById,
@@ -64,6 +65,7 @@ import {
   todayISO,
   viewKey,
   type ListTheme,
+  type MessageKey,
   type PlannedBucketKey,
   type RecurrenceRule,
   type SmartViewId,
@@ -78,16 +80,17 @@ import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
 import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
 import { SwipeableTaskCard } from "../../src/components/SwipeableTaskCard";
 import { ViewMenuSheet } from "../../src/components/ViewMenuSheet";
+import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { PRESET_BACKGROUNDS } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
 
-const SMART_TITLES: Record<SmartViewId, string> = {
-  myday: "我的一天",
-  important: "重要",
-  planned: "计划内",
-  all: "全部",
-  completed: "已完成",
+const SMART_TITLE_KEYS: Record<SmartViewId, MessageKey> = {
+  myday: "view.myday",
+  important: "view.important",
+  planned: "view.planned",
+  all: "view.all",
+  completed: "view.completed",
 };
 
 const SMART_DEFAULT_GRADIENTS: Record<
@@ -131,13 +134,13 @@ const SMART_DEFAULT_GRADIENTS: Record<
   },
 };
 
-const PLANNED_FILTERS: { key: "all" | PlannedBucketKey; label: string }[] = [
-  { key: "all", label: "全部" },
-  { key: "overdue", label: "逾期" },
-  { key: "today", label: "今天" },
-  { key: "tomorrow", label: "明天" },
-  { key: "next5", label: "接下来 5 天" },
-  { key: "later", label: "稍后" },
+const PLANNED_FILTERS: { key: "all" | PlannedBucketKey; labelKey: MessageKey }[] = [
+  { key: "all", labelKey: "view.all" },
+  { key: "overdue", labelKey: "section.overdueShort" },
+  { key: "today", labelKey: "section.today" },
+  { key: "tomorrow", labelKey: "section.tomorrow" },
+  { key: "next5", labelKey: "section.next5" },
+  { key: "later", labelKey: "section.laterShort" },
 ];
 
 function parseViewParam(raw: string): TodoView {
@@ -154,6 +157,7 @@ export default function TaskListScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const sync = useMobileStore((s) => s.sync);
   const syncNow = useMobileStore((s) => s.syncNow);
@@ -211,7 +215,9 @@ export default function TaskListScreen() {
   const vKey = viewKey(view);
   const list = view.type === "list" ? listById(db, view.id) : undefined;
   const title =
-    view.type === "smart" ? SMART_TITLES[view.id] : (list?.name ?? "列表");
+    view.type === "smart"
+      ? t(SMART_TITLE_KEYS[view.id])
+      : displayListName(list, locale);
   const titleSplit = useMemo(
     () =>
       view.type === "list" && view.id !== DEFAULT_LIST_ID
@@ -323,8 +329,11 @@ export default function TaskListScreen() {
       : "rgba(0,0,0,0.34)";
 
   const listNames = useMemo(
-    () => new Map(activeLists(db).map((l) => [l.id, l.name])),
-    [db],
+    () =>
+      new Map(
+        activeLists(db).map((l) => [l.id, displayListName(l, locale)]),
+      ),
+    [db, locale],
   );
   const groups = useMemo(() => activeGroups(db), [db]);
   const sort = db.settings.sortBy?.[vKey] ?? "manual";
@@ -333,8 +342,8 @@ export default function TaskListScreen() {
     [db, view, sort],
   );
   const sections = useMemo(
-    () => sectionsForView(db, view, tasks),
-    [db, view, tasks],
+    () => sectionsForView(db, view, tasks, locale),
+    [db, view, tasks, locale],
   );
   const collapsed = useMemo(
     () =>
@@ -464,10 +473,18 @@ export default function TaskListScreen() {
       deleteTask(task.id);
       return;
     }
-    Alert.alert("删除任务", `将永久删除任务“${task.title}”？`, [
-      { text: "取消", style: "cancel" },
-      { text: "删除", style: "destructive", onPress: () => deleteTask(task.id) },
-    ]);
+    Alert.alert(
+      t("task.deleteConfirmTitle"),
+      t("task.deleteConfirmMessage", { title: task.title }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: () => deleteTask(task.id),
+        },
+      ],
+    );
   };
 
   const handleSelectTheme = (nextTheme: ListTheme | undefined) => {
@@ -557,18 +574,22 @@ export default function TaskListScreen() {
           hitSlop={10}
         >
           <ChevronLeft size={24} color={headerFg} />
-          <Text style={[styles.backText, { color: headerFg }]}>列表</Text>
+          <Text style={[styles.backText, { color: headerFg }]}>
+            {t("list.backToLists")}
+          </Text>
         </Pressable>
 
         {quickOpen ? (
           <Pressable onPress={closeQuickAdd} hitSlop={10}>
-            <Text style={[styles.doneBtnText, { color: headerFg }]}>完成</Text>
+            <Text style={[styles.doneBtnText, { color: headerFg }]}>
+              {t("common.done")}
+            </Text>
           </Pressable>
         ) : (
           <Pressable
             onPress={() => setMenuOpen(true)}
             hitSlop={10}
-            accessibilityLabel="列表选项"
+            accessibilityLabel={t("list.options")}
           >
             <MoreHorizontal size={22} color={headerFg} />
           </Pressable>
@@ -616,7 +637,7 @@ export default function TaskListScreen() {
                       { color: active ? "#ffffff" : headerFg },
                     ]}
                   >
-                    {f.label}
+                    {t(f.labelKey)}
                   </Text>
                 </Pressable>
               );
@@ -644,7 +665,7 @@ export default function TaskListScreen() {
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={closeQuickAdd}
-            accessibilityLabel="收起添加任务"
+            accessibilityLabel={t("task.dismissQuickAddAria")}
           />
         ) : null}
         {visibleSections
@@ -706,7 +727,7 @@ export default function TaskListScreen() {
                 <ChevronDown size={15} color={headerFg} />
               )}
               <Text style={[styles.sectionTitle, { color: headerFg }]}>
-                已完成
+                {t("section.completed")}
               </Text>
               <Text style={[styles.sectionCount, { color: headerFg }]}>
                 {completedInList.length}
@@ -746,7 +767,7 @@ export default function TaskListScreen() {
                 autoFocus
                 value={quickTitle}
                 onChangeText={setQuickTitle}
-                placeholder="添加任务"
+                placeholder={t("task.addPlaceholder")}
                 placeholderTextColor={palette.textMuted}
                 returnKeyType="done"
                 submitBehavior="submit"
@@ -757,7 +778,7 @@ export default function TaskListScreen() {
                 <Pressable
                   style={[styles.sendBtn, { backgroundColor: visual.accent }]}
                   onPress={handleQuickAdd}
-                  accessibilityLabel="提交任务"
+                  accessibilityLabel={t("task.submit")}
                 >
                   <ArrowUp size={18} color="#ffffff" strokeWidth={2.5} />
                 </Pressable>
@@ -779,7 +800,7 @@ export default function TaskListScreen() {
                   },
                 ]}
                 onPress={() => setQuickMyDay((v) => !v)}
-                accessibilityLabel="添加到我的一天"
+                accessibilityLabel={t("task.addToMyDay")}
               >
                 <Sun
                   size={23}
@@ -789,7 +810,7 @@ export default function TaskListScreen() {
                   <Text
                     style={[styles.toolChipText, { color: visual.accent }]}
                   >
-                    我的一天
+                    {t("view.myday")}
                   </Text>
                 ) : null}
               </Pressable>
@@ -805,7 +826,7 @@ export default function TaskListScreen() {
                 onPress={() =>
                   openQuickPicker(() => setQuickReminderPickerOpen(true))
                 }
-                accessibilityLabel="设置提醒"
+                accessibilityLabel={t("task.setReminderAria")}
               >
                 <Bell
                   size={22}
@@ -844,7 +865,7 @@ export default function TaskListScreen() {
                 onPress={() =>
                   openQuickPicker(() => setQuickDuePickerOpen(true))
                 }
-                accessibilityLabel="设置截止日期"
+                accessibilityLabel={t("task.setDueDateAria")}
               >
                 <Calendar
                   size={22}
@@ -855,7 +876,7 @@ export default function TaskListScreen() {
                     <Text
                       style={[styles.toolChipText, { color: visual.accent }]}
                     >
-                      {dueDateLabel(quickDueDate)}
+                      {dueDateLabel(quickDueDate, locale)}
                     </Text>
                     <Pressable
                       onPress={(e) => {
@@ -882,7 +903,7 @@ export default function TaskListScreen() {
                 onPress={() =>
                   openQuickPicker(() => setQuickRepeatPickerOpen(true))
                 }
-                accessibilityLabel="设置重复"
+                accessibilityLabel={t("task.setRepeatAria")}
               >
                 <Repeat
                   size={22}
@@ -895,7 +916,7 @@ export default function TaskListScreen() {
                     <Text
                       style={[styles.toolChipText, { color: visual.accent }]}
                     >
-                      {describeRecurrence(quickRecurrence)}
+                      {describeRecurrence(quickRecurrence, locale)}
                     </Text>
                     <Pressable
                       onPress={(e) => {
@@ -919,7 +940,7 @@ export default function TaskListScreen() {
                   },
                 ]}
                 onPress={() => setQuickImportant((v) => !v)}
-                accessibilityLabel="标记重要"
+                accessibilityLabel={t("task.markImportant")}
               >
                 <Star
                   size={22}
@@ -930,7 +951,7 @@ export default function TaskListScreen() {
                   <Text
                     style={[styles.toolChipText, { color: visual.accent }]}
                   >
-                    重要
+                    {t("view.important")}
                   </Text>
                 ) : null}
               </Pressable>
@@ -949,7 +970,7 @@ export default function TaskListScreen() {
             >
               <Plus size={22} color={headerFg} />
               <Text style={[styles.addBarPlaceholder, { color: headerFg }]}>
-                添加任务
+                {t("task.addPlaceholder")}
               </Text>
             </Pressable>
           </View>

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { DayPicker, type DropdownProps } from "react-day-picker";
+import { enUS } from "react-day-picker/locale/en-US";
 import { zhCN } from "react-day-picker/locale/zh-CN";
 import "react-day-picker/style.css";
 import { ChevronDownIcon, ChevronUpIcon } from "./icons";
-import { dateToISO, resolveWeekStartsOn } from "@macrohard-todo/core";
+import { dateToISO, formatYearMonth, resolveWeekStartsOn } from "@macrohard-todo/core";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
 
 function parseISO(iso?: string): Date | undefined {
@@ -115,6 +117,8 @@ export function DateTimePicker({
   onCancel: () => void;
   onSave: (date: string, time: string) => void;
 }) {
+  const { locale, t } = useI18n();
+  const isZh = locale === "zh-CN";
   const weekStartsOnPref = useStore((s) => s.db.settings.weekStartsOn);
   const weekStartsOn = resolveWeekStartsOn(weekStartsOnPref);
   const initial = parseISO(initialDate) ?? new Date();
@@ -161,7 +165,7 @@ export function DateTimePicker({
       ref={rootRef}
       className="date-picker"
       role="dialog"
-      aria-label="选择日期和时间"
+      aria-label={withTime ? t("date.pickDateTime") : t("date.pickDate")}
     >
       <DayPicker
         mode="single"
@@ -176,15 +180,24 @@ export function DateTimePicker({
         showOutsideDays
         fixedWeeks
         captionLayout="dropdown"
-        locale={zhCN}
-        formatters={{
-          formatCaption: (month) =>
-            `${month.getFullYear()}年${month.getMonth() + 1}月`,
-          formatWeekdayName: (weekday) =>
-            "日一二三四五六"[weekday.getDay()],
-          formatMonthDropdown: (month) => `${month.getMonth() + 1}月`,
-          formatYearDropdown: (year) => `${year.getFullYear()}年`,
-        }}
+        locale={isZh ? zhCN : enUS}
+        formatters={
+          isZh
+            ? {
+                formatCaption: (month) =>
+                  formatYearMonth(month.getFullYear(), month.getMonth(), "zh-CN"),
+                formatWeekdayName: (weekday) =>
+                  "日一二三四五六"[weekday.getDay()],
+                formatMonthDropdown: (month) => `${month.getMonth() + 1}月`,
+                formatYearDropdown: (year) => `${year.getFullYear()}年`,
+              }
+            : {
+                formatCaption: (month) =>
+                  formatYearMonth(month.getFullYear(), month.getMonth(), "en"),
+                formatWeekdayName: (weekday) =>
+                  ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][weekday.getDay()],
+              }
+        }
         components={{
           Chevron: ({ orientation }) =>
             orientation === "left" ? (
@@ -202,7 +215,7 @@ export function DateTimePicker({
             inputMode="numeric"
             maxLength={2}
             value={hoursDraft}
-            aria-label="小时"
+            aria-label={t("date.hourAria")}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => {
               const raw = e.target.value.replace(/\D/g, "").slice(0, 2);
@@ -217,7 +230,7 @@ export function DateTimePicker({
             inputMode="numeric"
             maxLength={2}
             value={minutesDraft}
-            aria-label="分钟"
+            aria-label={t("date.minuteAria")}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => {
               const raw = e.target.value.replace(/\D/g, "").slice(0, 2);
@@ -230,7 +243,7 @@ export function DateTimePicker({
       ) : null}
       <div className="date-picker-actions">
         <button type="button" className="date-picker-btn" onClick={onCancel}>
-          取消
+          {t("common.cancel")}
         </button>
         <button
           type="button"
@@ -244,7 +257,7 @@ export function DateTimePicker({
             )
           }
         >
-          保存
+          {t("common.save")}
         </button>
       </div>
     </div>

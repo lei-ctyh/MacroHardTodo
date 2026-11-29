@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./Modal";
 import { DateTimePicker } from "./DateTimePicker";
-import { WEEKDAY_NAMES } from "@macrohard-todo/core";
-import { dayLabel } from "@macrohard-todo/core";
-import type { RecurrenceRule } from "@macrohard-todo/core";
+import { dayLabel, getWeekdayNames, type MessageKey, type RecurrenceRule } from "@macrohard-todo/core";
+import { useI18n } from "../lib/useI18n";
 import { CalendarIcon, ChevronDownIcon, CloseIcon } from "./icons";
 
-const FREQ_LABELS: { value: RecurrenceRule["freq"]; label: string }[] = [
-  { value: "daily", label: "每天" },
-  { value: "weekly", label: "每周" },
-  { value: "monthly", label: "每月" },
-  { value: "yearly", label: "每年" },
+const FREQ_OPTIONS: { value: RecurrenceRule["freq"]; labelKey: MessageKey }[] = [
+  { value: "daily", labelKey: "repeat.daily" },
+  { value: "weekly", labelKey: "repeat.weekly" },
+  { value: "monthly", labelKey: "repeat.monthly" },
+  { value: "yearly", labelKey: "repeat.yearly" },
 ];
 
 export function RepeatDialog({
@@ -25,6 +24,8 @@ export function RepeatDialog({
   onCancel: () => void;
   onSave: (rule: RecurrenceRule) => void;
 }) {
+  const { locale, t } = useI18n();
+  const weekdayNames = getWeekdayNames(locale);
   const fallbackDay = dueDate
     ? new Date(`${dueDate}T00:00:00`).getDay()
     : new Date().getDay();
@@ -110,17 +111,17 @@ export function RepeatDialog({
   return (
     <>
       <Modal
-        title="重复周期…"
+        title={t("repeat.customTitle")}
         narrow
         onClose={onCancel}
         footer={
           <>
             <span className="spacer" />
             <button type="button" className="btn" onClick={onCancel}>
-              取消
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn primary" onClick={save}>
-              保存
+              {t("common.save")}
             </button>
           </>
         }
@@ -135,12 +136,12 @@ export function RepeatDialog({
                 aria-expanded={unitOpen}
                 onClick={toggleUnit}
               >
-                {FREQ_LABELS.find((item) => item.value === freq)?.label}
+                {t(FREQ_OPTIONS.find((item) => item.value === freq)?.labelKey ?? "repeat.weekly")}
                 <ChevronDownIcon size={16} />
               </button>
             </span>
             <label className="detail-interval">
-              <span>间隔</span>
+              <span>{t("repeat.interval")}</span>
               <input
                 type="number"
                 min={1}
@@ -155,7 +156,7 @@ export function RepeatDialog({
 
           {freq === "weekly" ? (
             <div className="detail-weekdays">
-              {WEEKDAY_NAMES.map((name, index) => (
+              {weekdayNames.map((name, index) => (
                 <button
                   key={name}
                   type="button"
@@ -179,7 +180,7 @@ export function RepeatDialog({
               onClick={toggleEndPicker}
             >
               <CalendarIcon />
-              <span>{endDate ? dayLabel(endDate) : "选择结束日期"}</span>
+              <span>{endDate ? dayLabel(endDate, locale) : t("repeat.pickEndDate")}</span>
               {endDate ? (
                 <span
                   className="clear-btn"
@@ -209,7 +210,7 @@ export function RepeatDialog({
               }}
               role="listbox"
             >
-              {FREQ_LABELS.map((item) => (
+              {FREQ_OPTIONS.map((item) => (
                 <button
                   key={item.value}
                   type="button"
@@ -221,7 +222,7 @@ export function RepeatDialog({
                     setUnitOpen(false);
                   }}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </button>
               ))}
             </div>,

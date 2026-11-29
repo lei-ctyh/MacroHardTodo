@@ -7,6 +7,7 @@ import {
 import type { Task } from "@macrohard-todo/core";
 import { dateToISO, dueDateLabel, todayISO } from "@macrohard-todo/core";
 import { stepProgress } from "@macrohard-todo/core";
+import { useI18n } from "../lib/useI18n";
 import {
   AttachIcon,
   BellIcon,
@@ -48,6 +49,7 @@ export function TaskRow({
   isDragging,
   dragHandleProps,
 }: TaskRowProps) {
+  const { locale, t } = useI18n();
   const today = todayISO();
   const { done, total } = stepProgress(task);
   const overdue = !task.completed && Boolean(task.dueDate && task.dueDate < today);
@@ -61,9 +63,9 @@ export function TaskRow({
     meta.push({
       key: "myday",
       node: (
-        <span className="meta" title="我的一天">
+        <span className="meta" title={t("view.myday")}>
           <SunIcon strokeWidth={1.6} />
-          我的一天
+          {t("view.myday")}
         </span>
       ),
     });
@@ -79,7 +81,7 @@ export function TaskRow({
       key: "steps",
       node: (
         <span className="meta">
-          第 {done} 步，共 {total} 步
+          {t("task.stepProgress", { done, total })}
         </span>
       ),
     });
@@ -92,12 +94,12 @@ export function TaskRow({
           className={`meta ${overdue ? "overdue" : dueToday ? "due-today" : ""}`}
         >
           <CalendarIcon strokeWidth={1.6} />
-          <span>{dueDateLabel(task.dueDate)}</span>
+          <span>{dueDateLabel(task.dueDate, locale)}</span>
           {task.recurrence ? (
             <RepeatIcon
               className="meta-repeat"
               strokeWidth={1.6}
-              aria-label="重复任务"
+              aria-label={t("task.repeating")}
             />
           ) : null}
         </span>
@@ -107,7 +109,7 @@ export function TaskRow({
     meta.push({
       key: "rep",
       node: (
-        <span className="meta" title="重复任务">
+        <span className="meta" title={t("task.repeating")}>
           <RepeatIcon strokeWidth={1.6} />
         </span>
       ),
@@ -117,9 +119,9 @@ export function TaskRow({
     meta.push({
       key: "reminder",
       node: (
-        <span className="meta" title="提醒">
+        <span className="meta" title={t("date.reminder")}>
           <BellIcon strokeWidth={1.6} />
-          {dueDateLabel(dateToISO(new Date(task.reminderAt)))}
+          {dueDateLabel(dateToISO(new Date(task.reminderAt)), locale)}
         </span>
       ),
     });
@@ -128,7 +130,7 @@ export function TaskRow({
     meta.push({
       key: "att",
       node: (
-        <span className="meta" title={`${attachments} 个附件`}>
+        <span className="meta" title={t("task.attachmentsTooltip", { count: attachments })}>
           <AttachIcon strokeWidth={1.6} />
           {attachments > 1 ? attachments : null}
         </span>
@@ -140,9 +142,9 @@ export function TaskRow({
     meta.push({
       key: "notes",
       node: (
-        <span className="meta" title="包含备注">
+        <span className="meta" title={t("task.hasNotes")}>
           <NoteIcon strokeWidth={1.6} />
-          {notesOnly ? "备注" : null}
+          {notesOnly ? t("task.notes") : null}
         </span>
       ),
     });
@@ -160,7 +162,7 @@ export function TaskRow({
     >
       <div
         className="drag-handle"
-        title="拖动排序"
+        title={t("task.dragReorder")}
         {...(dragHandleProps ?? {})}
         onClick={(e) => e.stopPropagation()}
       >
@@ -172,7 +174,7 @@ export function TaskRow({
           e.stopPropagation();
           onToggle();
         }}
-        aria-label={task.completed ? "标记为未完成" : "标记为完成"}
+        aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
       >
         <CheckIcon />
       </button>
@@ -201,7 +203,7 @@ export function TaskRow({
           e.stopPropagation();
           onToggleStar();
         }}
-        aria-label="标记重要"
+        aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
       >
         {task.importance === "high" ? (
           <StarFilledIcon size={18} />

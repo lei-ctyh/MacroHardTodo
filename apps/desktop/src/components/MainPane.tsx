@@ -22,8 +22,18 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
-import { activeLists, DEFAULT_LIST_ID, THEME_COLORS, type ListTheme, type Task } from "@macrohard-todo/core";
+import {
+  activeLists,
+  DEFAULT_LIST_ID,
+  displayListName,
+  formatDateHeader,
+  THEME_COLORS,
+  type ListTheme,
+  type MessageKey,
+  type Task,
+} from "@macrohard-todo/core";
 import {
   completedTasksForView,
   defaultCollapsedSections,
@@ -77,6 +87,7 @@ export function MainPane({
   onOpenSidebar?: () => void;
   narrow?: boolean;
 }) {
+  const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const view = useStore((s) => s.view);
   const query = useStore((s) => s.query);
@@ -115,18 +126,19 @@ export function MainPane({
   const listNames = useMemo(() => {
     const map = new Map<string, string>();
     for (const list of activeLists(db)) {
-      const display = splitLeadingEmoji(list.name);
+      const name = displayListName(list, locale);
+      const display = splitLeadingEmoji(name);
       map.set(
         list.id,
         display.emoji
           ? display.text
             ? `${display.emoji} ${display.text}`
             : display.emoji
-          : list.name,
+          : name,
       );
     }
     return map;
-  }, [db]);
+  }, [db, locale]);
 
   const sort = db.settings.sortBy?.[viewKey(view)] ?? "manual";
   const allForView = useMemo(() => tasksForView(db, view), [db, view]);
@@ -135,7 +147,7 @@ export function MainPane({
     () => searchTasks(sorted, query),
     [sorted, query],
   );
-  const info = headerInfo(db, view);
+  const info = headerInfo(db, view, locale);
   const isMyDay = view.type === "smart" && view.id === "myday";
   const SmartTitleIcon =
     view.type === "smart" ? SMART_TITLE_ICONS[view.id] : null;
@@ -151,8 +163,8 @@ export function MainPane({
     defaultCollapsedSections(viewKey(view));
 
   const sections = useMemo(
-    () => (groupedView ? sectionsForView(db, view, visible) : []),
-    [db, view, visible, groupedView],
+    () => (groupedView ? sectionsForView(db, view, visible, locale) : []),
+    [db, view, visible, groupedView, locale],
   );
 
   const completedTasks = useMemo(
@@ -182,15 +194,7 @@ export function MainPane({
     reorderTasks(view.id, next);
   };
 
-  const subtitle = (() => {
-    if (isMyDay) {
-      const d = new Date();
-      return `${d.getMonth() + 1}月${d.getDate()}日, 星期${
-        "日一二三四五六"[d.getDay()]
-      }`;
-    }
-    return "";
-  })();
+  const subtitle = isMyDay ? formatDateHeader(new Date(), locale) : "";
 
   const rowProps = (task: Task, withListName = view.type === "smart") => ({
     task,
@@ -303,7 +307,7 @@ export function MainPane({
               setSuggestOpen(true);
             }
           }}
-          title="建议"
+          title={t("task.suggestions")}
         >
           <LightbulbIcon />
         </button>
@@ -311,8 +315,8 @@ export function MainPane({
       <div className="menu-wrap">
         <button
           className={`icon-btn ${menuOpen ? "active" : ""}`}
-          title="更多操作"
-          aria-label="更多操作"
+          title={t("desktop.moreActions")}
+          aria-label={t("desktop.moreActions")}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onMouseDown={(e) => e.stopPropagation()}
@@ -342,9 +346,9 @@ export function MainPane({
               const listId = view.id;
               const listName = listForTheme?.name ?? info.title;
               confirmDelete({
-                title: "删除列表",
-                message: `将删除列表“${listName}”，其中的任务会保留并移至「任务」清单。`,
-                confirmLabel: "删除",
+                title: t("list.deleteTitle"),
+                message: t("list.deleteMessage", { name: listName }),
+                confirmLabel: t("common.delete"),
                 danger: true,
                 onConfirm: () => deleteList(listId),
               });
@@ -393,7 +397,7 @@ export function MainPane({
           <button
             type="button"
             className="mobile-sidebar-toggle"
-            aria-label="打开侧边栏"
+            aria-label={t("desktop.openSidebar")}
             onClick={onOpenSidebar}
           >
             <MenuIcon size={20} strokeWidth={1.5} />
@@ -423,7 +427,7 @@ export function MainPane({
                 className="title-input"
                 autoFocus
                 value={renameValue}
-                aria-label="列表名称"
+                aria-label={t("list.nameLabel")}
                 onChange={(e) => setRenameValue(e.target.value)}
                 onBlur={commitRename}
                 onKeyDown={(e) => {
@@ -502,8 +506,8 @@ export function MainPane({
               <div className="empty-art" aria-hidden>
                 <EmptyIllustration view={view} />
               </div>
-              <div className="big">{emptyTitle(view.type === "smart" ? view.id : "list")}</div>
-              <div>{emptyHint(view.type === "smart" ? view.id : "list")}</div>
+              <div className="big">{t(emptyTitleKey(view.type === "smart" ? view.id : "list"))}</div>
+              <div>{t(emptyHintKey(view.type === "smart" ? view.id : "list"))}</div>
             </div>
           </div>
         ) : null}
@@ -511,7 +515,7 @@ export function MainPane({
         {completedTasks.length > 0 ? (
           <div className="section-block">
             <SectionHeader
-              title="已完成"
+              title={t("section.completed")}
               count={completedTasks.length}
               collapsed={collapsed.includes("completed")}
               onToggle={() => toggleSection(viewKey(view), "completed")}
@@ -603,6 +607,7 @@ export function MainPane({
 }
 
 function WelcomeCard({ onAdd }: { onAdd: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="welcome-wrap">
       <div className="welcome-card">
@@ -623,12 +628,10 @@ function WelcomeCard({ onAdd }: { onAdd: () => void }) {
             </g>
           </svg>
         </div>
-        <div className="welcome-title">专注于你的一天</div>
-        <div className="welcome-text">
-          使用「我的一天」完成任务，这是一个每天都会刷新的列表。
-        </div>
+        <div className="welcome-title">{t("task.emptyMyDayTitle")}</div>
+        <div className="welcome-text">{t("task.emptyMyDayDesc")}</div>
         <button className="welcome-btn" onClick={onAdd}>
-          向「我的一天」添加任务
+          {t("task.addToMyDayCta")}
         </button>
       </div>
     </div>
@@ -684,36 +687,36 @@ function SortableTaskRow(
   );
 }
 
-function emptyTitle(id: string): string {
+function emptyTitleKey(id: string): MessageKey {
   switch (id) {
     case "myday":
-      return "今天还没有安排";
+      return "empty.mydayTitle";
     case "important":
-      return "没有重要任务";
+      return "empty.importantTitle";
     case "planned":
-      return "还没有计划";
+      return "empty.plannedTitle";
     case "completed":
-      return "还没有已完成的任务";
+      return "empty.completedTitle";
     case "all":
-      return "还没有任务";
+      return "empty.allTitle";
     default:
-      return "这个列表还是空的";
+      return "empty.listTitle";
   }
 }
 
-function emptyHint(id: string): string {
+function emptyHintKey(id: string): MessageKey {
   switch (id) {
     case "myday":
-      return "从下面的建议中添加，或在任务详情里点击「我的一天」";
+      return "empty.mydayHint";
     case "important":
-      return "尝试为一些任务加星标，以便在此处查看它们。";
+      return "task.emptyImportant";
     case "planned":
-      return "此处显示带有截止日期或提醒的任务。";
+      return "task.emptyPlanned";
     case "completed":
-      return "完成的任务会保留在这里";
+      return "empty.completedHint";
     case "all":
-      return "所有未完成的任务都会显示在此处。";
+      return "empty.allHint";
     default:
-      return "在上方输入框里输入内容，按 Enter 即可添加";
+      return "empty.listHint";
   }
 }

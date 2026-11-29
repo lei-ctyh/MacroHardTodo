@@ -26,14 +26,17 @@ import {
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
-  SORT_OPTIONS,
   THEME_COLORS,
   THEME_PRESETS,
+  getSortOptions,
   parseGradientStops,
+  themeColorName,
+  themePresetName,
   type ListTheme,
   type SortKey,
   type TaskGroup,
 } from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
 import { PRESET_BACKGROUNDS } from "../theme/backgrounds";
 import { usePalette } from "../theme/colors";
 
@@ -76,15 +79,17 @@ export function ViewMenuSheet({
 }: ViewMenuSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const [mode, setMode] = useState<SubMode>("main");
   const [draftName, setDraftName] = useState(title);
 
   const canManageList = Boolean(
     isCustomList && listId && listId !== DEFAULT_LIST_ID,
   );
+  const sortOptions = getSortOptions(locale);
   const currentGroupName = groups.find((g) => g.id === currentGroupId)?.name;
   const currentSortLabel =
-    SORT_OPTIONS.find((o) => o.key === currentSort)?.label ?? "手动";
+    sortOptions.find((o) => o.key === currentSort)?.label ?? t("sort.manualShort");
 
   const closeAll = () => {
     setMode("main");
@@ -109,12 +114,12 @@ export function ViewMenuSheet({
       return;
     }
     Alert.alert(
-      "删除列表",
-      `将删除列表“${title}”，其中的任务会自动保留并移动到默认「任务」列表。`,
+      t("list.deleteTitle"),
+      t("list.deleteMessage", { name: title }),
       [
-        { text: "取消", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: "删除",
+          text: t("common.delete"),
           style: "destructive",
           onPress: () => {
             closeAll();
@@ -127,14 +132,14 @@ export function ViewMenuSheet({
 
   const headerLabel =
     mode === "rename"
-      ? "重命名列表"
+      ? t("list.rename")
       : mode === "sort"
-        ? "排序"
+        ? t("sort.label")
         : mode === "theme"
-          ? "更改主题"
+          ? t("theme.change")
           : mode === "group"
-            ? "移动到分组"
-            : "列表选项";
+            ? t("list.moveToGroup")
+            : t("list.options");
 
   return (
     <Modal
@@ -177,7 +182,7 @@ export function ViewMenuSheet({
               hitSlop={10}
             >
               <Text style={{ color: palette.accent, fontSize: 16, fontWeight: "600" }}>
-                {mode === "rename" ? "保存" : "完成"}
+                {mode === "rename" ? t("common.save") : t("common.done")}
               </Text>
             </Pressable>
           </View>
@@ -188,7 +193,7 @@ export function ViewMenuSheet({
                 autoFocus
                 value={draftName}
                 onChangeText={setDraftName}
-                placeholder="输入新的列表名称"
+                placeholder={t("list.renamePlaceholder")}
                 placeholderTextColor={palette.textMuted}
                 clearButtonMode="while-editing"
                 returnKeyType="done"
@@ -204,7 +209,7 @@ export function ViewMenuSheet({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.subListBody}
             >
-              {SORT_OPTIONS.map((opt) => {
+              {sortOptions.map((opt) => {
                 const active = currentSort === opt.key;
                 return (
                   <Pressable
@@ -240,7 +245,7 @@ export function ViewMenuSheet({
             >
               <View style={styles.sectionHeader}>
                 <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
-                  主题颜色
+                  {t("theme.colorsTitle")}
                 </Text>
                 {currentTheme ? (
                   <Pressable
@@ -250,7 +255,7 @@ export function ViewMenuSheet({
                   >
                     <RotateCcw size={13} color={palette.accent} />
                     <Text style={{ color: palette.accent, fontSize: 13 }}>
-                      恢复默认
+                      {t("theme.resetShort")}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -265,7 +270,7 @@ export function ViewMenuSheet({
                   const selected = currentTheme?.color === c.value;
                   return (
                     <Pressable
-                      key={c.name}
+                      key={c.value}
                       style={styles.swatchItem}
                       onPress={() => onSelectTheme({ color: c.value })}
                     >
@@ -288,7 +293,7 @@ export function ViewMenuSheet({
                         style={[styles.swatchLabel, { color: palette.textSecondary }]}
                         numberOfLines={1}
                       >
-                        {c.name}
+                        {themeColorName(c, locale)}
                       </Text>
                     </Pressable>
                   );
@@ -301,7 +306,7 @@ export function ViewMenuSheet({
                   { color: palette.textSecondary, marginTop: 16, marginBottom: 8 },
                 ]}
               >
-                壁纸
+                {t("theme.photos")}
               </Text>
               <ScrollView
                 horizontal
@@ -336,7 +341,7 @@ export function ViewMenuSheet({
                         style={[styles.swatchLabel, { color: palette.textSecondary }]}
                         numberOfLines={1}
                       >
-                        {preset.name}
+                        {themePresetName(preset, locale)}
                       </Text>
                     </Pressable>
                   );
@@ -361,7 +366,7 @@ export function ViewMenuSheet({
                 >
                   <FolderMinus size={20} color={palette.textSecondary} />
                   <Text style={[styles.menuRowText, { color: palette.text, flex: 1 }]}>
-                    移出分组
+                    {t("list.removeFromGroup")}
                   </Text>
                 </Pressable>
               ) : null}
@@ -407,7 +412,7 @@ export function ViewMenuSheet({
                 >
                   <Edit3 size={20} color={palette.textSecondary} />
                   <Text style={[styles.menuRowText, { color: palette.text, flex: 1 }]}>
-                    重命名列表
+                    {t("list.rename")}
                   </Text>
                 </Pressable>
               ) : null}
@@ -421,7 +426,7 @@ export function ViewMenuSheet({
               >
                 <ArrowUpDown size={20} color={palette.textSecondary} />
                 <Text style={[styles.menuRowText, { color: palette.text, flex: 1 }]}>
-                  排序
+                  {t("sort.label")}
                 </Text>
                 <Text style={[styles.menuRowValue, { color: palette.textMuted }]}>
                   {currentSortLabel}
@@ -438,7 +443,7 @@ export function ViewMenuSheet({
               >
                 <Palette size={20} color={palette.textSecondary} />
                 <Text style={[styles.menuRowText, { color: palette.text, flex: 1 }]}>
-                  更改主题
+                  {t("theme.change")}
                 </Text>
                 <ChevronRight size={18} color={palette.textMuted} />
               </Pressable>
@@ -453,7 +458,7 @@ export function ViewMenuSheet({
                 >
                   <Folder size={20} color={palette.textSecondary} />
                   <Text style={[styles.menuRowText, { color: palette.text, flex: 1 }]}>
-                    移动到分组
+                    {t("list.moveToGroup")}
                   </Text>
                   {currentGroupName ? (
                     <Text
@@ -477,7 +482,7 @@ export function ViewMenuSheet({
                 >
                   <Trash2 size={20} color={palette.danger} />
                   <Text style={[styles.menuRowText, { color: palette.danger, flex: 1 }]}>
-                    删除列表
+                    {t("list.delete")}
                   </Text>
                 </Pressable>
               ) : null}

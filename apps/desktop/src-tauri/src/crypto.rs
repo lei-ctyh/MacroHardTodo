@@ -1,3 +1,4 @@
+use crate::msg;
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use argon2::Argon2;
@@ -12,7 +13,7 @@ fn derive_key(passphrase: &str, salt: &[u8]) -> Result<[u8; 32], String> {
     let mut key = [0u8; 32];
     Argon2::default()
         .hash_password_into(passphrase.as_bytes(), salt, &mut key)
-        .map_err(|e| format!("密钥派生失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("密钥派生失败", "Key derivation failed")))?;
     Ok(key)
 }
 
@@ -28,7 +29,7 @@ pub fn crypto_encrypt(passphrase: String, plaintext: String) -> Result<String, S
     let cipher = Aes256Gcm::new_from_slice(&key).map_err(|e| e.to_string())?;
     let ciphertext = cipher
         .encrypt(Nonce::from_slice(&nonce), plaintext.as_bytes())
-        .map_err(|e| format!("加密失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("加密失败", "Encryption failed")))?;
 
     let mut out = Vec::with_capacity(4 + SALT_LEN + NONCE_LEN + ciphertext.len());
     out.extend_from_slice(MAGIC);
@@ -42,9 +43,9 @@ pub fn crypto_encrypt(passphrase: String, plaintext: String) -> Result<String, S
 pub fn crypto_decrypt(passphrase: String, payload: String) -> Result<String, String> {
     let raw = STANDARD
         .decode(payload.trim())
-        .map_err(|e| format!("密文格式错误: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("密文格式错误", "Invalid ciphertext format")))?;
     if raw.len() < 4 + SALT_LEN + NONCE_LEN || &raw[..4] != MAGIC {
-        return Err("不是 MacroHard Todo 的加密数据".into());
+        return Err(msg("不是 MacroHard Todo 的加密数据", "Not valid MacroHard Todo encrypted data").into());
     }
     let salt = &raw[4..4 + SALT_LEN];
     let nonce = &raw[4 + SALT_LEN..4 + SALT_LEN + NONCE_LEN];
@@ -54,6 +55,13 @@ pub fn crypto_decrypt(passphrase: String, payload: String) -> Result<String, Str
     let cipher = Aes256Gcm::new_from_slice(&key).map_err(|e| e.to_string())?;
     let plaintext = cipher
         .decrypt(Nonce::from_slice(nonce), ciphertext)
-        .map_err(|_| "口令不正确或数据已损坏".to_string())?;
-    String::from_utf8(plaintext).map_err(|e| format!("解密结果不是文本: {e}"))
+        .map_err(|_| {
+            msg(
+                "口令不正确或数据已损坏",
+                "Incorrect passphrase or corrupted data",
+            )
+            .to_string()
+        })?;
+    String::from_utf8(plaintext)
+        .map_err(|e| format!("{}: {e}", msg("解密结果不是文本", "Decrypted payload is not valid UTF-8")))
 }

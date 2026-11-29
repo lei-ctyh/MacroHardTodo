@@ -1,9 +1,25 @@
 import { useMemo } from "react";
+import { useI18n } from "../hooks/useI18n";
 import {
   WheelColumn,
   WheelPickerContainer,
   type WheelOption,
 } from "./WheelPicker";
+
+const EN_MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -68,20 +84,26 @@ export function YearMonthWheelPicker({
   onChangeYear,
   onChangeMonth,
 }: YearMonthWheelPickerProps) {
+  const { locale } = useI18n();
+  const isZh = locale === "zh-CN";
+
   const yearOptions = useMemo<WheelOption<number>[]>(() => {
     const start = Math.min(minYear, year);
     const end = Math.max(maxYear, year);
     const out: WheelOption<number>[] = [];
     for (let y = start; y <= end; y++) {
-      out.push({ value: y, label: `${y}年` });
+      out.push({ value: y, label: isZh ? `${y}年` : String(y) });
     }
     return out;
-  }, [minYear, maxYear, year]);
+  }, [minYear, maxYear, year, isZh]);
 
   const monthOptions = useMemo<WheelOption<number>[]>(
     () =>
-      Array.from({ length: 12 }, (_, m) => ({ value: m, label: `${m + 1}月` })),
-    [],
+      Array.from({ length: 12 }, (_, m) => ({
+        value: m,
+        label: isZh ? `${m + 1}月` : EN_MONTHS_SHORT[m],
+      })),
+    [isZh],
   );
 
   return (

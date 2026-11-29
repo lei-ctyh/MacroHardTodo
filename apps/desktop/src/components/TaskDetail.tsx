@@ -2,8 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../lib/api";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
 import {
+  t as coreT,
+  type Locale,
+  type MessageKey,
   type RecurrenceRule,
   type Task,
 } from "@macrohard-todo/core";
@@ -53,20 +57,22 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function createdAtLabel(ts: number): string {
+function createdAtLabel(ts: number, locale: Locale): string {
   const diff = Date.now() - ts;
-  if (diff < 60_000) return "刚刚";
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  if (diff < 60_000) return coreT("date.justNow", undefined, locale);
+  if (diff < 3_600_000) {
+    return coreT("date.minutesAgo", { n: Math.floor(diff / 60_000) }, locale);
+  }
   const date = new Date(ts);
   const today = new Date();
   const startOfDay = (d: Date) =>
     new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((startOfDay(today) - startOfDay(date)) / 86400000);
   if (days === 0 && diff < 86_400_000) {
-    return `${Math.floor(diff / 3_600_000)} 小时前`;
+    return coreT("date.hoursAgo", { n: Math.floor(diff / 3_600_000) }, locale);
   }
-  if (days === 1) return "昨天";
-  return date.toLocaleDateString("zh-CN");
+  if (days === 1) return coreT("date.yesterday", undefined, locale);
+  return date.toLocaleDateString(locale);
 }
 
 /** 日期的口语标签：今天 / 明天 / 昨天 / 11月29日, 周日 */
@@ -84,8 +90,8 @@ function nextMondayDate(): Date {
   return d;
 }
 
-function weekdayLabel(d: Date): string {
-  return `周${"日一二三四五六"[d.getDay()]}`;
+function weekdayLabel(d: Date, locale: Locale): string {
+  return coreT(`weekday.full.${d.getDay()}` as MessageKey, undefined, locale);
 }
 
 function timeLabel(hours: number, minutes = 0): string {
@@ -98,6 +104,7 @@ function clockLabel(ts: number): string {
 }
 
 export function TaskDetail() {
+  const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const view = useStore((s) => s.view);
   const selectedId = useStore((s) => s.selectedTaskId);
@@ -314,8 +321,8 @@ export function TaskDetail() {
           type="button"
           className="icon-btn detail-close-btn"
           onClick={() => selectTask(null)}
-          title="关闭"
-          aria-label="关闭"
+          title={t("common.close")}
+          aria-label={t("common.close")}
         >
           <CloseIcon size={16} strokeWidth={1.5} />
         </button>
@@ -326,7 +333,7 @@ export function TaskDetail() {
             <button
               className={`detail-checkbox ${task.completed ? "checked" : ""}`}
               onClick={() => toggleComplete(task.id)}
-              aria-label="完成"
+              aria-label={task.completed ? t("task.uncomplete") : t("task.complete")}
             >
               <CheckIcon />
             </button>
@@ -348,8 +355,8 @@ export function TaskDetail() {
                 task.importance === "high" ? "on" : ""
               }`}
               onClick={() => toggleImportance(task.id)}
-              title="标记重要"
-              aria-label="标记重要"
+              title={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
+              aria-label={task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant")}
             >
               {task.importance === "high" ? (
                 <StarFilledIcon />
@@ -365,7 +372,7 @@ export function TaskDetail() {
                 <button
                   className={`step-check ${step.completed ? "checked" : ""}`}
                   onClick={() => toggleStep(task.id, step.id)}
-                  aria-label="完成步骤"
+                  aria-label={step.completed ? t("task.uncompleteStep") : t("task.completeStep")}
                 >
                   <CheckSmallIcon />
                 </button>
@@ -380,7 +387,7 @@ export function TaskDetail() {
                   <button
                     type="button"
                     className="step-more"
-                    aria-label="步骤操作"
+                    aria-label={t("task.stepActions")}
                     aria-haspopup="menu"
                     aria-expanded={stepMenu?.stepId === step.id}
                     onClick={(e) => {
@@ -402,7 +409,7 @@ export function TaskDetail() {
               </div>
             ))}
             {(() => {
-              const addStepLabel = steps.length === 0 ? "添加步骤" : "下一步";
+              const addStepLabel = steps.length === 0 ? t("task.addStep") : t("task.nextStep");
               return (
                 <div
                   className={`add-step-row ${stepEditing ? "editing" : ""}`}
@@ -452,13 +459,13 @@ export function TaskDetail() {
               <SunIcon />
             </span>
             <span className={`row-value ${inMyDay ? "accent" : "muted"}`}>
-              {inMyDay ? "已添加到“我的一天”" : "添加到“我的一天”"}
+              {inMyDay ? t("task.addedToMyDay") : t("task.addToMyDay")}
             </span>
             {manuallyInMyDay ? (
               <span
                 className="clear-btn"
                 role="button"
-                aria-label="从我的一天移除"
+                aria-label={t("task.removeFromMyDayShort")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setMyDay(task.id, null);
@@ -493,14 +500,14 @@ export function TaskDetail() {
                         reminderUpcoming ? "accent" : "past"
                       }`}
                     >
-                      在 {clockLabel(task.reminderAt)} 时提醒我
+                      {t("date.remindAt", { time: clockLabel(task.reminderAt) })}
                     </span>
                     <span className="row-sub">
-                      {dayLabel(dateToISO(new Date(task.reminderAt)))}
+                      {dayLabel(dateToISO(new Date(task.reminderAt)), locale)}
                     </span>
                   </>
                 ) : (
-                  "提醒我"
+                  t("date.remindMe")
                 )}
               </span>
               {task.reminderAt ? (
@@ -521,7 +528,7 @@ export function TaskDetail() {
                 className="detail-menu"
                 ref={menuRef}
                 role="menu"
-                aria-label="提醒"
+                aria-label={t("date.reminder")}
               >
                 <button
                   role="menuitem"
@@ -532,7 +539,7 @@ export function TaskDetail() {
                   }}
                 >
                   <span className="menu-icon"><ClockIcon /></span>
-                  <span>今日晚些时候</span>
+                  <span>{t("date.laterToday")}</span>
                   <span className="menu-value">{timeLabel(19)}</span>
                 </button>
                 <button
@@ -544,9 +551,9 @@ export function TaskDetail() {
                   }}
                 >
                   <span className="menu-icon"><ArrowRightIcon /></span>
-                  <span>明天</span>
+                  <span>{t("date.tomorrow")}</span>
                   <span className="menu-value">
-                    {weekdayLabel(tomorrowDate())}, {timeLabel(9)}
+                    {weekdayLabel(tomorrowDate(), locale)}, {timeLabel(9)}
                   </span>
                 </button>
                 <button
@@ -558,12 +565,14 @@ export function TaskDetail() {
                   }}
                 >
                   <span className="menu-icon"><ChevronsRightIcon /></span>
-                  <span>下周</span>
-                  <span className="menu-value">周一, {timeLabel(9)}</span>
+                  <span>{t("date.nextWeek")}</span>
+                  <span className="menu-value">
+                    {t("weekday.full.1")}, {timeLabel(9)}
+                  </span>
                 </button>
                 <button role="menuitem" onClick={() => openPicker("reminder")}>
                   <span className="menu-icon"><CalendarIcon /></span>
-                  <span>选择日期和时间</span>
+                  <span>{t("date.pickDateTime")}</span>
                 </button>
               </div>
             ) : null}
@@ -616,10 +625,12 @@ export function TaskDetail() {
                 }`}
               >
                 {task.dueDate
-                  ? `${dayLabel(task.dueDate)}${
-                      task.dueTime ? ` ${task.dueTime}` : ""
-                    } 到期`
-                  : "添加截止日期"}
+                  ? t("date.dueSuffix", {
+                      date: `${dayLabel(task.dueDate, locale)}${
+                        task.dueTime ? ` ${task.dueTime}` : ""
+                      }`,
+                    })
+                  : t("date.addDueDate")}
               </span>
               {task.dueDate ? (
                 <span
@@ -639,26 +650,26 @@ export function TaskDetail() {
                 className="detail-menu"
                 ref={menuRef}
                 role="menu"
-                aria-label="截止日期"
+                aria-label={t("date.dueDate")}
               >
                 <button role="menuitem" onClick={() => applyDue(new Date())}>
                   <span className="menu-icon"><CalendarDaysIcon /></span>
-                  <span>今天</span>
-                  <span className="menu-value">{weekdayLabel(new Date())}</span>
+                  <span>{t("date.today")}</span>
+                  <span className="menu-value">{weekdayLabel(new Date(), locale)}</span>
                 </button>
                 <button role="menuitem" onClick={() => applyDue(tomorrowDate())}>
                   <span className="menu-icon"><CalendarArrowUpIcon /></span>
-                  <span>明天</span>
-                  <span className="menu-value">{weekdayLabel(tomorrowDate())}</span>
+                  <span>{t("date.tomorrow")}</span>
+                  <span className="menu-value">{weekdayLabel(tomorrowDate(), locale)}</span>
                 </button>
                 <button role="menuitem" onClick={() => applyDue(nextMondayDate())}>
                   <span className="menu-icon"><CalendarRangeIcon /></span>
-                  <span>下周</span>
-                  <span className="menu-value">周一</span>
+                  <span>{t("date.nextWeek")}</span>
+                  <span className="menu-value">{t("weekday.full.1")}</span>
                 </button>
                 <button role="menuitem" onClick={() => openPicker("due")}>
                   <span className="menu-icon"><CalendarIcon /></span>
-                  <span>选择日期</span>
+                  <span>{t("date.pickDate")}</span>
                 </button>
               </div>
             ) : null}
@@ -686,7 +697,7 @@ export function TaskDetail() {
                 <RepeatIcon />
               </span>
               <span className={`row-value ${task.recurrence ? "accent" : "muted"}`}>
-                {task.recurrence ? describeRecurrence(task.recurrence) : "重复"}
+                {task.recurrence ? describeRecurrence(task.recurrence, locale) : t("repeat.label")}
               </span>
               {task.recurrence ? (
                 <span
@@ -706,14 +717,14 @@ export function TaskDetail() {
                 className="detail-menu"
                 ref={menuRef}
                 role="menu"
-                aria-label="重复"
+                aria-label={t("repeat.label")}
               >
                 <button
                   role="menuitem"
                   onClick={() => applyRepeat({ freq: "daily", interval: 1 })}
                 >
                   <span className="menu-icon"><CalendarDaysIcon /></span>
-                  <span>每天</span>
+                  <span>{t("repeat.daily")}</span>
                 </button>
                 <button
                   role="menuitem"
@@ -726,7 +737,7 @@ export function TaskDetail() {
                   }
                 >
                   <span className="menu-icon"><CalendarCheckIcon /></span>
-                  <span>工作日</span>
+                  <span>{t("repeat.workdays")}</span>
                 </button>
                 <button
                   role="menuitem"
@@ -742,21 +753,21 @@ export function TaskDetail() {
                   }}
                 >
                   <span className="menu-icon"><CalendarRangeIcon /></span>
-                  <span>每周</span>
+                  <span>{t("repeat.weekly")}</span>
                 </button>
                 <button
                   role="menuitem"
                   onClick={() => applyRepeat({ freq: "monthly", interval: 1 })}
                 >
                   <span className="menu-icon"><CalendarIcon /></span>
-                  <span>每月</span>
+                  <span>{t("repeat.monthly")}</span>
                 </button>
                 <button
                   role="menuitem"
                   onClick={() => applyRepeat({ freq: "yearly", interval: 1 })}
                 >
                   <span className="menu-icon"><SparklesIcon /></span>
-                  <span>每年</span>
+                  <span>{t("repeat.yearly")}</span>
                 </button>
                 <button
                   role="menuitem"
@@ -766,7 +777,7 @@ export function TaskDetail() {
                   }}
                 >
                   <span className="menu-icon"><RepeatIcon /></span>
-                  <span>自定义</span>
+                  <span>{t("repeat.custom")}</span>
                 </button>
               </div>
             ) : null}
@@ -776,16 +787,14 @@ export function TaskDetail() {
 
         {overdueRecurring ? (
           <div className="detail-cleanup">
-            <div className="detail-cleanup-title">清理未完成的任务</div>
-            <div className="detail-cleanup-text">
-              尚未将某些定期任务标记为已完成。是否要删除未完成的任务并跳到当前任务？
-            </div>
+            <div className="detail-cleanup-title">{t("repeat.overdueTitle")}</div>
+            <div className="detail-cleanup-text">{t("repeat.overduePrompt")}</div>
             <button
               type="button"
               className="detail-cleanup-action"
               onClick={jumpToCurrent}
             >
-              跳转到当前任务
+              {t("repeat.jumpToCurrent")}
             </button>
           </div>
         ) : null}
@@ -811,7 +820,7 @@ export function TaskDetail() {
                   e.stopPropagation();
                   removeAttachment(task.id, att.id);
                 }}
-                aria-label="移除附件"
+                aria-label={t("task.removeAttachment")}
               >
                 <CloseIcon />
               </button>
@@ -831,14 +840,14 @@ export function TaskDetail() {
             <span className="row-icon">
               <AttachIcon />
             </span>
-            <span className="row-value muted">添加文件</span>
+            <span className="row-value muted">{t("task.addFile")}</span>
           </button>
         </div>
 
         <div className="detail-block">
           <textarea
             className="notes-area"
-            placeholder="添加备注"
+            placeholder={t("task.addNotes")}
             value={task.notes ?? ""}
             onChange={(e) =>
               updateTask(task.id, { notes: e.target.value || undefined })
@@ -847,7 +856,7 @@ export function TaskDetail() {
         </div>
 
         <div className="detail-block detail-tags">
-          <span className="field-label">标签</span>
+          <span className="field-label">{t("task.tags")}</span>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
             {(task.tags ?? []).map((tag) => (
               <span key={tag} className="badge" style={{ gap: 4, height: 22 }}>
@@ -858,7 +867,7 @@ export function TaskDetail() {
                       tags: (task.tags ?? []).filter((t) => t !== tag),
                     })
                   }
-                  aria-label={`删除标签 ${tag}`}
+                  aria-label={t("task.deleteTagAria", { tag })}
                   style={{ display: "flex", alignItems: "center" }}
                 >
                   <CloseIcon />
@@ -868,7 +877,7 @@ export function TaskDetail() {
           </div>
           <input
             className="text-input"
-            placeholder="输入标签后按 Enter"
+            placeholder={t("task.addTagEnterHint")}
             value={tagInput}
             onChange={(e) => setTagInput(e.target.value)}
             onKeyDown={(e) => {
@@ -882,23 +891,23 @@ export function TaskDetail() {
         <span className="detail-footer-spacer" aria-hidden />
         <span className="detail-footer-meta">
           {task.completedAt
-            ? `已完成于 ${createdAtLabel(task.completedAt)}`
-            : `创建于 ${createdAtLabel(task.createdAt)}`}
+            ? t("date.completedAt", { date: createdAtLabel(task.completedAt, locale) })
+            : t("date.createdOn", { date: createdAtLabel(task.createdAt, locale) })}
         </span>
         <button
           type="button"
           className="icon-btn detail-delete-btn"
           onClick={() =>
             confirmDelete({
-              title: "删除任务",
-              message: `将永久删除任务“${task.title}”？`,
-              confirmLabel: "删除",
+              title: t("task.deleteConfirmTitle"),
+              message: t("task.deleteConfirmMessage", { title: task.title }),
+              confirmLabel: t("common.delete"),
               danger: true,
               onConfirm: () => deleteTask(task.id),
             })
           }
-          title="删除任务"
-          aria-label="删除任务"
+          title={t("task.delete")}
+          aria-label={t("task.delete")}
         >
           <TrashIcon size={16} strokeWidth={1.5} />
         </button>
@@ -913,7 +922,7 @@ export function TaskDetail() {
           ref={stepMenuRef}
           className="menu step-menu"
           role="menu"
-          aria-label="步骤操作"
+          aria-label={t("task.stepActions")}
           style={{ position: "fixed", left: stepMenu.x, top: stepMenu.y }}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -932,7 +941,7 @@ export function TaskDetail() {
             ) : (
               <CompletedIcon size={18} strokeWidth={1.4} />
             )}
-            <span>{targetStep.completed ? "标记为未完成" : "标记为已完成"}</span>
+            <span>{targetStep.completed ? t("task.uncomplete") : t("task.complete")}</span>
           </button>
           <button
             role="menuitem"
@@ -946,7 +955,7 @@ export function TaskDetail() {
             }}
           >
             <PlusIcon size={18} strokeWidth={1.4} />
-            <span>提升为任务</span>
+            <span>{t("task.promoteStep")}</span>
           </button>
           <div className="sep" />
           <button
@@ -958,7 +967,7 @@ export function TaskDetail() {
             }}
           >
             <TrashIcon size={18} strokeWidth={1.4} />
-            <span>删除步骤</span>
+            <span>{t("task.deleteStep")}</span>
           </button>
         </div>,
         document.body,

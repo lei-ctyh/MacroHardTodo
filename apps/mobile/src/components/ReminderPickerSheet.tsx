@@ -22,11 +22,14 @@ import {
 import {
   addDaysISO,
   dateToISO,
+  formatYearMonth,
   isoToDate,
   resolveWeekStartsOn,
   todayISO,
+  type MessageKey,
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { getLunarDayLabel } from "../utils/lunar";
 import { BottomSheetOverlay } from "./BottomSheetOverlay";
@@ -42,8 +45,6 @@ interface ReminderPickerSheetProps {
 }
 
 type SheetMode = "presets" | "calendar" | "time";
-
-const WEEK_SHORT = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -76,7 +77,17 @@ export function ReminderPickerSheet({
 }: ReminderPickerSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
+  const isZh = locale === "zh-CN";
   const today = todayISO();
+
+  const weekShort = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) =>
+        t(`weekday.full.${i}` as MessageKey),
+      ),
+    [t],
+  );
 
   const [mode, setMode] = useState<SheetMode>("presets");
   const [yearMonthOpen, setYearMonthOpen] = useState(false);
@@ -113,8 +124,8 @@ export function ReminderPickerSheet({
     [weekStartsOn],
   );
   const weekHeaders = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => WEEK_SHORT[(firstDay + i) % 7]),
-    [firstDay],
+    () => Array.from({ length: 7 }, (_, i) => weekShort[(firstDay + i) % 7]),
+    [firstDay, weekShort],
   );
 
   const cells = useMemo(() => {
@@ -128,7 +139,7 @@ export function ReminderPickerSheet({
       out.push({
         iso: dateToISO(d),
         day: d.getDate(),
-        lunar: getLunarDayLabel(d),
+        lunar: isZh ? getLunarDayLabel(d) : "",
         inMonth: false,
       });
     }
@@ -137,7 +148,7 @@ export function ReminderPickerSheet({
       out.push({
         iso: dateToISO(dateObj),
         day: d,
-        lunar: getLunarDayLabel(dateObj),
+        lunar: isZh ? getLunarDayLabel(dateObj) : "",
         inMonth: true,
       });
     }
@@ -147,12 +158,12 @@ export function ReminderPickerSheet({
       out.push({
         iso: dateToISO(d),
         day: d.getDate(),
-        lunar: getLunarDayLabel(d),
+        lunar: isZh ? getLunarDayLabel(d) : "",
         inMonth: false,
       });
     }
     return out;
-  }, [cursorYear, cursorMonth, firstDay]);
+  }, [cursorYear, cursorMonth, firstDay, isZh]);
 
   const laterToday = useMemo(
     () => (visible ? computeLaterToday() : null),
@@ -220,7 +231,7 @@ export function ReminderPickerSheet({
     [swipeX],
   );
 
-  const monthLabel = `${cursorYear}年${cursorMonth + 1}月`;
+  const monthLabel = formatYearMonth(cursorYear, cursorMonth, locale);
 
   return (
     <BottomSheetOverlay
@@ -250,14 +261,14 @@ export function ReminderPickerSheet({
                 hitSlop={10}
               >
                 <Text style={{ color: palette.danger, fontSize: 15.5 }}>
-                  清除
+                  {t("common.clear")}
                 </Text>
               </Pressable>
             ) : (
               <View style={styles.headerLeft} />
             )}
             <Text style={[styles.headerTitle, { color: palette.text }]}>
-              提醒
+              {t("date.reminder")}
             </Text>
             <Pressable
               style={styles.headerRight}
@@ -271,7 +282,7 @@ export function ReminderPickerSheet({
                   fontWeight: "600",
                 }}
               >
-                完成
+                {t("common.done")}
               </Text>
             </Pressable>
           </View>
@@ -301,7 +312,7 @@ export function ReminderPickerSheet({
                   },
                 ]}
               >
-                今日晚些时候
+                {t("date.laterToday")}
               </Text>
               {laterToday ? (
                 <Text
@@ -324,12 +335,12 @@ export function ReminderPickerSheet({
             >
               <Calendar size={20} color={palette.textSecondary} />
               <Text style={[styles.presetLabel, { color: palette.text }]}>
-                明天
+                {t("date.tomorrow")}
               </Text>
               <Text
                 style={[styles.presetHint, { color: palette.textSecondary }]}
               >
-                {WEEK_SHORT[tomorrow.getDay()]} 09:00
+                {weekShort[tomorrow.getDay()]} 09:00
               </Text>
             </Pressable>
 
@@ -345,12 +356,12 @@ export function ReminderPickerSheet({
             >
               <CalendarRange size={20} color={palette.textSecondary} />
               <Text style={[styles.presetLabel, { color: palette.text }]}>
-                下周
+                {t("date.nextWeek")}
               </Text>
               <Text
                 style={[styles.presetHint, { color: palette.textSecondary }]}
               >
-                {WEEK_SHORT[nextWeek.getDay()]} 09:00
+                {weekShort[nextWeek.getDay()]} 09:00
               </Text>
             </Pressable>
 
@@ -363,7 +374,7 @@ export function ReminderPickerSheet({
             >
               <CalendarClock size={20} color={palette.textSecondary} />
               <Text style={[styles.presetLabel, { color: palette.text }]}>
-                选择日期和时间
+                {t("date.pickDateTime")}
               </Text>
               <ChevronRight size={19} color={palette.textMuted} />
             </Pressable>
@@ -391,7 +402,7 @@ export function ReminderPickerSheet({
               hitSlop={8}
             >
               <Text style={[styles.headerTitle, { color: palette.text }]}>
-                {cursorYear}年{cursorMonth + 1}月
+                {monthLabel}
               </Text>
               {yearMonthOpen ? (
                 <ChevronUp size={16} color={palette.accent} />
@@ -417,7 +428,7 @@ export function ReminderPickerSheet({
                   fontWeight: "600",
                 }}
               >
-                {yearMonthOpen ? "完成" : "设置"}
+                {yearMonthOpen ? t("common.done") : t("common.set")}
               </Text>
             </Pressable>
           </View>
@@ -526,7 +537,7 @@ export function ReminderPickerSheet({
                 onPress={() => setMode("time")}
               >
                 <Text style={[styles.timeEntryLabel, { color: palette.text }]}>
-                  选择时间
+                  {t("date.pickTime")}
                 </Text>
                 <View style={styles.timeEntryRight}>
                   <Text
@@ -562,7 +573,7 @@ export function ReminderPickerSheet({
               </Text>
             </Pressable>
             <Text style={[styles.headerTitle, { color: palette.text }]}>
-              选择时间
+              {t("date.pickTime")}
             </Text>
             <Pressable
               style={styles.timeSaveBtn}
@@ -576,7 +587,7 @@ export function ReminderPickerSheet({
                   fontWeight: "600",
                 }}
               >
-                设置
+                {t("common.set")}
               </Text>
             </Pressable>
           </View>

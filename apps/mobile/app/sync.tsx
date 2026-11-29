@@ -22,8 +22,13 @@ import {
   EyeOff,
   RefreshCw,
 } from "lucide-react-native";
-import { formatTimestamp, resolveTestUrl } from "@macrohard-todo/core";
+import {
+  formatTimestamp,
+  resolveTestUrl,
+  type MessageKey,
+} from "@macrohard-todo/core";
 import { mobileAdapter } from "../src/adapter/mobileAdapter";
+import { useI18n } from "../src/hooks/useI18n";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
@@ -31,39 +36,39 @@ type ProviderId = "jianguoyun" | "nextcloud" | "custom";
 
 const PROVIDERS: {
   id: ProviderId;
-  label: string;
+  labelKey: MessageKey;
   prefix: string;
-  urlPlaceholder: string;
-  userPlaceholder: string;
-  passLabel: string;
-  passPlaceholder: string;
+  urlPlaceholderKey: MessageKey;
+  userPlaceholderKey: MessageKey;
+  passLabelKey: MessageKey;
+  passPlaceholderKey: MessageKey;
 }[] = [
   {
     id: "jianguoyun",
-    label: "坚果云",
+    labelKey: "sync.provider.jianguoyun",
     prefix: "https://dav.jianguoyun.com/dav/",
-    urlPlaceholder: "https://dav.jianguoyun.com/dav/MyTasks",
-    userPlaceholder: "登录邮箱",
-    passLabel: "应用密码",
-    passPlaceholder: "在安全选项中生成的应用密码",
+    urlPlaceholderKey: "sync.urlPlaceholder.jianguoyun",
+    userPlaceholderKey: "sync.userPlaceholder.jianguoyun",
+    passLabelKey: "sync.password.jianguoyun",
+    passPlaceholderKey: "sync.passwordPlaceholder.jianguoyun",
   },
   {
     id: "nextcloud",
-    label: "Nextcloud",
+    labelKey: "sync.provider.nextcloud",
     prefix: "https://",
-    urlPlaceholder: "https://cloud.example.com/remote.php/dav/files/user/MyTasks",
-    userPlaceholder: "用户名",
-    passLabel: "应用密码 / 密码",
-    passPlaceholder: "密码",
+    urlPlaceholderKey: "sync.urlPlaceholder.nextcloud",
+    userPlaceholderKey: "sync.userPlaceholder.default",
+    passLabelKey: "sync.password.nextcloud",
+    passPlaceholderKey: "sync.passwordPlaceholder.default",
   },
   {
     id: "custom",
-    label: "群晖 / 自定义",
+    labelKey: "sync.provider.custom",
     prefix: "https://",
-    urlPlaceholder: "https://dav.example.com/MyTasks",
-    userPlaceholder: "用户名",
-    passLabel: "密码",
-    passPlaceholder: "密码",
+    urlPlaceholderKey: "sync.urlPlaceholder.custom",
+    userPlaceholderKey: "sync.userPlaceholder.default",
+    passLabelKey: "sync.password.custom",
+    passPlaceholderKey: "sync.passwordPlaceholder.default",
   },
 ];
 
@@ -77,6 +82,7 @@ function detectProvider(rawUrl?: string): ProviderId {
 export default function SyncScreen() {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { t } = useI18n();
   const settings = useMobileStore((s) => s.db.settings);
   const sync = useMobileStore((s) => s.sync);
   const updateSettings = useMobileStore((s) => s.updateSettings);
@@ -131,7 +137,7 @@ export default function SyncScreen() {
 
   const handleTest = async () => {
     if (!url.trim() || !user.trim()) {
-      setTestResult({ ok: false, text: "请先填写服务器地址和用户名" });
+      setTestResult({ ok: false, text: t("sync.fillRequired") });
       return;
     }
     setTesting(true);
@@ -143,24 +149,27 @@ export default function SyncScreen() {
         password,
       );
       if (res.status === 200 || res.status === 207) {
-        setTestResult({ ok: true, text: "连接成功" });
+        setTestResult({ ok: true, text: t("sync.testSuccessSimple") });
       } else if (res.status === 401) {
         setTestResult({
           ok: false,
-          text: "认证失败：请检查用户名与密码（坚果云需使用应用密码）",
+          text: t("sync.testAuthFail"),
         });
       } else if (res.status === 403) {
         setTestResult({
           ok: false,
-          text: "无访问权限（HTTP 403），请检查账号权限或应用密码",
+          text: t("sync.testForbidden"),
         });
       } else if (res.status === 404 || res.status === 409) {
         setTestResult({
           ok: false,
-          text: "目标文件夹不存在，请先在网盘中创建该目录，或直接点「保存并同步」尝试自动创建",
+          text: t("sync.testNotFoundHint"),
         });
       } else {
-        setTestResult({ ok: false, text: `服务器返回 HTTP ${res.status}` });
+        setTestResult({
+          ok: false,
+          text: t("sync.testServerStatus", { status: res.status }),
+        });
       }
     } catch (err) {
       setTestResult({
@@ -174,11 +183,11 @@ export default function SyncScreen() {
 
   const handleSaveAndSync = async () => {
     if (!url.trim() || !user.trim()) {
-      setTestResult({ ok: false, text: "请先填写服务器地址和用户名" });
+      setTestResult({ ok: false, text: t("sync.fillRequired") });
       return;
     }
     if (encrypt && !passphrase) {
-      setTestResult({ ok: false, text: "开启端到端加密时必须填写口令" });
+      setTestResult({ ok: false, text: t("sync.fillPassphrase") });
       return;
     }
     setTestResult(null);
@@ -202,35 +211,31 @@ export default function SyncScreen() {
   };
 
   const handleClearConfig = () => {
-    Alert.alert(
-      "断开同步配置",
-      "将清除本机保存的 WebDAV 地址与凭据（不会删除本地任务或远端网盘文件）。",
-      [
-        { text: "取消", style: "cancel" },
-        {
-          text: "断开",
-          style: "destructive",
-          onPress: () => {
-            void (async () => {
-              updateSettings({
-                webdavUrl: undefined,
-                webdavUser: undefined,
-                webdavEncrypt: false,
-                lastSyncAt: undefined,
-              });
-              await mobileAdapter.secretDelete("webdav-password").catch(() => {});
-              await mobileAdapter.secretDelete("sync-passphrase").catch(() => {});
-              setUrl("https://dav.jianguoyun.com/dav/");
-              setUser("");
-              setPassword("");
-              setPassphrase("");
-              setEncrypt(false);
-              setTestResult(null);
-            })();
-          },
+    Alert.alert(t("sync.disconnectTitle"), t("sync.disconnectConfirm"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("sync.disconnectShort"),
+        style: "destructive",
+        onPress: () => {
+          void (async () => {
+            updateSettings({
+              webdavUrl: undefined,
+              webdavUser: undefined,
+              webdavEncrypt: false,
+              lastSyncAt: undefined,
+            });
+            await mobileAdapter.secretDelete("webdav-password").catch(() => {});
+            await mobileAdapter.secretDelete("sync-passphrase").catch(() => {});
+            setUrl("https://dav.jianguoyun.com/dav/");
+            setUser("");
+            setPassword("");
+            setPassphrase("");
+            setEncrypt(false);
+            setTestResult(null);
+          })();
         },
-      ],
-    );
+      },
+    ]);
   };
 
   const lastSyncText = settings.lastSyncAt
@@ -254,14 +259,16 @@ export default function SyncScreen() {
       >
         <View style={styles.headerSpacer} />
         <Text style={[styles.headerTitle, { color: palette.text }]}>
-          WebDAV 同步
+          {t("sync.title")}
         </Text>
         <Pressable
           style={styles.doneWrap}
           onPress={() => router.back()}
           hitSlop={10}
         >
-          <Text style={[styles.doneBtn, { color: palette.accent }]}>完成</Text>
+          <Text style={[styles.doneBtn, { color: palette.accent }]}>
+            {t("common.done")}
+          </Text>
         </Pressable>
       </View>
 
@@ -296,7 +303,7 @@ export default function SyncScreen() {
                     { color: active ? "#ffffff" : palette.textSecondary },
                   ]}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </Text>
               </Pressable>
             );
@@ -306,7 +313,7 @@ export default function SyncScreen() {
         {/* 连接参数卡片 */}
         <View style={[styles.card, { backgroundColor: palette.card }]}>
           <Text style={[styles.label, { color: palette.textSecondary }]}>
-            服务器地址
+            {t("sync.serverUrl")}
           </Text>
           <TextInput
             value={url}
@@ -317,7 +324,7 @@ export default function SyncScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
-            placeholder={currentProvider.urlPlaceholder}
+            placeholder={t(currentProvider.urlPlaceholderKey)}
             placeholderTextColor={palette.textMuted}
             style={[
               styles.input,
@@ -326,7 +333,7 @@ export default function SyncScreen() {
           />
 
           <Text style={[styles.label, { color: palette.textSecondary }]}>
-            用户名
+            {t("sync.username")}
           </Text>
           <TextInput
             value={user}
@@ -336,7 +343,7 @@ export default function SyncScreen() {
             }}
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder={currentProvider.userPlaceholder}
+            placeholder={t(currentProvider.userPlaceholderKey)}
             placeholderTextColor={palette.textMuted}
             style={[
               styles.input,
@@ -345,7 +352,7 @@ export default function SyncScreen() {
           />
 
           <Text style={[styles.label, { color: palette.textSecondary }]}>
-            {currentProvider.passLabel}
+            {t(currentProvider.passLabelKey)}
           </Text>
           <View
             style={[
@@ -362,14 +369,16 @@ export default function SyncScreen() {
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder={currentProvider.passPlaceholder}
+              placeholder={t(currentProvider.passPlaceholderKey)}
               placeholderTextColor={palette.textMuted}
               style={[styles.passwordInput, { color: palette.text }]}
             />
             <Pressable
               onPress={() => setShowPassword((v) => !v)}
               hitSlop={10}
-              accessibilityLabel={showPassword ? "隐藏密码" : "显示密码"}
+              accessibilityLabel={
+                showPassword ? t("sync.hidePassword") : t("sync.showPassword")
+              }
             >
               {showPassword ? (
                 <EyeOff size={18} color={palette.textMuted} />
@@ -384,7 +393,7 @@ export default function SyncScreen() {
           <View style={styles.switchRow}>
             <View style={styles.encryptTitleRow}>
               <Text style={{ color: palette.text, fontSize: 15 }}>
-                端到端加密
+                {t("sync.encrypt")}
               </Text>
               <View
                 style={[
@@ -419,7 +428,7 @@ export default function SyncScreen() {
                 secureTextEntry={!showPassphrase}
                 autoCapitalize="none"
                 autoCorrect={false}
-                placeholder="输入加密口令"
+                placeholder={t("sync.passphrasePlaceholder")}
                 placeholderTextColor={palette.textMuted}
                 style={[styles.passwordInput, { color: palette.text }]}
               />
@@ -496,7 +505,7 @@ export default function SyncScreen() {
           <View style={styles.metaRow}>
             <Cloud size={15} color={palette.textSecondary} />
             <Text style={{ color: palette.textSecondary, fontSize: 13 }}>
-              上次同步：{lastSyncText}
+              {t("settings.lastSync", { time: lastSyncText })}
             </Text>
           </View>
         ) : null}
@@ -515,7 +524,7 @@ export default function SyncScreen() {
               <ActivityIndicator size="small" color={palette.accent} />
             ) : (
               <Text style={{ color: palette.text, fontSize: 15, fontWeight: "500" }}>
-                测试连接
+                {t("sync.testConnection")}
               </Text>
             )}
           </Pressable>
@@ -531,7 +540,7 @@ export default function SyncScreen() {
               <View style={styles.primaryInner}>
                 <RefreshCw size={15} color="#ffffff" />
                 <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "600" }}>
-                  保存并同步
+                  {t("sync.saveAndSync")}
                 </Text>
               </View>
             )}
@@ -541,7 +550,7 @@ export default function SyncScreen() {
         {settings.webdavUrl ? (
           <Pressable style={styles.clearBtn} onPress={handleClearConfig}>
             <Text style={{ color: palette.danger, fontSize: 14.5 }}>
-              断开当前 WebDAV 配置
+              {t("sync.disconnect")}
             </Text>
           </Pressable>
         ) : null}

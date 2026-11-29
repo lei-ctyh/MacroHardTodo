@@ -39,7 +39,9 @@ import {
 } from "lucide-react-native";
 import {
   describeRecurrence,
+  displayListName,
   dueLabel,
+  formatShortMonthDayWeekday,
   isOverdue,
   listById,
   nextOccurrenceOnOrAfter,
@@ -59,6 +61,7 @@ import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { NotesSheetModal } from "../../src/components/NotesSheetModal";
 import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
 import { RepeatPickerSheet } from "../../src/components/RepeatPickerSheet";
+import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { usePalette } from "../../src/theme/colors";
 
@@ -73,6 +76,7 @@ export default function TaskDetailScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const toggleComplete = useMobileStore((s) => s.toggleComplete);
   const toggleImportance = useMobileStore((s) => s.toggleImportance);
@@ -118,10 +122,14 @@ export default function TaskDetailScreen() {
       >
         <Pressable style={styles.backRow} onPress={() => router.back()}>
           <ChevronLeft size={24} color={palette.accent} />
-          <Text style={[styles.backText, { color: palette.accent }]}>返回</Text>
+          <Text style={[styles.backText, { color: palette.accent }]}>
+            {t("common.back")}
+          </Text>
         </Pressable>
         <View style={styles.emptyWrap}>
-          <Text style={{ color: palette.textSecondary }}>任务不存在或已删除</Text>
+          <Text style={{ color: palette.textSecondary }}>
+            {t("task.notFound")}
+          </Text>
         </View>
       </View>
     );
@@ -139,8 +147,12 @@ export default function TaskDetailScreen() {
       ? nextOccurrenceOnOrAfter(task.dueDate, task.recurrence, today)
       : null;
 
-  const createdDate = new Date(task.createdAt);
-  const createdLabel = `创建于 ${createdDate.getMonth() + 1}月${createdDate.getDate()}日 周${"日一二三四五六"[createdDate.getDay()]}`;
+  const ownerListName = ownerList
+    ? displayListName(ownerList, locale)
+    : t("list.defaultName");
+  const createdLabel = t("date.createdOn", {
+    date: formatShortMonthDayWeekday(task.createdAt, locale),
+  });
 
   const handleDelete = () => {
     const perform = () => {
@@ -151,10 +163,14 @@ export default function TaskDetailScreen() {
       perform();
       return;
     }
-    Alert.alert("删除任务", `将永久删除任务“${task.title}”？`, [
-      { text: "取消", style: "cancel" },
-      { text: "删除", style: "destructive", onPress: perform },
-    ]);
+    Alert.alert(
+      t("task.deleteConfirmTitle"),
+      t("task.deleteConfirmMessage", { title: task.title }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("common.delete"), style: "destructive", onPress: perform },
+      ],
+    );
   };
 
   const handleSubmitStep = () => {
@@ -165,16 +181,20 @@ export default function TaskDetailScreen() {
   };
 
   const handlePromoteStep = (stepId: string, title: string) => {
-    Alert.alert("提升为任务", `将步骤“${title}”转为「${ownerList?.name ?? "任务"}」中的独立任务？`, [
-      { text: "取消", style: "cancel" },
-      {
-        text: "提升",
-        onPress: () => {
-          addTask({ listId: task.listId, title });
-          deleteStep(task.id, stepId);
+    Alert.alert(
+      t("task.promoteStep"),
+      t("task.promoteStepConfirm", { title, list: ownerListName }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("task.promote"),
+          onPress: () => {
+            addTask({ listId: task.listId, title });
+            deleteStep(task.id, stepId);
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const activeAttachments = (task.attachments ?? []).filter(
@@ -192,7 +212,7 @@ export default function TaskDetailScreen() {
       await addAttachment(task.id, uri);
     } catch (err) {
       Alert.alert(
-        "添加附件失败",
+        t("task.attachFailed"),
         err instanceof Error ? err.message : String(err),
       );
     } finally {
@@ -204,7 +224,7 @@ export default function TaskDetailScreen() {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("需要相机权限", "请在系统设置中允许访问相机后再试。");
+        Alert.alert(t("task.cameraPermTitle"), t("task.cameraPermBody"));
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
@@ -213,7 +233,7 @@ export default function TaskDetailScreen() {
       });
       if (result.canceled || !result.assets?.[0]) return;
       const asset = result.assets[0];
-      const fallbackName = `照片_${Date.now()}.jpg`;
+      const fallbackName = `${t("task.photoPrefix")}_${Date.now()}.jpg`;
       await savePickedAttachment(
         asset.uri,
         asset.fileName || fallbackName,
@@ -221,7 +241,7 @@ export default function TaskDetailScreen() {
       );
     } catch (err) {
       Alert.alert(
-        "拍照失败",
+        t("task.cameraFailed"),
         err instanceof Error ? err.message : String(err),
       );
     }
@@ -231,7 +251,7 @@ export default function TaskDetailScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("需要相册权限", "请在系统设置中允许访问照片后再试。");
+        Alert.alert(t("task.libraryPermTitle"), t("task.libraryPermBody"));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -243,7 +263,7 @@ export default function TaskDetailScreen() {
       await savePickedAttachment(asset.uri, asset.fileName, asset.mimeType);
     } catch (err) {
       Alert.alert(
-        "选择照片失败",
+        t("task.libraryFailed"),
         err instanceof Error ? err.message : String(err),
       );
     }
@@ -261,7 +281,7 @@ export default function TaskDetailScreen() {
       await savePickedAttachment(asset.uri, asset.name, asset.mimeType);
     } catch (err) {
       Alert.alert(
-        "选择文件失败",
+        t("task.filePickFailed"),
         err instanceof Error ? err.message : String(err),
       );
     }
@@ -273,8 +293,8 @@ export default function TaskDetailScreen() {
       const ok = await ensureAttachment(att.relPath);
       if (!ok) {
         Alert.alert(
-          "无法打开附件",
-          "该附件尚未下载到本地，请先完成一次 WebDAV 同步后再试。",
+          t("task.openAttachmentFailed"),
+          t("task.attachmentNotSynced"),
         );
         return;
       }
@@ -289,7 +309,7 @@ export default function TaskDetailScreen() {
       await mobileAdapter.attachmentReveal(att.relPath);
     } catch (err) {
       Alert.alert(
-        "打开附件失败",
+        t("task.openAttachmentFailed"),
         err instanceof Error ? err.message : String(err),
       );
     } finally {
@@ -302,14 +322,18 @@ export default function TaskDetailScreen() {
       removeAttachment(task.id, att.id);
       return;
     }
-    Alert.alert("移除附件", `确定要移除附件“${att.name}”吗？`, [
-      { text: "取消", style: "cancel" },
-      {
-        text: "移除",
-        style: "destructive",
-        onPress: () => removeAttachment(task.id, att.id),
-      },
-    ]);
+    Alert.alert(
+      t("task.removeAttachment"),
+      t("task.removeAttachmentConfirm", { name: att.name }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.remove"),
+          style: "destructive",
+          onPress: () => removeAttachment(task.id, att.id),
+        },
+      ],
+    );
   };
 
   return (
@@ -323,7 +347,7 @@ export default function TaskDetailScreen() {
         <Pressable style={styles.backRow} onPress={() => router.back()} hitSlop={10}>
           <ChevronLeft size={24} color={palette.accent} />
           <Text style={[styles.backText, { color: palette.accent }]}>
-            {from || ownerList?.name || "返回"}
+            {from || ownerListName || t("common.back")}
           </Text>
         </Pressable>
       </View>
@@ -408,14 +432,14 @@ export default function TaskDetailScreen() {
             <Pressable
               onPress={() => handlePromoteStep(step.id, step.title)}
               hitSlop={8}
-              accessibilityLabel="提升为任务"
+              accessibilityLabel={t("task.promoteStep")}
             >
               <ArrowUpRight size={16} color={palette.textMuted} />
             </Pressable>
             <Pressable
               onPress={() => deleteStep(task.id, step.id)}
               hitSlop={8}
-              accessibilityLabel="删除步骤"
+              accessibilityLabel={t("task.deleteStep")}
             >
               <X size={16} color={palette.textMuted} />
             </Pressable>
@@ -428,7 +452,7 @@ export default function TaskDetailScreen() {
           <TextInput
             value={stepDraft}
             onChangeText={setStepDraft}
-            placeholder="添加步骤"
+            placeholder={t("task.addStep")}
             placeholderTextColor={palette.accent}
             returnKeyType="done"
             onSubmitEditing={handleSubmitStep}
@@ -448,7 +472,7 @@ export default function TaskDetailScreen() {
               { color: inMyDay ? palette.accent : palette.textSecondary },
             ]}
           >
-            {inMyDay ? "已添加到“我的一天”" : "添加到“我的一天”"}
+            {inMyDay ? t("task.addedToMyDay") : t("task.addToMyDay")}
           </Text>
           {inMyDay ? (
             <Pressable onPress={() => setMyDay(task.id, null)} hitSlop={10}>
@@ -472,7 +496,7 @@ export default function TaskDetailScreen() {
               { color: task.reminderAt ? palette.accent : palette.textSecondary },
             ]}
           >
-            {task.reminderAt ? reminderLabel(task.reminderAt) : "提醒我"}
+            {task.reminderAt ? reminderLabel(task.reminderAt, locale) : t("date.remindMe")}
           </Text>
           {task.reminderAt ? (
             <Pressable
@@ -512,8 +536,8 @@ export default function TaskDetailScreen() {
             ]}
           >
             {task.dueDate
-              ? `${dueLabel(task.dueDate, task.dueTime)} 到期`
-              : "添加截止日期"}
+              ? t("date.dueSuffix", { date: dueLabel(task.dueDate, task.dueTime, locale) })
+              : t("date.addDueDate")}
           </Text>
           {task.dueDate ? (
             <Pressable
@@ -542,7 +566,7 @@ export default function TaskDetailScreen() {
               { color: task.recurrence ? palette.accent : palette.textSecondary },
             ]}
           >
-            {task.recurrence ? describeRecurrence(task.recurrence) : "重复"}
+            {task.recurrence ? describeRecurrence(task.recurrence, locale) : t("repeat.label")}
           </Text>
           {task.recurrence ? (
             <Pressable
@@ -558,18 +582,17 @@ export default function TaskDetailScreen() {
         {jumpTarget ? (
           <View style={[styles.warnCard, { backgroundColor: palette.warnBg }]}>
             <Text style={[styles.warnTitle, { color: palette.warnText }]}>
-              清理未完成的任务
+              {t("repeat.overdueTitle")}
             </Text>
             <Text style={[styles.warnBody, { color: palette.warnText }]}>
-              尚未将某些定期任务标记为已完成。是否要跳过未完成的实例并跳转到当前任务（
-              {jumpTarget}）？
+              {t("repeat.overdueBody", { date: jumpTarget })}
             </Text>
             <Pressable
               style={styles.warnBtn}
               onPress={() => updateTask(task.id, { dueDate: jumpTarget })}
             >
               <Text style={[styles.warnBtnText, { color: palette.warnText }]}>
-                跳转到当前任务
+                {t("repeat.jumpToCurrent")}
               </Text>
             </Pressable>
           </View>
@@ -582,7 +605,7 @@ export default function TaskDetailScreen() {
         >
           <FolderInput size={20} color={palette.textSecondary} />
           <Text style={[styles.attrText, { color: palette.textSecondary }]}>
-            清单：{ownerList?.name ?? "任务"}
+            {t("task.belongsToList", { name: ownerListName })}
           </Text>
         </Pressable>
 
@@ -628,7 +651,7 @@ export default function TaskDetailScreen() {
                   handleRemoveAttachment(att);
                 }}
                 hitSlop={10}
-                accessibilityLabel="移除附件"
+                accessibilityLabel={t("task.removeAttachment")}
               >
                 <X size={17} color={palette.textMuted} />
               </Pressable>
@@ -648,7 +671,7 @@ export default function TaskDetailScreen() {
             <Paperclip size={20} color={palette.textSecondary} />
           )}
           <Text style={[styles.attrText, { color: palette.textSecondary }]}>
-            {attaching ? "正在保存文件…" : "添加文件"}
+            {attaching ? t("task.savingFile") : t("task.addFile")}
           </Text>
         </Pressable>
 
@@ -673,13 +696,13 @@ export default function TaskDetailScreen() {
               </Text>
               <View style={styles.notesOpenRow}>
                 <Text style={[styles.notesOpenText, { color: palette.accent }]}>
-                  打开
+                  {t("common.open")}
                 </Text>
               </View>
             </>
           ) : (
             <Text style={[styles.notesPlaceholder, { color: palette.textMuted }]}>
-              添加备注
+              {t("task.addNotes")}
             </Text>
           )}
         </Pressable>
@@ -700,7 +723,11 @@ export default function TaskDetailScreen() {
         <Text style={[styles.createdText, { color: palette.textMuted }]}>
           {createdLabel}
         </Text>
-        <Pressable onPress={handleDelete} hitSlop={10} accessibilityLabel="删除任务">
+        <Pressable
+          onPress={handleDelete}
+          hitSlop={10}
+          accessibilityLabel={t("task.delete")}
+        >
           <Trash2 size={20} color={palette.textSecondary} />
         </Pressable>
       </View>
@@ -746,24 +773,24 @@ export default function TaskDetailScreen() {
       />
       <ActionSheet
         visible={attachMenuOpen}
-        title="添加文件"
+        title={t("task.addFile")}
         onClose={() => setAttachMenuOpen(false)}
         items={[
           {
             key: "camera",
-            label: "拍照",
+            label: t("task.attachFromCamera"),
             icon: <Camera size={20} color={palette.textSecondary} />,
             onPress: () => void handlePickFromCamera(),
           },
           {
             key: "library",
-            label: "从相册选择照片或视频",
+            label: t("task.attachFromLibrary"),
             icon: <ImageIcon size={20} color={palette.textSecondary} />,
             onPress: () => void handlePickFromLibrary(),
           },
           {
             key: "document",
-            label: "从文件选取",
+            label: t("task.attachFromFiles"),
             icon: <FolderOpen size={20} color={palette.textSecondary} />,
             onPress: () => void handlePickDocument(),
           },
@@ -802,7 +829,7 @@ export default function TaskDetailScreen() {
                   .attachmentReveal(previewImage.relPath)
                   .catch((err) =>
                     Alert.alert(
-                      "分享失败",
+                      t("task.shareFailed"),
                       err instanceof Error ? err.message : String(err),
                     ),
                   );

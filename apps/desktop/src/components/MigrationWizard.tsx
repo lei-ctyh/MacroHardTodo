@@ -6,7 +6,9 @@ import {
   type GraphListRaw,
   type GraphTaskRaw,
   type ImportStats,
+  type MessageKey,
 } from "@macrohard-todo/core";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
 import { Modal } from "./Modal";
 import {
@@ -24,7 +26,12 @@ import {
 
 type Step = "config" | "auth" | "fetching" | "preview" | "done";
 
-const WIZARD_STEPS = ["配置", "授权", "选择", "完成"] as const;
+const WIZARD_STEP_KEYS: readonly MessageKey[] = [
+  "migration.stepShort1",
+  "migration.stepShort2",
+  "migration.stepShort3",
+  "migration.stepShort4",
+];
 const ENTRA_PORTAL_URL =
   "https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade";
 
@@ -43,6 +50,7 @@ function stepIndex(step: Step): number {
 }
 
 export function MigrationWizard() {
+  const { t } = useI18n();
   const db = useStore((s) => s.db);
   const openDialog = useStore((s) => s.openDialog);
   const updateSettings = useStore((s) => s.updateSettings);
@@ -81,7 +89,7 @@ export function MigrationWizard() {
     setError(null);
     setAuthNotice(null);
     if (!clientId.trim()) {
-      setError("请先填写应用程序 (客户端) ID");
+      setError(t("migration.enterClientId"));
       return;
     }
     try {
@@ -112,7 +120,7 @@ export function MigrationWizard() {
       if (disposed) return;
       if (Date.now() >= expiresAt) {
         setAuthNotice(null);
-        setError("设备码已过期，请重新获取");
+        setError(t("migration.codeExpired"));
         return;
       }
       timer = setTimeout(poll, delaySec * 1000);
@@ -139,12 +147,14 @@ export function MigrationWizard() {
           scheduleNext(interval);
           return;
         }
-        setError(res.message ?? "授权未完成，请重试");
+        setError(res.message ?? t("migration.authIncomplete"));
       } catch {
         if (disposed) return;
         consecutiveFailures += 1;
         if (consecutiveFailures >= 2) {
-          setAuthNotice(`网络波动，正在自动重试（第 ${consecutiveFailures} 次）…`);
+          setAuthNotice(
+            t("migration.networkRetry", { count: consecutiveFailures }),
+          );
         }
         scheduleNext(Math.min(10, interval + consecutiveFailures));
       }
@@ -155,7 +165,7 @@ export function MigrationWizard() {
       disposed = true;
       clearTimeout(timer);
     };
-  }, [step, device, clientId]);
+  }, [step, device, clientId, t]);
 
   // 拉取全部列表与任务
   useEffect(() => {
@@ -163,7 +173,7 @@ export function MigrationWizard() {
     let disposed = false;
     (async () => {
       try {
-        setProgress("正在读取列表…");
+        setProgress(t("migration.fetchingLists"));
         const all: GraphListRawLite[] = [];
         let next: string | null = null;
         do {
@@ -176,7 +186,11 @@ export function MigrationWizard() {
         let done = 0;
         for (const list of all) {
           setProgress(
-            `正在读取「${list.displayName ?? "未命名列表"}」（${done + 1}/${all.length}）…`,
+            t("migration.fetchingListProgress", {
+              name: list.displayName ?? t("list.untitled"),
+              current: done + 1,
+              total: all.length,
+            }),
           );
           let tnext: string | null = null;
           const items: GraphTaskRaw[] = [];
@@ -200,7 +214,7 @@ export function MigrationWizard() {
     return () => {
       disposed = true;
     };
-  }, [step, token]);
+  }, [step, token, t]);
 
   const doImport = () => {
     try {
@@ -242,7 +256,7 @@ export function MigrationWizard() {
 
   return (
     <Modal
-      title="从微软 To Do 迁移"
+      title={t("migration.title")}
       onClose={close}
       footer={
         <>
@@ -252,21 +266,21 @@ export function MigrationWizard() {
               className="btn"
               onClick={() => setStep("config")}
             >
-              <BackIcon size={14} /> 上一步
+              <BackIcon size={14} /> {t("migration.prevStep")}
             </button>
           ) : null}
           <span className="spacer" />
           {step === "config" ? (
             <>
               <button type="button" className="btn" onClick={close}>
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
                 className="btn primary"
                 onClick={() => void start()}
               >
-                <PersonIcon size={14} /> 登录微软账号
+                <PersonIcon size={14} /> {t("migration.signInMicrosoft")}
               </button>
             </>
           ) : null}
@@ -277,12 +291,13 @@ export function MigrationWizard() {
               disabled={selected.size === 0}
               onClick={doImport}
             >
-              <DownloadIcon size={14} /> 导入所选（{totals.tasks}）
+              <DownloadIcon size={14} />{" "}
+              {t("migration.importSelected", { count: totals.tasks })}
             </button>
           ) : null}
           {step === "done" ? (
             <button type="button" className="btn primary" onClick={close}>
-              完成
+              {t("common.done")}
             </button>
           ) : null}
           {step === "auth" || step === "fetching" ? (
@@ -293,24 +308,24 @@ export function MigrationWizard() {
                   className="btn primary"
                   onClick={() => void start()}
                 >
-                  重新获取设备码
+                  {t("migration.retryDeviceCode")}
                 </button>
               ) : null}
               <button type="button" className="btn" onClick={close}>
-                取消
+                {t("common.cancel")}
               </button>
             </>
           ) : null}
         </>
       }
     >
-      <div className="wizard-steps" aria-label="迁移步骤">
-        {WIZARD_STEPS.map((label, idx) => {
+      <div className="wizard-steps" aria-label={t("migration.stepsAria")}>
+        {WIZARD_STEP_KEYS.map((labelKey, idx) => {
           const done = idx < activeIdx;
           const active = idx === activeIdx;
           return (
             <div
-              key={label}
+              key={labelKey}
               className={`wizard-step ${active ? "active" : ""} ${
                 done ? "done" : ""
               }`}
@@ -318,8 +333,8 @@ export function MigrationWizard() {
               <span className="wizard-step-dot">
                 {done ? <CheckSmallIcon size={11} /> : idx + 1}
               </span>
-              <span className="wizard-step-label">{label}</span>
-              {idx < WIZARD_STEPS.length - 1 ? (
+              <span className="wizard-step-label">{t(labelKey)}</span>
+              {idx < WIZARD_STEP_KEYS.length - 1 ? (
                 <span className="wizard-step-line" aria-hidden />
               ) : null}
             </div>
@@ -337,7 +352,7 @@ export function MigrationWizard() {
       {step === "config" ? (
         <>
           <div className="form-row">
-            <label htmlFor="graph-client-id">应用程序 (客户端) ID</label>
+            <label htmlFor="graph-client-id">{t("migration.clientId")}</label>
             <input
               id="graph-client-id"
               type="text"
@@ -360,24 +375,24 @@ export function MigrationWizard() {
                 ) : (
                   <ChevronRightIcon size={15} />
                 )}
-                <span>如何获取客户端 ID</span>
+                <span>{t("migration.howToGetClientId")}</span>
               </button>
               <button
                 type="button"
                 className="wizard-link-btn"
                 onClick={() => void openUrl(ENTRA_PORTAL_URL).catch(() => {})}
               >
-                <span>打开 Azure Portal</span>
+                <span>{t("migration.openAzurePortal")}</span>
                 <OpenIcon size={12} />
               </button>
             </div>
             {guideOpen ? (
               <ol className="wizard-guide-list">
-                <li>在 Entra 应用注册中点击「新注册」，名称随意。</li>
-                <li>帐户类型选「仅个人 Microsoft 帐户」或「任何组织目录 + 个人帐户」。</li>
-                <li>重定向 URI 留空，直接点击「注册」，复制概述页的客户端 ID。</li>
-                <li>进入「身份验证」→ 开启「允许公共客户端流」并保存。</li>
-                <li>进入「API 权限」→ 添加 Microsoft Graph 委托权限 Tasks.Read。</li>
+                <li>{t("migration.guide1")}</li>
+                <li>{t("migration.guide2")}</li>
+                <li>{t("migration.guide3")}</li>
+                <li>{t("migration.guide4")}</li>
+                <li>{t("migration.guide5")}</li>
               </ol>
             ) : null}
           </div>
@@ -394,15 +409,15 @@ export function MigrationWizard() {
               onClick={() => void copyCode()}
             >
               <CopyIcon size={13} />
-              {copied ? "已复制" : "复制代码"}
+              {copied ? t("settings.copied") : t("migration.copyCode")}
             </button>
           </div>
           <div className="wizard-auth-status">
             {!error ? <span className="spinner" /> : null}
             <span>
               {error
-                ? "授权已中断"
-                : authNotice ?? "请在浏览器输入代码完成登录…"}
+                ? t("migration.authAborted")
+                : authNotice ?? t("migration.enterCodeInBrowser")}
             </span>
             <button
               type="button"
@@ -411,7 +426,7 @@ export function MigrationWizard() {
                 void openUrl(device.verificationUri).catch(() => {})
               }
             >
-              <span>重新打开</span>
+              <span>{t("migration.reopen")}</span>
               <OpenIcon size={12} />
             </button>
           </div>
@@ -421,7 +436,7 @@ export function MigrationWizard() {
       {step === "fetching" ? (
         <div className="wizard-loading">
           <span className="spinner" />
-          <span>{progress || "正在读取列表与任务…"}</span>
+          <span>{progress || t("migration.fetchingDefault")}</span>
         </div>
       ) : null}
 
@@ -429,16 +444,21 @@ export function MigrationWizard() {
         <>
           <div className="wizard-preview-head">
             <span>
-              已选 {selected.size} / {lists.length} 个列表 · {totals.tasks}{" "}
-              个任务
-              {totals.steps > 0 ? ` · ${totals.steps} 个步骤` : ""}
+              {t("migration.previewSummary", {
+                selected: selected.size,
+                total: lists.length,
+                tasks: totals.tasks,
+              })}
+              {totals.steps > 0
+                ? t("migration.previewSteps", { steps: totals.steps })
+                : ""}
             </span>
             <button
               type="button"
               className="wizard-link-btn"
               onClick={toggleAll}
             >
-              {allSelected ? "取消全选" : "全选"}
+              {allSelected ? t("migration.deselectAll") : t("migration.selectAll")}
             </button>
           </div>
           <div className="list-picker">
@@ -458,7 +478,7 @@ export function MigrationWizard() {
                     }}
                   />
                   <span className="check-row-name">
-                    {list.displayName ?? "未命名列表"}
+                    {list.displayName ?? t("list.untitled")}
                   </span>
                   <span className="check-row-count">{count}</span>
                 </label>
@@ -473,19 +493,19 @@ export function MigrationWizard() {
           <div className="wizard-done-icon">
             <CheckIcon size={22} />
           </div>
-          <div className="wizard-done-title">迁移完成</div>
+          <div className="wizard-done-title">{t("migration.done")}</div>
           <div className="wizard-stats">
             <div className="wizard-stat-card">
               <div className="wizard-stat-num">{stats.createdLists}</div>
-              <div className="wizard-stat-label">新建列表</div>
+              <div className="wizard-stat-label">{t("migration.statCreatedLists")}</div>
             </div>
             <div className="wizard-stat-card">
               <div className="wizard-stat-num">{stats.createdTasks}</div>
-              <div className="wizard-stat-label">新建任务</div>
+              <div className="wizard-stat-label">{t("migration.statCreatedTasks")}</div>
             </div>
             <div className="wizard-stat-card">
               <div className="wizard-stat-num">{stats.skippedTasks}</div>
-              <div className="wizard-stat-label">跳过重复</div>
+              <div className="wizard-stat-label">{t("migration.statSkippedTasks")}</div>
             </div>
           </div>
         </div>

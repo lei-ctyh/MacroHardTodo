@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 
 interface NotesSheetModalProps {
@@ -31,6 +32,7 @@ export function NotesSheetModal({
 }: NotesSheetModalProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { t } = useI18n();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const [draft, setDraft] = useState(value);
@@ -88,7 +90,7 @@ export function NotesSheetModal({
             {!editing ? (
               <Pressable onPress={enterEditMode} hitSlop={10}>
                 <Text style={[styles.actionText, { color: palette.accent }]}>
-                  编辑
+                  {t("common.edit")}
                 </Text>
               </Pressable>
             ) : null}
@@ -96,7 +98,7 @@ export function NotesSheetModal({
 
           <View style={styles.headerCenter}>
             <Text style={[styles.headerTitle, { color: palette.text }]}>
-              备注
+              {t("task.notes")}
             </Text>
             {taskTitle ? (
               <Text
@@ -117,7 +119,7 @@ export function NotesSheetModal({
                   { color: palette.accent },
                 ]}
               >
-                完成
+                {t("common.done")}
               </Text>
             </Pressable>
           </View>
@@ -128,7 +130,7 @@ export function NotesSheetModal({
             ref={inputRef}
             value={draft}
             onChangeText={setDraft}
-            placeholder="添加备注"
+            placeholder={t("task.addNotes")}
             placeholderTextColor={palette.textMuted}
             multiline
             textAlignVertical="top"
@@ -159,7 +161,7 @@ export function NotesSheetModal({
             <Pressable
               style={styles.readTapArea}
               onPress={enterEditMode}
-              accessibilityLabel="点击编辑备注"
+              accessibilityLabel={t("task.tapToEditNotesAria")}
             />
           </ScrollView>
         )}

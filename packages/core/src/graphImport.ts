@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import {
   activeLists,
   createStep,
@@ -167,7 +168,7 @@ export function mapGraphTask(
   return {
     id: uid("task"),
     listId,
-    title: (raw.title ?? "").trim() || "未命名任务",
+    title: (raw.title ?? "").trim() || t("task.untitled"),
     notes: notes || undefined,
     completed: raw.status === "completed",
     completedAt: parseGraphDateTime(raw.completedDateTime),
@@ -195,7 +196,7 @@ export function mapGraphList(
   const now = nowMs();
   return {
     id: uid("list"),
-    name: (raw.displayName ?? "").trim() || "未命名列表",
+    name: (raw.displayName ?? "").trim() || t("list.untitled"),
     order,
     createdAt: now,
     updatedAt: now,

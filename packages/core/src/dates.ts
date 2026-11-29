@@ -1,4 +1,46 @@
 import { format } from "date-fns";
+import { getActiveLocale, type Locale } from "./i18n";
+
+const EN_MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const EN_MONTHS_FULL = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const EN_WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const EN_WEEKDAYS_FULL = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
 
 export function todayISO(): string {
   return format(new Date(), "yyyy-MM-dd");
@@ -30,57 +72,120 @@ function weekdayCN(d: Date): string {
   return "日一二三四五六"[d.getDay()];
 }
 
-/** 任务行紧凑日期标签（不含具体时间）：今天 / 明天 / 昨天 / 9月27日, 周日 / 2027年4月24日, 周六 */
-export function dueDateLabel(dueDate?: string): string {
+/** 任务行紧凑日期标签（不含具体时间）：今天 / 明天 / 昨天 / 9月27日, 周日 / Sun, Sep 27 */
+export function dueDateLabel(dueDate?: string, locale?: Locale): string {
   if (!dueDate) return "";
+  const loc = locale ?? getActiveLocale();
   const today = todayISO();
-  if (dueDate === today) return "今天";
-  if (dueDate === dateToISO(new Date(Date.now() + 86400000))) return "明天";
-  if (dueDate === dateToISO(new Date(Date.now() - 86400000))) return "昨天";
+  if (dueDate === today) return loc === "zh-CN" ? "今天" : "Today";
+  if (dueDate === dateToISO(new Date(Date.now() + 86400000))) {
+    return loc === "zh-CN" ? "明天" : "Tomorrow";
+  }
+  if (dueDate === dateToISO(new Date(Date.now() - 86400000))) {
+    return loc === "zh-CN" ? "昨天" : "Yesterday";
+  }
   const d = isoToDate(dueDate);
   const sameYear = d.getFullYear() === new Date().getFullYear();
+  if (loc === "zh-CN") {
+    return sameYear
+      ? `${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`
+      : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`;
+  }
+  const wd = EN_WEEKDAYS_SHORT[d.getDay()];
+  const mon = EN_MONTHS_SHORT[d.getMonth()];
   return sameYear
-    ? `${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`
-    : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`;
+    ? `${wd}, ${mon} ${d.getDate()}`
+    : `${wd}, ${mon} ${d.getDate()}, ${d.getFullYear()}`;
 }
 
-/** 人类可读的日期标签，尽量贴近 MS To Do 的措辞 */
-export function dueLabel(dueDate?: string, dueTime?: string): string {
+/** 人类可读的日期标签，尽量贴近 To Do 惯用措辞 */
+export function dueLabel(dueDate?: string, dueTime?: string, locale?: Locale): string {
   if (!dueDate) return "";
+  const loc = locale ?? getActiveLocale();
   const today = todayISO();
   const tomorrow = dateToISO(new Date(Date.now() + 86400000));
   const yesterday = dateToISO(new Date(Date.now() - 86400000));
   let base: string;
-  if (dueDate === today) base = "今天";
-  else if (dueDate === tomorrow) base = "明天";
-  else if (dueDate === yesterday) base = "昨天";
+  if (dueDate === today) base = loc === "zh-CN" ? "今天" : "Today";
+  else if (dueDate === tomorrow) base = loc === "zh-CN" ? "明天" : "Tomorrow";
+  else if (dueDate === yesterday) base = loc === "zh-CN" ? "昨天" : "Yesterday";
   else {
     const d = isoToDate(dueDate);
     const sameYear = d.getFullYear() === new Date().getFullYear();
-    base = sameYear
-      ? `${d.getMonth() + 1}月${d.getDate()}日 周${weekdayCN(d)}`
-      : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    if (loc === "zh-CN") {
+      base = sameYear
+        ? `${d.getMonth() + 1}月${d.getDate()}日 周${weekdayCN(d)}`
+        : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    } else {
+      const wd = EN_WEEKDAYS_SHORT[d.getDay()];
+      const mon = EN_MONTHS_SHORT[d.getMonth()];
+      base = sameYear
+        ? `${wd}, ${mon} ${d.getDate()}`
+        : `${mon} ${d.getDate()}, ${d.getFullYear()}`;
+    }
   }
   return dueTime ? `${base} ${dueTime}` : base;
 }
 
-/** 日期的口语标签：今天 / 明天 / 昨天 / 11月29日, 周日 */
-export function dayLabel(iso: string): string {
+/** 日期的口语标签：今天 / 明天 / 昨天 / 11月29日, 周日 / Sun, Nov 29 */
+export function dayLabel(iso: string, locale?: Locale): string {
+  const loc = locale ?? getActiveLocale();
   const today = todayISO();
-  if (iso === today) return "今天";
-  if (iso === dateToISO(new Date(Date.now() + 86400000))) return "明天";
-  if (iso === dateToISO(new Date(Date.now() - 86400000))) return "昨天";
+  if (iso === today) return loc === "zh-CN" ? "今天" : "Today";
+  if (iso === dateToISO(new Date(Date.now() + 86400000))) {
+    return loc === "zh-CN" ? "明天" : "Tomorrow";
+  }
+  if (iso === dateToISO(new Date(Date.now() - 86400000))) {
+    return loc === "zh-CN" ? "昨天" : "Yesterday";
+  }
   const d = isoToDate(iso);
-  return `${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`;
+  if (loc === "zh-CN") {
+    return `${d.getMonth() + 1}月${d.getDate()}日, 周${weekdayCN(d)}`;
+  }
+  return `${EN_WEEKDAYS_SHORT[d.getDay()]}, ${EN_MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
 }
 
-export function reminderLabel(ts?: number): string {
+export function reminderLabel(ts?: number, locale?: Locale): string {
   if (!ts) return "";
+  const loc = locale ?? getActiveLocale();
   const d = new Date(ts);
   const date = format(d, "yyyy-MM-dd");
   const today = todayISO();
-  const day = date === today ? "今天" : dueLabel(date);
+  const day =
+    date === today
+      ? loc === "zh-CN"
+        ? "今天"
+        : "Today"
+      : dueLabel(date, undefined, loc);
   return `${day} ${format(d, "HH:mm")}`;
+}
+
+/** 「我的一天」顶部日期副标题：11月29日，星期日 / Sunday, November 29 */
+export function formatDateHeader(d: Date, locale?: Locale): string {
+  const loc = locale ?? getActiveLocale();
+  if (loc === "zh-CN") {
+    return `${d.getMonth() + 1}月${d.getDate()}日，星期${weekdayCN(d)}`;
+  }
+  return `${EN_WEEKDAYS_FULL[d.getDay()]}, ${EN_MONTHS_FULL[d.getMonth()]} ${d.getDate()}`;
+}
+
+/** 创建/完成日期紧凑标签：10月23日 周五 / Fri, Oct 23 */
+export function formatShortMonthDayWeekday(ts: number, locale?: Locale): string {
+  const loc = locale ?? getActiveLocale();
+  const d = new Date(ts);
+  if (loc === "zh-CN") {
+    return `${d.getMonth() + 1}月${d.getDate()}日 周${weekdayCN(d)}`;
+  }
+  return `${EN_WEEKDAYS_SHORT[d.getDay()]}, ${EN_MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
+}
+
+/** 月份年份标题（供自定义日历使用）：2026年11月 / November 2026 */
+export function formatYearMonth(year: number, monthZeroBased: number, locale?: Locale): string {
+  const loc = locale ?? getActiveLocale();
+  if (loc === "zh-CN") {
+    return `${year}年${monthZeroBased + 1}月`;
+  }
+  return `${EN_MONTHS_FULL[monthZeroBased]} ${year}`;
 }
 
 export function combineDateTime(dueDate?: string, dueTime?: string): Date | null {

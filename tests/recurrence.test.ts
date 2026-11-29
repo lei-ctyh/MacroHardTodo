@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   buildNextTask,
   describeRecurrence,
   nextOccurrence,
   nextOccurrenceOnOrAfter,
+  setActiveLocale,
 } from "@macrohard-todo/core";
 import type { Task } from "@macrohard-todo/core";
+
+beforeEach(() => {
+  setActiveLocale("zh-CN");
+});
 
 const now = Date.now();
 

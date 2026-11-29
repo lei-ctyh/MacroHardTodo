@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { sortTasks, viewKey } from "@macrohard-todo/core";
+import { beforeEach, describe, expect, it } from "vitest";
+import { setActiveLocale, sortTasks, viewKey } from "@macrohard-todo/core";
 import type { Task } from "@macrohard-todo/core";
+
+beforeEach(() => {
+  setActiveLocale("zh-CN");
+});
 
 const base = 1_700_000_000_000;
 

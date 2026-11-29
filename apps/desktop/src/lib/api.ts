@@ -56,6 +56,9 @@ export const api = {
   dataDir: () => invoke<string>("data_dir_path"),
   setTitleBarTheme: (dark: boolean) =>
     invoke<void>("set_titlebar_theme", { dark }),
+  getSystemLocale: () => invoke<string | null>("get_system_locale"),
+  setTrayLanguage: (locale: string) =>
+    invoke<void>("set_tray_language", { locale }),
   exportData: (path: string, content: string) =>
     invoke<void>("export_data", { path, content }),
   importData: (path: string) => invoke<string>("import_data", { path }),

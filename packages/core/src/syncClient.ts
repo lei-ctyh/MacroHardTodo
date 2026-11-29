@@ -1,4 +1,5 @@
 import type { SyncTransport } from "./adapter";
+import { t } from "./i18n";
 import { fingerprint, mergeDB } from "./merge";
 import type { DB } from "./model";
 
@@ -44,13 +45,13 @@ async function decodeRemote(
     return JSON.parse(text) as DB;
   } catch {
     if (!cfg.passphrase) {
-      throw new Error("远端数据不是明文，请先在同步设置里填写加密口令");
+      throw new Error(t("sync.errEncryptedNeedsPass"));
     }
     text = await transport.cryptoDecrypt(cfg.passphrase, text);
     try {
       return JSON.parse(text) as DB;
     } catch {
-      throw new Error("远端数据解密后仍不是有效的 Todo 文档");
+      throw new Error(t("sync.errInvalidDecrypted"));
     }
   }
 }
@@ -58,7 +59,7 @@ async function decodeRemote(
 function validateDB(value: unknown): DB {
   const db = value as DB;
   if (!db || typeof db !== "object" || !Array.isArray(db.lists) || !Array.isArray(db.tasks)) {
-    throw new Error("远端文件不是 MacroHard Todo 的数据格式");
+    throw new Error(t("sync.errInvalidFormat"));
   }
   return db;
 }
@@ -99,7 +100,7 @@ export async function doSyncWith(
     return {
       db: merged,
       uploaded: false,
-      message: remote ? "已是最新，无需上传" : "已上传",
+      message: remote ? t("sync.upToDate") : t("sync.uploaded"),
     };
   }
 
@@ -120,13 +121,13 @@ export async function doSyncWith(
     }
     result = await upload(null);
     if (result.precondition) {
-      throw new Error("同步冲突未能自动解决，请稍后重试");
+      throw new Error(t("sync.errConflict"));
     }
   }
 
   return {
     db: merged,
     uploaded: true,
-    message: remote ? "已合并并上传" : "已创建远端数据并上传",
+    message: remote ? t("sync.mergedAndUploaded") : t("sync.createdAndUploaded"),
   };
 }

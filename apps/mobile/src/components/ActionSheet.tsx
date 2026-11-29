@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { BottomSheetOverlay } from "./BottomSheetOverlay";
 
@@ -33,6 +34,7 @@ export function ActionSheet({
 }: ActionSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { t } = useI18n();
 
   return (
     <BottomSheetOverlay
@@ -73,7 +75,9 @@ export function ActionSheet({
           onPress={onClose}
           hitSlop={10}
         >
-          <Text style={[styles.doneText, { color: palette.accent }]}>完成</Text>
+          <Text style={[styles.doneText, { color: palette.accent }]}>
+            {t("common.done")}
+          </Text>
         </Pressable>
       </View>
 

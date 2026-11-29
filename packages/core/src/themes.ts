@@ -1,3 +1,4 @@
+import { t, type Locale, type MessageKey } from "./i18n";
 import type { DB, ListTheme, SmartViewId } from "./model";
 
 export const MYDAY_THEME_KEY = "mydayTheme";
@@ -5,25 +6,30 @@ export const MYDAY_THEME_KEY = "mydayTheme";
 export interface ThemePreset {
   id: string;
   name: string;
+  labelKey: MessageKey;
   ext?: "jpg" | "webp";
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "dawn", name: "破晓" },
-  { id: "sea", name: "海面" },
-  { id: "forest", name: "森林" },
-  { id: "night", name: "星夜" },
-  { id: "desert", name: "沙丘" },
-  { id: "aurora", name: "极光", ext: "webp" },
-  { id: "city", name: "城市" },
-  { id: "bloom", name: "花园" },
-  { id: "alpine", name: "雪山" },
-  { id: "autumn", name: "秋林" },
-  { id: "lake", name: "湖光" },
-  { id: "sakura", name: "樱暮" },
-  { id: "canyon", name: "峡谷", ext: "webp" },
-  { id: "nebula", name: "星云" },
+  { id: "dawn", name: "破晓", labelKey: "theme.preset.dawn" },
+  { id: "sea", name: "海面", labelKey: "theme.preset.sea" },
+  { id: "forest", name: "森林", labelKey: "theme.preset.forest" },
+  { id: "night", name: "星夜", labelKey: "theme.preset.night" },
+  { id: "desert", name: "沙丘", labelKey: "theme.preset.desert" },
+  { id: "aurora", name: "极光", labelKey: "theme.preset.aurora", ext: "webp" },
+  { id: "city", name: "城市", labelKey: "theme.preset.city" },
+  { id: "bloom", name: "花园", labelKey: "theme.preset.bloom" },
+  { id: "alpine", name: "雪山", labelKey: "theme.preset.alpine" },
+  { id: "autumn", name: "秋林", labelKey: "theme.preset.autumn" },
+  { id: "lake", name: "湖光", labelKey: "theme.preset.lake" },
+  { id: "sakura", name: "樱暮", labelKey: "theme.preset.sakura" },
+  { id: "canyon", name: "峡谷", labelKey: "theme.preset.canyon", ext: "webp" },
+  { id: "nebula", name: "星云", labelKey: "theme.preset.nebula" },
 ];
+
+export function themePresetName(preset: ThemePreset, locale?: Locale): string {
+  return t(preset.labelKey, undefined, locale);
+}
 
 const PRESET_EXT = new Map(THEME_PRESETS.map((p) => [p.id, p.ext ?? "jpg"]));
 

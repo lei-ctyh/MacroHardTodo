@@ -1,7 +1,14 @@
 import { createStep, nowMs, uid, type RecurrenceRule, type Task } from "./model";
 import { dateToISO, daysBetweenISO, isoToDate, todayISO } from "./dates";
+import { getActiveLocale, type Locale } from "./i18n";
 
 export const WEEKDAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
+const EN_WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function getWeekdayNames(locale?: Locale): string[] {
+  const loc = locale ?? getActiveLocale();
+  return loc === "zh-CN" ? WEEKDAY_NAMES : EN_WEEKDAY_NAMES;
+}
 
 /** 根据当前实例的日期与规则，返回下一次发生的日期（YYYY-MM-DD）；已结束返回 null */
 export function nextOccurrence(currentISO: string, rule: RecurrenceRule): string | null {
@@ -142,28 +149,54 @@ export function nextDateForTask(task: Task): string | null {
   });
 }
 
-export function describeRecurrence(rule: RecurrenceRule): string {
+export function describeRecurrence(rule: RecurrenceRule, locale?: Locale): string {
+  const loc = locale ?? getActiveLocale();
   const interval = Math.max(1, rule.interval || 1);
-  const unit =
-    rule.freq === "daily"
-      ? "天"
-      : rule.freq === "weekly"
-        ? "周"
-        : rule.freq === "monthly"
-          ? "个月"
-          : "年";
-  const every = interval === 1 ? `每${unit}` : `每 ${interval} ${unit}`;
-  if (
+  const isWorkdays =
     rule.freq === "weekly" &&
     interval === 1 &&
     rule.byWeekday?.length === 5 &&
-    [1, 2, 3, 4, 5].every((day) => rule.byWeekday!.includes(day))
-  ) {
-    return "工作日";
+    [1, 2, 3, 4, 5].every((day) => rule.byWeekday!.includes(day));
+
+  if (loc === "zh-CN") {
+    if (isWorkdays) return "工作日";
+    const unit =
+      rule.freq === "daily"
+        ? "天"
+        : rule.freq === "weekly"
+          ? "周"
+          : rule.freq === "monthly"
+            ? "个月"
+            : "年";
+    const every = interval === 1 ? `每${unit}` : `每 ${interval} ${unit}`;
+    if (rule.freq === "weekly" && rule.byWeekday?.length) {
+      const days = rule.byWeekday.map((d) => `周${WEEKDAY_NAMES[d]}`).join("、");
+      return `${every} ${days}`;
+    }
+    return every;
   }
+
+  if (isWorkdays) return "Weekdays";
+  const singular =
+    rule.freq === "daily"
+      ? "Daily"
+      : rule.freq === "weekly"
+        ? "Weekly"
+        : rule.freq === "monthly"
+          ? "Monthly"
+          : "Yearly";
+  const pluralUnit =
+    rule.freq === "daily"
+      ? "days"
+      : rule.freq === "weekly"
+        ? "weeks"
+        : rule.freq === "monthly"
+          ? "months"
+          : "years";
+  const every = interval === 1 ? singular : `Every ${interval} ${pluralUnit}`;
   if (rule.freq === "weekly" && rule.byWeekday?.length) {
-    const days = rule.byWeekday.map((d) => `周${WEEKDAY_NAMES[d]}`).join("、");
-    return `${every} ${days}`;
+    const days = rule.byWeekday.map((d) => EN_WEEKDAY_NAMES[d]).join(", ");
+    return `${every} on ${days}`;
   }
   return every;
 }

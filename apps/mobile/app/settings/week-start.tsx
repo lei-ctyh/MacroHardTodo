@@ -2,15 +2,18 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronLeft } from "lucide-react-native";
-import { WEEK_START_OPTIONS } from "@macrohard-todo/core";
+import { getWeekStartOptions } from "@macrohard-todo/core";
+import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { usePalette } from "../../src/theme/colors";
 
 export default function WeekStartScreen() {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const weekStartsOn = useMobileStore((s) => s.db.settings.weekStartsOn);
   const updateSettings = useMobileStore((s) => s.updateSettings);
+  const options = getWeekStartOptions(locale);
 
   return (
     <View style={[styles.container, { backgroundColor: palette.bgGrouped }]}>
@@ -28,15 +31,17 @@ export default function WeekStartScreen() {
           style={styles.leftBtn}
           onPress={() => router.back()}
           hitSlop={10}
-          accessibilityLabel="返回设置"
+          accessibilityLabel={t("settings.backToSettingsAria")}
         >
           <ChevronLeft size={24} color={palette.accent} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: palette.text }]}>
-          一周的开始
+          {t("weekStart.label")}
         </Text>
         <Pressable style={styles.rightBtn} onPress={() => router.back()} hitSlop={10}>
-          <Text style={[styles.doneText, { color: palette.accent }]}>完成</Text>
+          <Text style={[styles.doneText, { color: palette.accent }]}>
+            {t("common.done")}
+          </Text>
         </Pressable>
       </View>
 
@@ -56,9 +61,9 @@ export default function WeekStartScreen() {
             },
           ]}
         >
-          {WEEK_START_OPTIONS.map((opt, idx) => {
+          {options.map((opt, idx) => {
             const selected = weekStartsOn === opt.value;
-            const last = idx === WEEK_START_OPTIONS.length - 1;
+            const last = idx === options.length - 1;
             return (
               <Pressable
                 key={String(opt.value)}

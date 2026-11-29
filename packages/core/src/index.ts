@@ -3,6 +3,7 @@ export * from "./cryptoSpec";
 export * from "./dates";
 export * from "./emoji";
 export * from "./graphImport";
+export * from "./i18n";
 export * from "./merge";
 export * from "./model";
 export * from "./recurrence";

@@ -3,10 +3,13 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../lib/api";
+import { useI18n } from "../lib/useI18n";
 import {
-  WEEK_START_OPTIONS,
+  getWeekStartOptions,
   profileDisplay,
   resolveProfile,
+  type LanguageSetting,
+  type MessageKey,
   type ToggleableSmartViewId,
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
@@ -44,41 +47,53 @@ type DataDirStatus =
 
 const SMART_LIST_SETTINGS: {
   id: ToggleableSmartViewId;
-  label: string;
+  labelKey: MessageKey;
   Icon: typeof StarOutlineIcon;
   color: string;
 }[] = [
   {
     id: "important",
-    label: "重要",
+    labelKey: "view.important",
     Icon: StarOutlineIcon,
     color: "var(--text-secondary)",
   },
   {
     id: "planned",
-    label: "计划内",
+    labelKey: "view.planned",
     Icon: CalendarIcon,
     color: "var(--text-secondary)",
   },
   {
     id: "completed",
-    label: "已完成",
+    labelKey: "view.completed",
     Icon: CompletedIcon,
     color: "var(--smart-red)",
   },
   {
     id: "all",
-    label: "全部",
+    labelKey: "view.all",
     Icon: AllIcon,
     color: "var(--smart-red)",
   },
 ];
 
-const THEME_OPTIONS = [
-  { value: "light", label: "浅色主题" },
-  { value: "dark", label: "深色主题" },
-  { value: "system", label: "跟随系统主题" },
-] as const;
+const THEME_OPTIONS: readonly {
+  value: "light" | "dark" | "system";
+  labelKey: MessageKey;
+}[] = [
+  { value: "light", labelKey: "theme.light" },
+  { value: "dark", labelKey: "theme.dark" },
+  { value: "system", labelKey: "theme.system" },
+];
+
+const LANGUAGE_OPTIONS: readonly {
+  value: LanguageSetting;
+  labelKey: MessageKey;
+}[] = [
+  { value: "system", labelKey: "language.system" },
+  { value: "en", labelKey: "language.en" },
+  { value: "zh-CN", labelKey: "language.zhCN" },
+];
 
 const PURGE_DAY_PRESETS = [0, 7, 14, 30, 90, 180, 365] as const;
 const APP_VERSION =
@@ -90,6 +105,7 @@ const BUG_REPORT_URL = `${REPO_URL}/issues/new?template=bug_report.yml`;
 const FEATURE_REQUEST_URL = `${REPO_URL}/issues/new?template=feature_request.yml`;
 
 export function SettingsPage() {
+  const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
@@ -169,7 +185,10 @@ export function SettingsPage() {
       else await disable();
       setAutostart(await isEnabled());
     } catch (err) {
-      setMessage({ kind: "err", text: `开机自启设置失败：${String(err)}` });
+      setMessage({
+        kind: "err",
+        text: t("settings.autostartFailed", { err: String(err) }),
+      });
     }
   };
 
@@ -192,7 +211,7 @@ export function SettingsPage() {
       setCopiedPath(true);
       setTimeout(() => setCopiedPath(false), 1800);
     } catch {
-      setMessage({ kind: "err", text: "复制路径失败，请手动选中复制" });
+      setMessage({ kind: "err", text: t("settings.copyPathFailed") });
     }
   };
 
@@ -212,7 +231,7 @@ export function SettingsPage() {
       setCopiedAbout(true);
       setTimeout(() => setCopiedAbout(false), 1800);
     } catch {
-      setMessage({ kind: "err", text: "复制版本信息失败" });
+      setMessage({ kind: "err", text: t("settings.copyAboutFailed") });
     }
   };
 
@@ -225,9 +244,12 @@ export function SettingsPage() {
       if (!path) return;
       setBusy("export-json");
       await exportJson(path);
-      setMessage({ kind: "ok", text: "已导出 JSON 备份" });
+      setMessage({ kind: "ok", text: t("settings.exportedJson") });
     } catch (err) {
-      setMessage({ kind: "err", text: `导出失败：${String(err)}` });
+      setMessage({
+        kind: "err",
+        text: t("settings.exportFailed", { err: String(err) }),
+      });
     } finally {
       setBusy(null);
     }
@@ -242,9 +264,12 @@ export function SettingsPage() {
       if (typeof path !== "string") return;
       setBusy("import-json");
       await importJson(path);
-      setMessage({ kind: "ok", text: "已导入并合并备份" });
+      setMessage({ kind: "ok", text: t("settings.importedJson") });
     } catch (err) {
-      setMessage({ kind: "err", text: `导入失败：${String(err)}` });
+      setMessage({
+        kind: "err",
+        text: t("settings.importFailed", { err: String(err) }),
+      });
     } finally {
       setBusy(null);
     }
@@ -259,9 +284,12 @@ export function SettingsPage() {
       if (!path) return;
       setBusy("export-csv");
       await exportCsv(path);
-      setMessage({ kind: "ok", text: "已导出 CSV" });
+      setMessage({ kind: "ok", text: t("settings.exportedCsv") });
     } catch (err) {
-      setMessage({ kind: "err", text: `导出失败：${String(err)}` });
+      setMessage({
+        kind: "err",
+        text: t("settings.exportFailed", { err: String(err) }),
+      });
     } finally {
       setBusy(null);
     }
@@ -276,9 +304,12 @@ export function SettingsPage() {
       if (typeof path !== "string") return;
       setBusy("import-csv");
       await importCsv(path);
-      setMessage({ kind: "ok", text: "已从 CSV 导入任务" });
+      setMessage({ kind: "ok", text: t("settings.importedCsv") });
     } catch (err) {
-      setMessage({ kind: "err", text: `导入失败：${String(err)}` });
+      setMessage({
+        kind: "err",
+        text: t("settings.importFailed", { err: String(err) }),
+      });
     } finally {
       setBusy(null);
     }
@@ -286,14 +317,18 @@ export function SettingsPage() {
 
   const hasWebdav = Boolean(settings.webdavUrl && settings.webdavUser);
   const syncSummary = sync.running
-    ? "正在同步…"
+    ? t("settings.syncing")
     : sync.error
-      ? `同步失败：${sync.error}`
+      ? t("settings.syncFailed", { err: sync.error })
       : hasWebdav
         ? settings.lastSyncAt
-          ? `上次同步：${new Date(settings.lastSyncAt).toLocaleString("zh-CN")}`
-          : "尚未同步"
-        : "未配置";
+          ? t("settings.lastSync", {
+              time: new Date(settings.lastSyncAt).toLocaleString(locale),
+            })
+          : t("settings.notSyncedYet")
+        : t("settings.notConfigured");
+
+  const weekStartOptions = getWeekStartOptions(locale);
 
   const purgeOptions = PURGE_DAY_PRESETS.includes(
     settings.autoPurgeCompletedDays as (typeof PURGE_DAY_PRESETS)[number],
@@ -310,12 +345,12 @@ export function SettingsPage() {
           type="button"
           className="settings-back-btn"
           onClick={closeSettings}
-          aria-label="返回"
-          title="返回 (Esc)"
+          aria-label={t("common.back")}
+          title={t("settings.backTitle")}
         >
           <BackIcon size={18} strokeWidth={1.75} />
         </button>
-        <h1 className="settings-page-title">设置</h1>
+        <h1 className="settings-page-title">{t("settings.title")}</h1>
       </header>
 
       <div className="settings-scroll">
@@ -335,8 +370,8 @@ export function SettingsPage() {
               type="button"
               className={`settings-avatar ${avatarUrl ? "has-photo" : "has-logo"}`}
               onClick={() => void pickAvatar()}
-              title="更换头像"
-              aria-label="更换头像"
+              title={t("settings.changeAvatar")}
+              aria-label={t("settings.changeAvatar")}
             >
               <img src={avatarUrl ?? "/logo.png"} alt="" />
             </button>
@@ -352,47 +387,47 @@ export function SettingsPage() {
                 className="btn small"
                 onClick={startEditProfile}
               >
-                编辑资料
+                {t("settings.editProfileShort")}
               </button>
             </div>
           </section>
 
           <section className="settings-section">
-            <h2>常规</h2>
+            <h2>{t("settings.section.general")}</h2>
             <SettingToggleItem
-              label="在顶部添加新任务"
+              label={t("settings.addTasksOnTop")}
               checked={settings.addTasksOnTop}
               onChange={(checked) => updateSettings({ addTasksOnTop: checked })}
             />
             <SettingToggleItem
-              label="将带有星标的任务移至顶部"
+              label={t("settings.moveStarredToTop")}
               checked={settings.moveStarredToTop}
               onChange={(checked) =>
                 updateSettings({ moveStarredToTop: checked })
               }
             />
             <SettingToggleItem
-              label="播放完成提示音"
+              label={t("settings.playCompletionSound")}
               checked={settings.playCompletionSound}
               onChange={(checked) =>
                 updateSettings({ playCompletionSound: checked })
               }
             />
             <SettingToggleItem
-              label="在删除前确认"
+              label={t("settings.confirmBeforeDelete")}
               checked={settings.confirmBeforeDelete}
               onChange={(checked) =>
                 updateSettings({ confirmBeforeDelete: checked })
               }
             />
             <SettingToggleItem
-              label="使用 Windows 启动自动启动应用"
+              label={t("settings.autostartSystem")}
               checked={autostart}
               onChange={(checked) => void toggleAutostart(checked)}
             />
             <div className="settings-item">
               <label className="settings-item-label" htmlFor="week-start-select">
-                一周的开始
+                {t("weekStart.label")}
               </label>
               <select
                 id="week-start-select"
@@ -407,9 +442,28 @@ export function SettingsPage() {
                   updateSettings({ weekStartsOn: next });
                 }}
               >
-                {WEEK_START_OPTIONS.map((opt) => (
+                {weekStartOptions.map((opt) => (
                   <option key={String(opt.value)} value={String(opt.value)}>
                     {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="settings-item">
+              <label className="settings-item-label" htmlFor="language-select">
+                {t("language.label")}
+              </label>
+              <select
+                id="language-select"
+                className="settings-select"
+                value={settings.language}
+                onChange={(e) =>
+                  updateSettings({ language: e.target.value as LanguageSetting })
+                }
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {t(opt.labelKey)}
                   </option>
                 ))}
               </select>
@@ -417,11 +471,11 @@ export function SettingsPage() {
           </section>
 
           <section className="settings-section">
-            <h2>主题</h2>
+            <h2>{t("settings.section.theme")}</h2>
             <div
               className="theme-radio-group"
               role="radiogroup"
-              aria-label="主题"
+              aria-label={t("settings.section.theme")}
             >
               {THEME_OPTIONS.map((opt) => {
                 const selected = settings.theme === opt.value;
@@ -435,7 +489,7 @@ export function SettingsPage() {
                     onClick={() => updateSettings({ theme: opt.value })}
                   >
                     <span className="theme-radio-dot" aria-hidden />
-                    <span>{opt.label}</span>
+                    <span>{t(opt.labelKey)}</span>
                   </button>
                 );
               })}
@@ -443,10 +497,11 @@ export function SettingsPage() {
           </section>
 
           <section className="settings-section">
-            <h2>智能列表</h2>
+            <h2>{t("settings.section.smartLists")}</h2>
             <div className="settings-smart-list">
-              {SMART_LIST_SETTINGS.map(({ id, label, Icon, color }) => {
+              {SMART_LIST_SETTINGS.map(({ id, labelKey, Icon, color }) => {
                 const checked = settings.smartListVisibility?.[id] !== false;
+                const label = t(labelKey);
                 return (
                   <div key={id} className="settings-smart-row">
                     <span className="settings-smart-icon" style={{ color }}>
@@ -455,7 +510,7 @@ export function SettingsPage() {
                     <span className="settings-smart-label">{label}</span>
                     <ToggleSwitch
                       checked={checked}
-                      ariaLabel={`显示智能列表「${label}」`}
+                      ariaLabel={t("settings.smartListToggleAria", { label })}
                       onChange={(next) => toggleSmartList(id, next)}
                     />
                   </div>
@@ -464,14 +519,14 @@ export function SettingsPage() {
             </div>
             <div className="settings-sub-group">
               <SettingToggleItem
-                label="自动隐藏空的智能列表"
+                label={t("settings.autoHideEmptySmartLists")}
                 checked={settings.autoHideEmptySmartLists}
                 onChange={(checked) =>
                   updateSettings({ autoHideEmptySmartLists: checked })
                 }
               />
               <SettingToggleItem
-                label="在“我的一天”中显示“今天截止”的任务"
+                label={t("settings.showDueTodayInMyDay")}
                 checked={settings.showDueTodayInMyDay}
                 onChange={(checked) =>
                   updateSettings({ showDueTodayInMyDay: checked })
@@ -481,9 +536,9 @@ export function SettingsPage() {
           </section>
 
           <section className="settings-section">
-            <h2>通知</h2>
+            <h2>{t("settings.section.notifications")}</h2>
             <SettingToggleItem
-              label="提醒"
+              label={t("date.reminder")}
               checked={settings.reminderEnabled}
               onChange={(checked) =>
                 updateSettings({ reminderEnabled: checked })
@@ -492,7 +547,7 @@ export function SettingsPage() {
           </section>
 
           <section className="settings-section">
-            <h2>同步与数据</h2>
+            <h2>{t("settings.section.syncData")}</h2>
             <div className="settings-action-list">
               <div
                 className="settings-action-row clickable"
@@ -509,7 +564,7 @@ export function SettingsPage() {
                 <span className="settings-action-icon">
                   <CloudIcon size={16} strokeWidth={1.5} />
                 </span>
-                <span className="settings-action-label">WebDAV 同步</span>
+                <span className="settings-action-label">{t("sync.title")}</span>
                 <span className="settings-action-trail">
                   <span
                     className={`settings-action-status ${sync.error ? "error" : ""}`}
@@ -526,7 +581,7 @@ export function SettingsPage() {
                         void syncNow();
                       }}
                     >
-                      {sync.running ? "同步中" : "同步"}
+                      {sync.running ? t("settings.syncingShort") : t("settings.syncNowShort")}
                     </button>
                   ) : null}
                   <ChevronRightIcon
@@ -545,7 +600,7 @@ export function SettingsPage() {
                 <span className="settings-action-icon">
                   <RefreshIcon size={16} strokeWidth={1.5} />
                 </span>
-                <span className="settings-action-label">从微软 To Do 迁移</span>
+                <span className="settings-action-label">{t("settings.migration")}</span>
                 <span className="settings-action-trail">
                   <ChevronRightIcon
                     size={16}
@@ -559,7 +614,7 @@ export function SettingsPage() {
                 <span className="settings-action-icon">
                   <DownloadIcon size={16} strokeWidth={1.5} />
                 </span>
-                <span className="settings-action-label">导出数据</span>
+                <span className="settings-action-label">{t("settings.exportData")}</span>
                 <span className="settings-action-trail">
                   <button
                     type="button"
@@ -584,7 +639,7 @@ export function SettingsPage() {
                 <span className="settings-action-icon">
                   <UploadIcon size={16} strokeWidth={1.5} />
                 </span>
-                <span className="settings-action-label">导入数据</span>
+                <span className="settings-action-label">{t("settings.importData")}</span>
                 <span className="settings-action-trail">
                   <button
                     type="button"
@@ -613,7 +668,7 @@ export function SettingsPage() {
                   className="settings-action-label"
                   htmlFor="purge-days-select"
                 >
-                  自动清理已完成任务
+                  {t("settings.autoPurge")}
                 </label>
                 <span className="settings-action-trail">
                   <select
@@ -631,7 +686,7 @@ export function SettingsPage() {
                   >
                     {purgeOptions.map((days) => (
                       <option key={days} value={days}>
-                        {days === 0 ? "关闭" : `${days} 天后`}
+                        {days === 0 ? t("common.off") : t("settings.autoPurgeDays", { days })}
                       </option>
                     ))}
                   </select>
@@ -648,10 +703,10 @@ export function SettingsPage() {
                   <span className="settings-action-icon">
                     <FolderIcon size={16} strokeWidth={1.5} />
                   </span>
-                  <span className="settings-action-label">数据目录</span>
+                  <span className="settings-action-label">{t("settings.dataDirShort")}</span>
                   <span className="settings-action-trail">
                     <span className="settings-action-path mono">
-                      {copiedPath ? "已复制路径" : dataDirStatus.path}
+                      {copiedPath ? t("settings.copiedPath") : dataDirStatus.path}
                     </span>
                     <CopyIcon
                       size={14}
@@ -665,9 +720,9 @@ export function SettingsPage() {
                   <span className="settings-action-icon">
                     <FolderIcon size={16} strokeWidth={1.5} />
                   </span>
-                  <span className="settings-action-label">数据目录</span>
+                  <span className="settings-action-label">{t("settings.dataDirShort")}</span>
                   <span className="settings-action-trail">
-                    <span className="settings-action-status">浏览器本地存储</span>
+                    <span className="settings-action-status">{t("settings.browserStorage")}</span>
                   </span>
                 </div>
               ) : null}
@@ -675,7 +730,7 @@ export function SettingsPage() {
           </section>
 
           <section className="settings-section settings-about">
-            <h2>关于</h2>
+            <h2>{t("settings.section.about")}</h2>
             <div className="settings-card">
               <div className="settings-about-head">
                 <div className="settings-about-logo">
@@ -684,7 +739,7 @@ export function SettingsPage() {
                 <div className="settings-about-heading">
                   <div className="settings-about-name">MacroHard Todo</div>
                   <div className="settings-about-sub">
-                    版本 v{APP_VERSION} · MIT
+                    {t("settings.aboutVersion", { version: APP_VERSION })}
                   </div>
                 </div>
                 <button
@@ -693,7 +748,7 @@ export function SettingsPage() {
                   onClick={() => void openExternal(RELEASES_URL)}
                 >
                   <RefreshIcon size={13} />
-                  <span>检查更新</span>
+                  <span>{t("settings.checkUpdate")}</span>
                 </button>
               </div>
 
@@ -704,7 +759,7 @@ export function SettingsPage() {
                   onClick={() => void openExternal(REPO_URL)}
                 >
                   <OpenIcon size={13} />
-                  <span>GitHub 仓库</span>
+                  <span>{t("settings.githubRepo")}</span>
                 </button>
                 <button
                   type="button"
@@ -712,7 +767,7 @@ export function SettingsPage() {
                   onClick={() => void openExternal(CHANGELOG_URL)}
                 >
                   <SparklesIcon size={13} />
-                  <span>更新日志</span>
+                  <span>{t("settings.changelog")}</span>
                 </button>
                 <button
                   type="button"
@@ -720,7 +775,7 @@ export function SettingsPage() {
                   onClick={() => void openExternal(BUG_REPORT_URL)}
                 >
                   <InfoIcon size={13} />
-                  <span>问题反馈</span>
+                  <span>{t("settings.bugReport")}</span>
                 </button>
                 <button
                   type="button"
@@ -728,7 +783,7 @@ export function SettingsPage() {
                   onClick={() => void openExternal(FEATURE_REQUEST_URL)}
                 >
                   <LightbulbIcon size={13} />
-                  <span>功能建议</span>
+                  <span>{t("settings.featureRequest")}</span>
                 </button>
                 <button
                   type="button"
@@ -736,7 +791,7 @@ export function SettingsPage() {
                   onClick={() => void copyAppInfo()}
                 >
                   <CopyIcon size={13} />
-                  <span>{copiedAbout ? "已复制" : "复制版本信息"}</span>
+                  <span>{copiedAbout ? t("settings.copied") : t("settings.copyVersionInfo")}</span>
                 </button>
               </div>
 
@@ -744,7 +799,7 @@ export function SettingsPage() {
                 <div className="settings-star-banner">
                   <StarFilledIcon size={16} className="settings-star-icon" />
                   <span className="settings-star-text">
-                    今日待办 +1：去 GitHub 给项目点颗星
+                    {t("settings.starBanner")}
                   </span>
                   <button
                     type="button"
@@ -752,13 +807,13 @@ export function SettingsPage() {
                     onClick={() => void openExternal(REPO_URL)}
                   >
                     <OpenIcon size={13} />
-                    <span>去点 Star</span>
+                    <span>{t("settings.starCta")}</span>
                   </button>
                   <button
                     type="button"
                     className="settings-star-close"
                     onClick={() => setStarBannerVisible(false)}
-                    aria-label="关闭提示"
+                    aria-label={t("settings.closeNotice")}
                   >
                     <CloseIcon size={14} />
                   </button>
@@ -771,7 +826,7 @@ export function SettingsPage() {
 
       {editingProfile ? (
         <Modal
-          title="编辑资料"
+          title={t("settings.editProfileShort")}
           narrow
           onClose={() => setEditingProfile(false)}
           footer={
@@ -782,14 +837,14 @@ export function SettingsPage() {
                 className="btn"
                 onClick={() => setEditingProfile(false)}
               >
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
                 className="btn primary"
                 onClick={saveProfile}
               >
-                保存
+                {t("common.save")}
               </button>
             </>
           }
@@ -799,8 +854,8 @@ export function SettingsPage() {
               type="button"
               className={`profile-modal-avatar ${avatarUrl ? "has-photo" : "has-logo"}`}
               onClick={() => void pickAvatar()}
-              title="更换头像"
-              aria-label="更换头像"
+              title={t("settings.changeAvatar")}
+              aria-label={t("settings.changeAvatar")}
             >
               <img src={avatarUrl ?? "/logo.png"} alt="" />
               <span className="profile-modal-avatar-badge" aria-hidden>
@@ -813,7 +868,7 @@ export function SettingsPage() {
                 className="profile-modal-reset"
                 onClick={clearAvatar}
               >
-                恢复默认头像
+                {t("settings.resetAvatar")}
               </button>
             ) : null}
           </div>
@@ -826,7 +881,7 @@ export function SettingsPage() {
             }}
           >
             <div className="form-row">
-              <label htmlFor="profile-name-input">昵称</label>
+              <label htmlFor="profile-name-input">{t("settings.nickname")}</label>
               <input
                 id="profile-name-input"
                 type="text"
@@ -837,15 +892,15 @@ export function SettingsPage() {
               />
             </div>
             <div className="form-row">
-              <label htmlFor="profile-subtitle-input">副标题</label>
+              <label htmlFor="profile-subtitle-input">{t("settings.subtitle")}</label>
               <input
                 id="profile-subtitle-input"
                 type="text"
                 value={subtitleDraft}
                 placeholder={
                   settings.webdavUser
-                    ? `默认显示 ${settings.webdavUser}`
-                    : "留空则不显示"
+                    ? t("settings.subtitleDefaultUser", { user: settings.webdavUser })
+                    : t("settings.subtitleBlank")
                 }
                 onChange={(e) => setSubtitleDraft(e.target.value)}
               />

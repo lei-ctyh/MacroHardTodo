@@ -3,6 +3,7 @@ import {
   MHT1_NONCE_LEN,
   MHT1_SALT_LEN,
   packMht1Bytes,
+  t,
   unpackMht1Bytes,
 } from "@macrohard-todo/core";
 
@@ -93,9 +94,7 @@ export async function mobileCryptoEncrypt(
   plaintext: string,
 ): Promise<string> {
   if (!registeredEngine) {
-    throw new Error(
-      "移动端 MHT1 原生加密引擎尚未接入（需在 Development Build 中注册 Argon2id + AES-256-GCM 原生模块）",
-    );
+    throw new Error(t("sync.errMobileCryptoNotReady"));
   }
   const salt = await registeredEngine.randomBytes(MHT1_SALT_LEN);
   const nonce = await registeredEngine.randomBytes(MHT1_NONCE_LEN);
@@ -113,9 +112,7 @@ export async function mobileCryptoDecrypt(
   payload: string,
 ): Promise<string> {
   if (!registeredEngine) {
-    throw new Error(
-      "移动端 MHT1 原生解密引擎尚未接入（需在 Development Build 中注册 Argon2id + AES-256-GCM 原生模块）",
-    );
+    throw new Error(t("sync.errMobileCryptoNotReady"));
   }
   const { salt, nonce, ciphertext } = unpackMht1Bytes(base64ToBytes(payload.trim()));
   const key = await registeredEngine.argon2id(passphrase, salt, MHT1_ARGON2_PARAMS);

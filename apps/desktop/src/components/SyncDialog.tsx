@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import type { MessageKey } from "@macrohard-todo/core";
 import { api } from "../lib/api";
+import { useI18n } from "../lib/useI18n";
 import { resolveTestUrl } from "../lib/syncClient";
 import { useStore } from "../store/useStore";
 import { Modal } from "./Modal";
@@ -10,39 +12,39 @@ type ProviderId = "jianguoyun" | "nextcloud" | "custom";
 
 const PROVIDERS: {
   id: ProviderId;
-  label: string;
+  labelKey: MessageKey;
   prefix: string;
-  urlPlaceholder: string;
-  userPlaceholder: string;
-  passLabel: string;
-  passPlaceholder: string;
+  urlPlaceholderKey: MessageKey;
+  userPlaceholderKey: MessageKey;
+  passLabelKey: MessageKey;
+  passPlaceholderKey: MessageKey;
 }[] = [
   {
     id: "jianguoyun",
-    label: "坚果云",
+    labelKey: "sync.provider.jianguoyun",
     prefix: "https://dav.jianguoyun.com/dav/",
-    urlPlaceholder: "https://dav.jianguoyun.com/dav/",
-    userPlaceholder: "登录邮箱",
-    passLabel: "应用密码",
-    passPlaceholder: "在安全选项中生成的应用密码",
+    urlPlaceholderKey: "sync.urlPlaceholder.jianguoyun",
+    userPlaceholderKey: "sync.userPlaceholder.jianguoyun",
+    passLabelKey: "sync.password.jianguoyun",
+    passPlaceholderKey: "sync.passwordPlaceholder.jianguoyun",
   },
   {
     id: "nextcloud",
-    label: "Nextcloud",
+    labelKey: "sync.provider.nextcloud",
     prefix: "https://",
-    urlPlaceholder: "https://cloud.example.com/remote.php/dav/files/user/MyTasks",
-    userPlaceholder: "用户名",
-    passLabel: "应用密码 / 密码",
-    passPlaceholder: "密码",
+    urlPlaceholderKey: "sync.urlPlaceholder.nextcloud",
+    userPlaceholderKey: "sync.userPlaceholder.default",
+    passLabelKey: "sync.password.nextcloud",
+    passPlaceholderKey: "sync.passwordPlaceholder.default",
   },
   {
     id: "custom",
-    label: "群晖 / 自定义",
+    labelKey: "sync.provider.custom",
     prefix: "https://",
-    urlPlaceholder: "https://dav.example.com/MyTasks",
-    userPlaceholder: "用户名",
-    passLabel: "密码",
-    passPlaceholder: "密码",
+    urlPlaceholderKey: "sync.urlPlaceholder.custom",
+    userPlaceholderKey: "sync.userPlaceholder.default",
+    passLabelKey: "sync.password.custom",
+    passPlaceholderKey: "sync.passwordPlaceholder.default",
   },
 ];
 
@@ -54,6 +56,7 @@ function detectProvider(rawUrl?: string): ProviderId {
 }
 
 export function SyncDialog() {
+  const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const openDialog = useStore((s) => s.openDialog);
   const updateSettings = useStore((s) => s.updateSettings);
@@ -104,7 +107,7 @@ export function SyncDialog() {
 
   const test = async () => {
     if (!url.trim() || !user.trim()) {
-      setTestResult({ ok: false, text: "请先填写地址和用户名" });
+      setTestResult({ ok: false, text: t("sync.fillRequired") });
       return;
     }
     setTesting(true);
@@ -118,25 +121,28 @@ export function SyncDialog() {
       if ([200, 207].includes(res.status)) {
         setTestResult({
           ok: true,
-          text: "连接成功",
+          text: t("sync.testSuccessSimple"),
         });
       } else if (res.status === 401) {
         setTestResult({
           ok: false,
-          text: "认证失败：请检查用户名与密码（坚果云需使用应用密码）",
+          text: t("sync.testAuthFail"),
         });
       } else if (res.status === 403) {
         setTestResult({
           ok: false,
-          text: "无访问权限（HTTP 403），请检查账号权限或应用密码",
+          text: t("sync.testForbidden"),
         });
       } else if (res.status === 404 || res.status === 409) {
         setTestResult({
           ok: false,
-          text: "目标文件夹不存在，请先在网盘中创建该目录，或直接点「保存并同步」尝试自动创建",
+          text: t("sync.testNotFoundHint"),
         });
       } else {
-        setTestResult({ ok: false, text: `服务器返回 HTTP ${res.status}` });
+        setTestResult({
+          ok: false,
+          text: t("sync.testServerStatus", { status: res.status }),
+        });
       }
     } catch (err) {
       setTestResult({ ok: false, text: String(err) });
@@ -147,11 +153,11 @@ export function SyncDialog() {
 
   const saveAndSync = async () => {
     if (!url.trim() || !user.trim()) {
-      setTestResult({ ok: false, text: "请先填写地址和用户名" });
+      setTestResult({ ok: false, text: t("sync.fillRequired") });
       return;
     }
     if (encrypt && !passphrase) {
-      setTestResult({ ok: false, text: "开启加密时必须填写口令" });
+      setTestResult({ ok: false, text: t("sync.fillPassphrase") });
       return;
     }
     setTestResult(null);
@@ -170,7 +176,7 @@ export function SyncDialog() {
   };
 
   const lastSyncAt = db.settings.lastSyncAt
-    ? new Date(db.settings.lastSyncAt).toLocaleString("zh-CN")
+    ? new Date(db.settings.lastSyncAt).toLocaleString(locale)
     : null;
 
   const statusNode = (() => {
@@ -210,7 +216,9 @@ export function SyncDialog() {
         <div className="dialog-meta-bar">
           <CloudIcon size={14} strokeWidth={1.6} />
           <span>
-            {sync.running ? "正在同步…" : `上次同步：${lastSyncAt}`}
+            {sync.running
+              ? t("settings.syncing")
+              : t("settings.lastSync", { time: lastSyncAt ?? "" })}
           </span>
         </div>
       );
@@ -220,7 +228,7 @@ export function SyncDialog() {
 
   return (
     <Modal
-      title="WebDAV 同步"
+      title={t("sync.title")}
       onClose={close}
       footer={
         <>
@@ -231,11 +239,11 @@ export function SyncDialog() {
             disabled={testing || sync.running}
           >
             {testing ? <span className="spinner" /> : null}
-            测试连接
+            {t("sync.testConnection")}
           </button>
           <span className="spacer" />
           <button type="button" className="btn" onClick={close}>
-            取消
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -244,12 +252,12 @@ export function SyncDialog() {
             disabled={sync.running}
           >
             {sync.running ? <span className="spinner" /> : <SyncIcon size={14} />}
-            保存并同步
+            {t("sync.saveAndSync")}
           </button>
         </>
       }
     >
-      <div className="segmented" role="tablist" aria-label="网盘服务">
+      <div className="segmented" role="tablist" aria-label={t("sync.providersAria")}>
         {PROVIDERS.map((item) => (
           <button
             key={item.id}
@@ -259,40 +267,40 @@ export function SyncDialog() {
             className={`segmented-item ${provider === item.id ? "active" : ""}`}
             onClick={() => selectProvider(item.id)}
           >
-            {item.label}
+            {t(item.labelKey)}
           </button>
         ))}
       </div>
 
       <div className="form-row">
-        <label htmlFor="sync-url">服务器地址</label>
+        <label htmlFor="sync-url">{t("sync.serverUrl")}</label>
         <input
           id="sync-url"
           type="text"
           value={url}
-          placeholder={currentProvider.urlPlaceholder}
+          placeholder={t(currentProvider.urlPlaceholderKey)}
           onChange={(e) => setUrl(e.target.value)}
         />
       </div>
 
       <div className="form-grid-2">
         <div className="form-row">
-          <label htmlFor="sync-user">用户名</label>
+          <label htmlFor="sync-user">{t("sync.username")}</label>
           <input
             id="sync-user"
             type="text"
             value={user}
-            placeholder={currentProvider.userPlaceholder}
+            placeholder={t(currentProvider.userPlaceholderKey)}
             onChange={(e) => setUser(e.target.value)}
           />
         </div>
         <div className="form-row">
-          <label htmlFor="sync-pass">{currentProvider.passLabel}</label>
+          <label htmlFor="sync-pass">{t(currentProvider.passLabelKey)}</label>
           <input
             id="sync-pass"
             type="password"
             value={password}
-            placeholder={currentProvider.passPlaceholder}
+            placeholder={t(currentProvider.passPlaceholderKey)}
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
@@ -300,25 +308,25 @@ export function SyncDialog() {
 
       <div className="dialog-toggle-row">
         <div className="dialog-toggle-label">
-          <span>端到端加密</span>
+          <span>{t("sync.encrypt")}</span>
           <span className="dialog-pill">AES-256</span>
         </div>
         <ToggleSwitch
           checked={encrypt}
           showText={false}
-          ariaLabel="启用端到端加密"
+          ariaLabel={t("sync.enableEncryptAria")}
           onChange={setEncrypt}
         />
       </div>
 
       {encrypt ? (
         <div className="form-row" style={{ marginTop: 8 }}>
-          <label htmlFor="sync-passphrase">加密口令</label>
+          <label htmlFor="sync-passphrase">{t("sync.passphrase")}</label>
           <input
             id="sync-passphrase"
             type="password"
             value={passphrase}
-            placeholder="输入加密口令（丢失无法恢复）"
+            placeholder={t("sync.passphrasePlaceholder")}
             onChange={(e) => setPassphrase(e.target.value)}
           />
         </div>

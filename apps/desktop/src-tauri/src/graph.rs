@@ -1,3 +1,4 @@
+use crate::msg;
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -9,7 +10,7 @@ fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(40))
         .build()
-        .map_err(|e| format!("HTTP 客户端创建失败: {e}"))
+        .map_err(|e| format!("{}: {e}", msg("HTTP 客户端创建失败", "Failed to create HTTP client")))
 }
 
 #[tauri::command]
@@ -19,18 +20,29 @@ pub async fn graph_device_start(client_id: String) -> Result<Value, String> {
         .form(&[("client_id", client_id.as_str()), ("scope", SCOPE)])
         .send()
         .await
-        .map_err(|e| format!("无法连接微软登录服务: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "{}: {e}",
+                msg("无法连接微软登录服务", "Failed to connect to Microsoft sign-in service")
+            )
+        })?;
     let status = res.status();
     let body: Value = res
         .json()
         .await
-        .map_err(|e| format!("响应解析失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("响应解析失败", "Failed to parse response")))?;
     if !status.is_success() {
         let desc = body
             .get("error_description")
             .and_then(|v| v.as_str())
-            .unwrap_or("申请设备码失败");
-        return Err(format!("{desc}（请确认应用 ID 正确且已允许公共客户端）"));
+            .unwrap_or_else(|| msg("申请设备码失败", "Failed to request device code"));
+        return Err(format!(
+            "{desc} ({})",
+            msg(
+                "请确认应用 ID 正确且已允许公共客户端",
+                "Verify the Application ID and ensure public client flows are enabled",
+            )
+        ));
     }
     Ok(json!({
         "deviceCode": body.get("device_code").cloned().unwrap_or(Value::Null),
@@ -55,12 +67,12 @@ pub async fn graph_poll_token(client_id: String, device_code: String) -> Result<
         ])
         .send()
         .await
-        .map_err(|e| format!("轮询授权失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("轮询授权失败", "Authorization polling failed")))?;
     let status = res.status();
     let body: Value = res
         .json()
         .await
-        .map_err(|e| format!("响应解析失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("响应解析失败", "Failed to parse response")))?;
     if status.is_success() {
         return Ok(json!({
             "status": "ok",
@@ -77,8 +89,14 @@ pub async fn graph_poll_token(client_id: String, device_code: String) -> Result<
     Ok(match err {
         "authorization_pending" => json!({ "status": "pending" }),
         "slow_down" => json!({ "status": "slow_down" }),
-        "expired_token" => json!({ "status": "expired", "message": "设备码已过期，请重新开始" }),
-        "authorization_declined" => json!({ "status": "declined", "message": "登录被拒绝" }),
+        "expired_token" => json!({
+            "status": "expired",
+            "message": msg("设备码已过期，请重新开始", "Device code expired. Please try again.")
+        }),
+        "authorization_declined" => json!({
+            "status": "declined",
+            "message": msg("登录被拒绝", "Sign-in was declined")
+        }),
         _ => json!({ "status": "error", "message": format!("{err}: {desc}") }),
     })
 }
@@ -95,11 +113,11 @@ pub async fn graph_refresh(client_id: String, refresh_token: String) -> Result<V
         ])
         .send()
         .await
-        .map_err(|e| format!("刷新令牌失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("刷新令牌失败", "Failed to refresh token")))?;
     let status = res.status();
     let body: Value = res.json().await.map_err(|e| e.to_string())?;
     if !status.is_success() {
-        return Err("登录已过期，请重新授权".into());
+        return Err(msg("登录已过期，请重新授权", "Session expired. Please sign in again.").into());
     }
     Ok(json!({
         "accessToken": body.get("access_token").cloned().unwrap_or(Value::Null),
@@ -114,16 +132,16 @@ async fn get_json(token: &str, url: &str) -> Result<Value, String> {
         .bearer_auth(token)
         .send()
         .await
-        .map_err(|e| format!("请求 Graph 失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("请求 Graph 失败", "Graph API request failed")))?;
     let status = res.status();
     let body: Value = res.json().await.map_err(|e| e.to_string())?;
     if !status.is_success() {
-        let msg = body
+        let message = body
             .get("error")
             .and_then(|e| e.get("message"))
             .and_then(|m| m.as_str())
-            .unwrap_or("Graph 请求失败");
-        return Err(format!("{msg}（HTTP {}）", status.as_u16()));
+            .unwrap_or_else(|| msg("Graph 请求失败", "Graph API request failed"));
+        return Err(format!("{message} (HTTP {})", status.as_u16()));
     }
     Ok(body)
 }
@@ -150,7 +168,9 @@ pub async fn graph_list_tasks(
             let mut u = reqwest::Url::parse(&format!("{GRAPH}/me/todo/lists/"))
                 .map_err(|e| e.to_string())?;
             {
-                let mut seg = u.path_segments_mut().map_err(|_| "URL 构造失败".to_string())?;
+                let mut seg = u
+                    .path_segments_mut()
+                    .map_err(|_| msg("URL 构造失败", "Failed to build URL").to_string())?;
                 seg.push(&list_id);
                 seg.push("tasks");
             }

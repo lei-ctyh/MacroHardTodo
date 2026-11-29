@@ -12,9 +12,11 @@ import { Check, Home, ListTodo } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
   activeLists,
+  displayListName,
   splitLeadingEmoji,
   type Task,
 } from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
 import { useMobileStore } from "../store/useMobileStore";
 import { usePalette } from "../theme/colors";
 
@@ -26,6 +28,7 @@ interface MoveToListSheetProps {
 export function MoveToListSheet({ task, onClose }: MoveToListSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const moveTask = useMobileStore((s) => s.moveTask);
   const lists = activeLists(db);
@@ -48,11 +51,11 @@ export function MoveToListSheet({ task, onClose }: MoveToListSheetProps) {
         >
           <Pressable style={styles.headerSide} onPress={onClose} hitSlop={10}>
             <Text style={[styles.cancelText, { color: palette.textSecondary }]}>
-              取消
+              {t("common.cancel")}
             </Text>
           </Pressable>
           <Text style={[styles.headerTitle, { color: palette.text }]}>
-            移动至
+            {t("list.moveTo")}
           </Text>
           <View style={styles.headerSide} />
         </View>
@@ -65,7 +68,8 @@ export function MoveToListSheet({ task, onClose }: MoveToListSheetProps) {
         >
           {lists.map((list) => {
             const selected = task?.listId === list.id;
-            const { emoji, text } = splitLeadingEmoji(list.name);
+            const localizedName = displayListName(list, locale);
+            const { emoji, text } = splitLeadingEmoji(localizedName);
             return (
               <Pressable
                 key={list.id}
@@ -92,7 +96,7 @@ export function MoveToListSheet({ task, onClose }: MoveToListSheetProps) {
                     numberOfLines={1}
                     style={[styles.rowLabel, { color: palette.text }]}
                   >
-                    {text || list.name}
+                    {text || localizedName}
                   </Text>
                 </View>
                 {selected ? (

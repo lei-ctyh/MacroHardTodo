@@ -1,3 +1,5 @@
+import { t, type LanguageSetting, type Locale, type MessageKey } from "./i18n";
+
 export type ID = string;
 
 /** 列表排序方式：我的顺序 / 重要 / 截止日期 / 已添加 / 字母顺序 */
@@ -186,13 +188,49 @@ export function resolveWeekStartsOn(
   return 1;
 }
 
-export function weekStartsOnLabel(pref: WeekStartsOnSetting | undefined): string {
-  const hit = WEEK_START_OPTIONS.find((opt) => opt.value === pref);
-  return hit ? hit.label : "周一";
+export function getWeekStartOptions(
+  locale?: Locale,
+): { value: WeekStartsOnSetting; label: string }[] {
+  return [
+    { value: "system", label: t("weekStart.system", undefined, locale) },
+    { value: 0, label: t("weekday.full.0", undefined, locale) },
+    { value: 1, label: t("weekday.full.1", undefined, locale) },
+    { value: 2, label: t("weekday.full.2", undefined, locale) },
+    { value: 3, label: t("weekday.full.3", undefined, locale) },
+    { value: 4, label: t("weekday.full.4", undefined, locale) },
+    { value: 5, label: t("weekday.full.5", undefined, locale) },
+    { value: 6, label: t("weekday.full.6", undefined, locale) },
+  ];
+}
+
+export function weekStartsOnLabel(
+  pref: WeekStartsOnSetting | undefined,
+  locale?: Locale,
+): string {
+  const options = getWeekStartOptions(locale);
+  const hit = options.find((opt) => opt.value === pref);
+  return hit ? hit.label : t("weekday.full.1", undefined, locale);
+}
+
+/** Built-in default list ("list_default") displays localized "Tasks" / "任务" unless user renamed it */
+export function displayListName(
+  list: Pick<TaskList, "id" | "name"> | undefined,
+  locale?: Locale,
+): string {
+  if (!list) return t("list.fallback", undefined, locale);
+  if (
+    list.id === DEFAULT_LIST_ID &&
+    (list.name === "任务" || list.name === "Tasks" || !list.name.trim())
+  ) {
+    return t("list.defaultName", undefined, locale);
+  }
+  return list.name;
 }
 
 export interface Settings {
   theme: "light" | "dark" | "system";
+  /** 界面语言：system（跟随系统，非中文默认英文）| en | zh-CN */
+  language: LanguageSetting;
   autoPurgeCompletedDays: number;
   reminderEnabled: boolean;
   startMinimized: boolean;
@@ -246,6 +284,7 @@ export interface DB {
 
 export interface ThemeColor {
   name: string;
+  labelKey: MessageKey;
   value: string;
   /** 浅色背景：标题和操作区使用深色文字 */
   light?: boolean;
@@ -254,71 +293,90 @@ export interface ThemeColor {
 export const THEME_COLORS: ThemeColor[] = [
   {
     name: "蓝",
+    labelKey: "theme.color.blue",
     value: "linear-gradient(135deg, #7d97dd 0%, #6c8cd5 50%, #5f7dc6 100%)",
   },
   {
     name: "紫",
+    labelKey: "theme.color.purple",
     value: "linear-gradient(135deg, #b47fc2 0%, #a66bb5 50%, #965ca5 100%)",
   },
   {
     name: "玫红",
+    labelKey: "theme.color.rose",
     value: "linear-gradient(135deg, #dc7f9b 0%, #d16a8a 50%, #c05677 100%)",
   },
   {
     name: "红",
+    labelKey: "theme.color.red",
     value: "linear-gradient(135deg, #d46d6d 0%, #c85a5a 50%, #b84a4a 100%)",
   },
   {
     name: "绿",
+    labelKey: "theme.color.green",
     value: "linear-gradient(135deg, #589a73 0%, #4a8a64 50%, #3e7a57 100%)",
   },
   {
     name: "青",
+    labelKey: "theme.color.teal",
     value: "linear-gradient(135deg, #479995 0%, #3a8a86 50%, #317774 100%)",
   },
   {
     name: "灰",
+    labelKey: "theme.color.gray",
     value: "linear-gradient(135deg, #8797a5 0%, #7a8a99 50%, #6c7c8a 100%)",
   },
   {
     name: "浅蓝",
+    labelKey: "theme.color.lightBlue",
     light: true,
     value: "linear-gradient(135deg, #d3e0f5 0%, #c8d8f0 50%, #b9cde8 100%)",
   },
   {
     name: "淡紫",
+    labelKey: "theme.color.lavender",
     light: true,
     value: "linear-gradient(135deg, #e8e0f5 0%, #e0d6f0 50%, #d4c8e8 100%)",
   },
   {
     name: "浅粉",
+    labelKey: "theme.color.pink",
     light: true,
     value: "linear-gradient(135deg, #f5e2e9 0%, #f0d6e0 50%, #e6c8d4 100%)",
   },
   {
     name: "杏",
+    labelKey: "theme.color.apricot",
     light: true,
     value: "linear-gradient(135deg, #f5e2d7 0%, #f0d6c8 50%, #e6c8b8 100%)",
   },
   {
     name: "薄荷",
+    labelKey: "theme.color.mint",
     light: true,
     value: "linear-gradient(135deg, #e0f5ee 0%, #d6f0e6 50%, #c8e6da 100%)",
   },
   {
     name: "浅青",
+    labelKey: "theme.color.lightTeal",
     light: true,
     value: "linear-gradient(135deg, #dcefef 0%, #d0e8e8 50%, #c0dede 100%)",
   },
   {
     name: "浅灰",
+    labelKey: "theme.color.lightGray",
     light: true,
     value: "linear-gradient(135deg, #f0f0f0 0%, #e8e8e8 50%, #dcdcdc 100%)",
   },
 ];
 
+export function themeColorName(color: ThemeColor, locale?: Locale): string {
+  return t(color.labelKey, undefined, locale);
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
+  language: "system",
   autoPurgeCompletedDays: 0,
   reminderEnabled: true,
   startMinimized: false,

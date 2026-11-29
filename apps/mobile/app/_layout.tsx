@@ -4,22 +4,26 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { applyMobileSystemLocale, useI18n } from "../src/hooks/useI18n";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
 export default function RootLayout() {
+  useI18n();
   const palette = usePalette();
   const ready = useMobileStore((s) => s.ready);
 
   useEffect(() => {
+    applyMobileSystemLocale();
     void useMobileStore.getState().init();
   }, []);
 
-  // 切回前台时自动拉取同步（间隔超过 60 秒）
+  // 切回前台时刷新系统语言并自动拉取同步（间隔超过 60 秒）
   useEffect(() => {
     if (!ready) return;
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
+      applyMobileSystemLocale();
       const st = useMobileStore.getState();
       const s = st.db.settings;
       if (!s.webdavUrl || !s.webdavUser || st.sync.running) return;

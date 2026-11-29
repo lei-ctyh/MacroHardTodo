@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_ID,
   createDB,
   createTask,
+  setActiveLocale,
   type DB,
   type Task,
   type TaskGroup,
@@ -21,6 +22,10 @@ import {
 } from "@macrohard-todo/core";
 
 const now = 1_700_000_000_000;
+
+beforeEach(() => {
+  setActiveLocale("zh-CN");
+});
 
 function list(
   id: string,

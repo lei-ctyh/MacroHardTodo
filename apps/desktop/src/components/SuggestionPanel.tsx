@@ -1,6 +1,7 @@
 import { useMemo } from "react";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
-import { activeLists, type Task } from "@macrohard-todo/core";
+import { activeLists, displayListName, type Task } from "@macrohard-todo/core";
 import { myDaySuggestionGroups, stepProgress } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { dueDateLabel, todayISO } from "@macrohard-todo/core";
@@ -15,34 +16,36 @@ export function SuggestionPanel({
   onClose: () => void;
   onOpenTask: (id: string) => void;
 }) {
+  const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const setMyDay = useStore((s) => s.setMyDay);
   const toggleComplete = useStore((s) => s.toggleComplete);
 
-  const groups = useMemo(() => myDaySuggestionGroups(db), [db]);
+  const groups = useMemo(() => myDaySuggestionGroups(db, locale), [db, locale]);
   const listNames = useMemo(() => {
     const map = new Map<string, string>();
     for (const list of activeLists(db)) {
-      const display = splitLeadingEmoji(list.name);
-      map.set(list.id, display.emoji ? display.text || display.emoji : list.name);
+      const name = displayListName(list, locale);
+      const display = splitLeadingEmoji(name);
+      map.set(list.id, display.emoji ? display.text || display.emoji : name);
     }
     return map;
-  }, [db]);
+  }, [db, locale]);
 
   return (
     <aside className={`suggest-panel ${noAnim ? "no-anim" : ""}`}>
       <div className="suggest-head">
-        <div className="suggest-head-title">建议</div>
+        <div className="suggest-head-title">{t("task.suggestions")}</div>
         <span className="spacer" />
-        <button className="icon-btn" onClick={onClose} title="关闭建议">
+        <button className="icon-btn" onClick={onClose} title={t("task.suggestionsClose")}>
           <CloseIcon />
         </button>
       </div>
       <div className="suggest-scroll">
         {groups.length === 0 ? (
           <div className="empty-state">
-            <div className="big">暂无建议</div>
-            <div>列表里未安排的任务会出现在这里</div>
+            <div className="big">{t("task.suggestionsEmptyTitle")}</div>
+            <div>{t("task.suggestionsEmptyDesc")}</div>
           </div>
         ) : (
           groups.map((group) => (
@@ -79,6 +82,7 @@ function SuggestionRow({
   onAdd: () => void;
   onComplete: () => void;
 }) {
+  const { locale, t } = useI18n();
   const { done, total } = stepProgress(task);
   const today = todayISO();
   const overdue = Boolean(task.dueDate && task.dueDate < today);
@@ -91,21 +95,19 @@ function SuggestionRow({
           e.stopPropagation();
           onComplete();
         }}
-        title="标记完成"
-        aria-label="标记完成"
+        title={t("task.complete")}
+        aria-label={t("task.complete")}
       />
       <div className="suggest-main">
         <div className="suggest-title">{task.title}</div>
         <div className="suggest-meta">
           <span>{listName}</span>
           {total > 0 ? (
-            <span>
-              · 第 {done} 步，共 {total} 步
-            </span>
+            <span>· {t("task.stepProgress", { done, total })}</span>
           ) : null}
           {task.dueDate ? (
             <span className={overdue ? "overdue" : ""}>
-              · {dueDateLabel(task.dueDate)}
+              · {dueDateLabel(task.dueDate, locale)}
             </span>
           ) : null}
         </div>
@@ -116,8 +118,8 @@ function SuggestionRow({
           e.stopPropagation();
           onAdd();
         }}
-        title="加入我的一天"
-        aria-label="加入我的一天"
+        title={t("task.suggestionsAdd")}
+        aria-label={t("task.suggestionsAdd")}
       >
         <PlusIcon />
       </button>

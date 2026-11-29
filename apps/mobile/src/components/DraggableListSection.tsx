@@ -22,6 +22,7 @@ import {
   type TaskGroup,
   type TaskList,
 } from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 
 type Palette = ReturnType<typeof usePalette>;
@@ -669,6 +670,7 @@ function GroupHeaderRow({
   onToggle,
   onOpenMenu,
 }: GroupHeaderRowProps) {
+  const { t } = useI18n();
   const animatedStyle = useAnimatedStyle(() => {
     const active = activeIdx.value;
     const isDropGroup =
@@ -739,7 +741,7 @@ function GroupHeaderRow({
               badgeStyle,
             ]}
           >
-            <Text style={styles.dropBadgeText}>移入分组</Text>
+            <Text style={styles.dropBadgeText}>{t("group.moveIntoBadge")}</Text>
           </Animated.View>
           <Pressable
             style={styles.groupMoreBtn}
@@ -748,7 +750,7 @@ function GroupHeaderRow({
               onOpenMenu();
             }}
             hitSlop={10}
-            accessibilityLabel={`管理分组 ${group.name}`}
+            accessibilityLabel={t("group.manageAria", { name: group.name })}
           >
             <MoreHorizontal size={18} color={palette.textMuted} />
           </Pressable>

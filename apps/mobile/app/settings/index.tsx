@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import Constants from "expo-constants";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
@@ -35,28 +35,33 @@ import {
   formatTimestamp,
   profileDisplay,
   weekStartsOnLabel,
+  type MessageKey,
   type ToggleableSmartViewId,
 } from "@macrohard-todo/core";
+import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { useAvatar } from "../../src/hooks/useAvatar";
 import { APP_LOGO } from "../../src/theme/backgrounds";
 import { usePalette } from "../../src/theme/colors";
 
-const THEME_OPTIONS = [
-  { value: "light", label: "浅色主题" },
-  { value: "dark", label: "深色主题" },
-  { value: "system", label: "跟随系统主题" },
-] as const;
+const THEME_OPTIONS: readonly {
+  value: "light" | "dark" | "system";
+  labelKey: MessageKey;
+}[] = [
+  { value: "light", labelKey: "theme.light" },
+  { value: "dark", labelKey: "theme.dark" },
+  { value: "system", labelKey: "theme.system" },
+];
 
 const SMART_LIST_ITEMS: {
   id: ToggleableSmartViewId;
-  label: string;
+  labelKey: MessageKey;
   color: string;
 }[] = [
-  { id: "important", label: "重要", color: "#c239b3" },
-  { id: "planned", label: "计划内", color: "#0f766e" },
-  { id: "completed", label: "已完成", color: "#64748b" },
-  { id: "all", label: "全部", color: "#4f46e5" },
+  { id: "important", labelKey: "view.important", color: "#c239b3" },
+  { id: "planned", labelKey: "view.planned", color: "#0f766e" },
+  { id: "completed", labelKey: "view.completed", color: "#64748b" },
+  { id: "all", labelKey: "view.all", color: "#4f46e5" },
 ];
 
 const APP_VERSION = Constants.expoConfig?.version ?? "0.1.0";
@@ -88,6 +93,7 @@ function SmartListIcon({
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const settings = db.settings;
   const sync = useMobileStore((s) => s.sync);
@@ -108,19 +114,26 @@ export default function SettingsScreen() {
 
   const hasWebdav = Boolean(settings.webdavUrl && settings.webdavUser);
   const syncSummary = sync.running
-    ? "正在同步…"
+    ? t("settings.syncing")
     : sync.error
-      ? `同步失败：${sync.error}`
+      ? t("settings.syncFailed", { err: sync.error })
       : hasWebdav
         ? settings.lastSyncAt
-          ? `上次同步：${formatTimestamp(settings.lastSyncAt)}`
-          : "尚未同步"
-        : "未配置";
+          ? t("settings.lastSync", { time: formatTimestamp(settings.lastSyncAt) })
+          : t("settings.notSyncedYet")
+        : t("settings.notConfigured");
 
   const purgeLabel =
     settings.autoPurgeCompletedDays === 0
-      ? "关闭"
-      : `${settings.autoPurgeCompletedDays} 天后`;
+      ? t("common.off")
+      : t("settings.autoPurgeDays", { days: settings.autoPurgeCompletedDays });
+
+  const languageLabel =
+    settings.language === "en"
+      ? t("language.en")
+      : settings.language === "zh-CN"
+        ? t("language.zhCN")
+        : t("language.system");
 
   return (
     <View style={[styles.container, { backgroundColor: palette.bgGrouped }]}>
@@ -136,13 +149,17 @@ export default function SettingsScreen() {
         ]}
       >
         <View style={styles.headerSpacer} />
-        <Text style={[styles.headerTitle, { color: palette.text }]}>设置</Text>
+        <Text style={[styles.headerTitle, { color: palette.text }]}>
+          {t("settings.title")}
+        </Text>
         <Pressable
           style={styles.doneWrap}
           onPress={() => router.back()}
           hitSlop={10}
         >
-          <Text style={[styles.doneBtn, { color: palette.accent }]}>完成</Text>
+          <Text style={[styles.doneBtn, { color: palette.accent }]}>
+            {t("common.done")}
+          </Text>
         </Pressable>
       </View>
 
@@ -177,44 +194,60 @@ export default function SettingsScreen() {
             onPress={openProfileEdit}
           >
             <Text style={[styles.manageText, { color: palette.accent }]}>
-              编辑资料
+              {t("settings.editProfileShort")}
             </Text>
           </Pressable>
         </View>
 
         {/* 2. 常规 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
-          常规
+          {t("settings.section.general")}
         </Text>
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           <SwitchRow
-            label="在顶部添加新任务"
+            label={t("settings.addTasksOnTop")}
             value={settings.addTasksOnTop}
             onValueChange={(v) => updateSettings({ addTasksOnTop: v })}
           />
           <SwitchRow
-            label="将带有星标的任务移至顶部"
+            label={t("settings.moveStarredToTop")}
             value={settings.moveStarredToTop}
             onValueChange={(v) => updateSettings({ moveStarredToTop: v })}
           />
           <SwitchRow
-            label="播放完成提示音"
+            label={t("settings.playCompletionSound")}
             value={settings.playCompletionSound}
             onValueChange={(v) => updateSettings({ playCompletionSound: v })}
           />
           <SwitchRow
-            label="在删除前确认"
+            label={t("settings.confirmBeforeDelete")}
             value={settings.confirmBeforeDelete}
             onValueChange={(v) => updateSettings({ confirmBeforeDelete: v })}
           />
           <Pressable
-            style={[styles.linkRow, { borderBottomWidth: 0 }]}
+            style={[styles.linkRow, { borderBottomColor: palette.border }]}
             onPress={() => router.push("/settings/week-start")}
           >
-            <Text style={[styles.rowLabel, { color: palette.text }]}>一周的开始</Text>
+            <Text style={[styles.rowLabel, { color: palette.text }]}>
+              {t("weekStart.label")}
+            </Text>
             <View style={styles.rowRight}>
               <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                {weekStartsOnLabel(settings.weekStartsOn)}
+                {weekStartsOnLabel(settings.weekStartsOn, locale)}
+              </Text>
+              <ChevronRight size={18} color={palette.textMuted} />
+            </View>
+          </Pressable>
+          <Pressable
+            style={[styles.linkRow, { borderBottomWidth: 0 }]}
+            onPress={() => router.push("/settings/language" as Href)}
+          >
+            <Text style={[styles.rowLabel, { color: palette.text }]}>
+              {t("language.label")}
+            </Text>
+            <View style={styles.rowRight}>
+              <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
+                {languageLabel}
               </Text>
               <ChevronRight size={18} color={palette.textMuted} />
             </View>
@@ -223,7 +256,7 @@ export default function SettingsScreen() {
 
         {/* 3. 主题 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
-          主题
+          {t("settings.section.theme")}
         </Text>
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           {THEME_OPTIONS.map((opt, idx) => {
@@ -240,7 +273,7 @@ export default function SettingsScreen() {
                 onPress={() => updateSettings({ theme: opt.value })}
               >
                 <Text style={[styles.rowLabel, { color: palette.text }]}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </Text>
                 {selected ? (
                   <Check size={19} color={palette.accent} strokeWidth={2.5} />
@@ -252,7 +285,7 @@ export default function SettingsScreen() {
 
         {/* 4. 智能列表 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
-          智能列表
+          {t("settings.section.smartLists")}
         </Text>
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           {SMART_LIST_ITEMS.map((item) => (
@@ -269,7 +302,7 @@ export default function SettingsScreen() {
               <View style={styles.iconRowLeft}>
                 <SmartListIcon id={item.id} color={item.color} />
                 <Text style={[styles.rowLabel, { color: palette.text }]}>
-                  {item.label}
+                  {t(item.labelKey)}
                 </Text>
               </View>
               <Switch
@@ -287,12 +320,12 @@ export default function SettingsScreen() {
             </View>
           ))}
           <SwitchRow
-            label="自动隐藏空的智能列表"
+            label={t("settings.autoHideEmptySmartLists")}
             value={settings.autoHideEmptySmartLists}
             onValueChange={(v) => updateSettings({ autoHideEmptySmartLists: v })}
           />
           <SwitchRow
-            label="在“我的一天”中显示“今天截止”的任务"
+            label={t("settings.showDueTodayInMyDay")}
             value={settings.showDueTodayInMyDay}
             onValueChange={(v) => updateSettings({ showDueTodayInMyDay: v })}
             last
@@ -301,13 +334,15 @@ export default function SettingsScreen() {
 
         {/* 5. 通知 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
-          通知
+          {t("settings.section.notifications")}
         </Text>
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           <View style={styles.switchRow}>
             <View style={styles.iconRowLeft}>
               <Bell size={18} color={palette.textSecondary} />
-              <Text style={[styles.rowLabel, { color: palette.text }]}>提醒</Text>
+              <Text style={[styles.rowLabel, { color: palette.text }]}>
+                {t("date.reminder")}
+              </Text>
             </View>
             <Switch
               value={settings.reminderEnabled}
@@ -319,7 +354,7 @@ export default function SettingsScreen() {
 
         {/* 6. 同步与数据 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
-          同步与数据
+          {t("settings.section.syncData")}
         </Text>
         <View style={[styles.groupCard, { backgroundColor: palette.card }]}>
           <Pressable
@@ -329,7 +364,7 @@ export default function SettingsScreen() {
             <Cloud size={19} color={palette.accent} />
             <View style={styles.syncTextWrap}>
               <Text style={[styles.rowTitle, { color: palette.text }]}>
-                WebDAV 同步
+                {t("sync.title")}
               </Text>
               <Text
                 numberOfLines={1}
@@ -353,7 +388,7 @@ export default function SettingsScreen() {
                 {sync.running ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
-                  <Text style={styles.syncPillText}>同步</Text>
+                  <Text style={styles.syncPillText}>{t("settings.syncNowShort")}</Text>
                 )}
               </Pressable>
             ) : null}
@@ -367,7 +402,7 @@ export default function SettingsScreen() {
             <View style={styles.iconRowLeft}>
               <Clock size={18} color={palette.textSecondary} />
               <Text style={[styles.rowLabel, { color: palette.text }]}>
-                自动清理已完成任务
+                {t("settings.autoPurge")}
               </Text>
             </View>
             <View style={styles.rowRight}>
@@ -381,7 +416,7 @@ export default function SettingsScreen() {
 
         {/* 7. 关于 */}
         <Text style={[styles.sectionHeader, { color: palette.textSecondary }]}>
-          关于
+          {t("settings.section.about")}
         </Text>
         <View style={[styles.aboutCard, { backgroundColor: palette.card }]}>
           <View style={styles.aboutHead}>
@@ -391,7 +426,7 @@ export default function SettingsScreen() {
                 MacroHard Todo
               </Text>
               <Text style={[styles.aboutSub, { color: palette.textSecondary }]}>
-                版本 v{APP_VERSION} · MIT
+                {t("settings.aboutVersion", { version: APP_VERSION })}
               </Text>
             </View>
             <Pressable
@@ -403,7 +438,7 @@ export default function SettingsScreen() {
             >
               <RefreshCw size={13} color={palette.text} />
               <Text style={{ color: palette.text, fontSize: 13, fontWeight: "500" }}>
-                检查更新
+                {t("settings.checkUpdate")}
               </Text>
             </Pressable>
           </View>
@@ -416,7 +451,7 @@ export default function SettingsScreen() {
               >
                 <ExternalLink size={14} color={palette.textSecondary} />
                 <Text style={[styles.aboutChipText, { color: palette.text }]}>
-                  GitHub 仓库
+                  {t("settings.githubRepo")}
                 </Text>
               </Pressable>
               <Pressable
@@ -425,7 +460,7 @@ export default function SettingsScreen() {
               >
                 <Sparkles size={14} color={palette.textSecondary} />
                 <Text style={[styles.aboutChipText, { color: palette.text }]}>
-                  更新日志
+                  {t("settings.changelog")}
                 </Text>
               </Pressable>
             </View>
@@ -436,7 +471,7 @@ export default function SettingsScreen() {
               >
                 <Info size={14} color={palette.textSecondary} />
                 <Text style={[styles.aboutChipText, { color: palette.text }]}>
-                  问题反馈
+                  {t("settings.bugReport")}
                 </Text>
               </Pressable>
               <Pressable
@@ -445,7 +480,7 @@ export default function SettingsScreen() {
               >
                 <Lightbulb size={14} color={palette.textSecondary} />
                 <Text style={[styles.aboutChipText, { color: palette.text }]}>
-                  功能建议
+                  {t("settings.featureRequest")}
                 </Text>
               </Pressable>
             </View>
@@ -468,20 +503,20 @@ export default function SettingsScreen() {
                   { color: palette.dark ? "#f5d67b" : "#7a5b00" },
                 ]}
               >
-                今日待办 +1：去 GitHub 给项目点颗星
+                {t("settings.starBanner")}
               </Text>
               <Pressable
                 style={[styles.starCta, { backgroundColor: palette.accent }]}
                 onPress={() => openExternal(REPO_URL)}
               >
                 <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: "600" }}>
-                  去点 Star
+                  {t("settings.starCta")}
                 </Text>
               </Pressable>
               <Pressable
                 onPress={() => setStarBannerVisible(false)}
                 hitSlop={8}
-                accessibilityLabel="关闭提示"
+                accessibilityLabel={t("settings.closeNotice")}
               >
                 <X size={15} color={palette.textMuted} />
               </Pressable>

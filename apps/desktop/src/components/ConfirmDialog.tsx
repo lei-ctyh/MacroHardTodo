@@ -1,7 +1,9 @@
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
 import { Modal } from "./Modal";
 
 export function ConfirmDialog() {
+  const { t } = useI18n();
   const confirm = useStore((s) => s.confirm);
   const closeConfirm = useStore((s) => s.closeConfirm);
 
@@ -22,7 +24,7 @@ export function ConfirmDialog() {
         <>
           <span className="spacer" />
           <button type="button" className="btn" onClick={closeConfirm}>
-            取消
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -30,7 +32,7 @@ export function ConfirmDialog() {
             onClick={proceed}
             autoFocus
           >
-            {confirm.confirmLabel ?? "删除"}
+            {confirm.confirmLabel ?? t("common.delete")}
           </button>
         </>
       }

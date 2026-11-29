@@ -24,6 +24,7 @@ import {
   todayISO,
   type Task,
 } from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 
 interface SwipeableTaskCardProps {
@@ -58,6 +59,7 @@ export function SwipeableTaskCard({
   onDelete,
 }: SwipeableTaskCardProps) {
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const swipeRef = useRef<SwipeableMethods | null>(null);
   const today = todayISO();
   const activeSteps = task.steps.filter((s) => !s.deletedAt);
@@ -65,7 +67,7 @@ export function SwipeableTaskCard({
   const activeAttachments = (task.attachments ?? []).filter(
     (a) => !a.deletedAt,
   );
-  const dueText = dueDateLabel(task.dueDate);
+  const dueText = dueDateLabel(task.dueDate, locale);
   const pastDue = isOverdue(task.dueDate, task.dueTime);
   const overdue = !task.completed && pastDue;
   const recurringOverdue = overdue && Boolean(task.recurrence);
@@ -87,7 +89,7 @@ export function SwipeableTaskCard({
         <View style={styles.metaChip}>
           <Sun size={12} color={palette.textSecondary} />
           <Text style={[styles.metaText, { color: palette.textSecondary }]}>
-            我的一天
+            {t("view.myday")}
           </Text>
         </View>
       ),
@@ -174,12 +176,12 @@ export function SwipeableTaskCard({
               ]}
               onPress={closeAnd(onToggleMyDay)}
               accessibilityLabel={
-                manuallyInMyDay ? "移出我的一天" : "添加到我的一天"
+                manuallyInMyDay ? t("task.removeFromMyDayShort") : t("task.addToMyDay")
               }
             >
               <Sun size={20} color="#ffffff" />
               <Text style={styles.actionLabel}>
-                {manuallyInMyDay ? "移出" : "我的一天"}
+                {manuallyInMyDay ? t("task.swipeRemove") : t("view.myday")}
               </Text>
             </RectButton>
             <RectButton
@@ -188,10 +190,10 @@ export function SwipeableTaskCard({
                 { backgroundColor: palette.swipeMove },
               ]}
               onPress={closeAnd(onMoveToList)}
-              accessibilityLabel="移动到其他列表"
+              accessibilityLabel={t("list.moveToList")}
             >
               <FolderInput size={20} color="#ffffff" />
-              <Text style={styles.actionLabel}>移动</Text>
+              <Text style={styles.actionLabel}>{t("task.swipeMove")}</Text>
             </RectButton>
           </View>
         )}
@@ -203,10 +205,10 @@ export function SwipeableTaskCard({
               { backgroundColor: palette.swipeDelete },
             ]}
             onPress={closeAnd(onDelete)}
-            accessibilityLabel="删除任务"
+            accessibilityLabel={t("task.delete")}
           >
             <Trash2 size={20} color="#ffffff" />
-            <Text style={styles.actionLabel}>删除</Text>
+            <Text style={styles.actionLabel}>{t("common.delete")}</Text>
           </RectButton>
         )}
       >
@@ -242,7 +244,9 @@ export function SwipeableTaskCard({
             ]}
             onPress={onToggleComplete}
             hitSlop={10}
-            accessibilityLabel={task.completed ? "取消完成" : "标记完成"}
+            accessibilityLabel={
+              task.completed ? t("task.uncomplete") : t("task.complete")
+            }
           >
             {task.completed ? (
               <Check
@@ -286,7 +290,11 @@ export function SwipeableTaskCard({
           <Pressable
             onPress={onToggleStar}
             hitSlop={10}
-            accessibilityLabel="切换重要"
+            accessibilityLabel={
+              task.importance === "high"
+                ? t("task.unmarkImportant")
+                : t("task.markImportant")
+            }
           >
             <Star
               size={20}

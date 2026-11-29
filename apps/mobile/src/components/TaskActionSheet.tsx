@@ -8,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react-native";
 import { addDaysISO, todayISO, type Task } from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { ActionSheet, type ActionSheetItem } from "./ActionSheet";
 
@@ -40,6 +41,7 @@ export function TaskActionSheet({
   onDelete,
 }: TaskActionSheetProps) {
   const palette = usePalette();
+  const { t } = useI18n();
   const today = todayISO();
   const tomorrow = addDaysISO(today, 1);
 
@@ -47,7 +49,7 @@ export function TaskActionSheet({
     ? [
         {
           key: "myday",
-          label: task.myDay === today ? "从“我的一天”中移除" : "添加到“我的一天”",
+          label: task.myDay === today ? t("task.removeFromMyDay") : t("task.addToMyDay"),
           icon: (
             <Sun
               size={19}
@@ -59,7 +61,7 @@ export function TaskActionSheet({
         },
         {
           key: "star",
-          label: task.importance === "high" ? "取消重要标记" : "标记为重要",
+          label: task.importance === "high" ? t("task.unmarkImportant") : t("task.markImportant"),
           icon: (
             <Star
               size={19}
@@ -76,7 +78,7 @@ export function TaskActionSheet({
         },
         {
           key: "complete",
-          label: task.completed ? "标记为未完成" : "标记为已完成",
+          label: task.completed ? t("task.uncomplete") : t("task.complete"),
           icon: (
             <CheckCircle2
               size={19}
@@ -87,7 +89,7 @@ export function TaskActionSheet({
         },
         {
           key: "due-today",
-          label: "今天到期",
+          label: t("task.dueTodayAction"),
           sublabel: today,
           icon: <Calendar size={19} color={palette.textSecondary} />,
           dividerBefore: true,
@@ -95,33 +97,33 @@ export function TaskActionSheet({
         },
         {
           key: "due-tomorrow",
-          label: "明天到期",
+          label: t("task.dueTomorrowAction"),
           sublabel: tomorrow,
           icon: <Calendar size={19} color={palette.textSecondary} />,
           onPress: () => onSetDueDate(task, tomorrow),
         },
         {
           key: "due-pick",
-          label: "选择截止日期…",
+          label: t("date.pickDate"),
           icon: <Calendar size={19} color={palette.textSecondary} />,
           onPress: () => onPickDueDate(task),
         },
         {
           key: "move",
-          label: "移动到其他清单…",
+          label: t("task.moveToEllipsis"),
           icon: <FolderInput size={19} color={palette.textSecondary} />,
           dividerBefore: true,
           onPress: () => onMoveToList(task),
         },
         {
           key: "duplicate",
-          label: "复制任务",
+          label: t("task.duplicate"),
           icon: <Copy size={19} color={palette.textSecondary} />,
           onPress: () => onDuplicate(task),
         },
         {
           key: "delete",
-          label: "删除任务",
+          label: t("task.delete"),
           icon: <Trash2 size={19} color={palette.danger} />,
           danger: true,
           dividerBefore: true,
@@ -134,7 +136,7 @@ export function TaskActionSheet({
     <ActionSheet
       visible={Boolean(task)}
       title={task?.title}
-      subtitle={listName ? `清单：${listName}` : undefined}
+      subtitle={listName ? t("task.belongsToList", { name: listName }) : undefined}
       items={items}
       onClose={onClose}
     />

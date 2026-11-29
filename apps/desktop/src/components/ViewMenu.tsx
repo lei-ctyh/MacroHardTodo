@@ -16,11 +16,15 @@ import { api } from "../lib/api";
 import {
   DEFAULT_LIST_ID,
   THEME_COLORS,
+  displayListName,
+  getSortOptions,
+  themeColorName,
+  themePresetName,
   type ListTheme,
   type SortKey,
   type TaskList,
+  type View,
 } from "@macrohard-todo/core";
-import { SORT_OPTIONS, type View } from "@macrohard-todo/core";
 import {
   THEME_PRESETS,
   presetUrl,
@@ -28,6 +32,7 @@ import {
   smartThemeKey,
   themeFallback,
 } from "../lib/themes";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
 import {
   CalendarIcon,
@@ -75,6 +80,7 @@ export function ViewMenu({
   onDelete: () => void;
   onClose: () => void;
 }) {
+  const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const setListTheme = useStore((s) => s.setListTheme);
   const setShared = useStore((s) => s.setShared);
@@ -138,7 +144,7 @@ export function ViewMenu({
         directory: false,
         filters: [
           {
-            name: "图片",
+            name: t("theme.imageFilter"),
             extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"],
           },
         ],
@@ -157,7 +163,7 @@ export function ViewMenu({
         },
       });
       if (info.size > 12 * 1024 * 1024) {
-        setUploadError("图片超过 12 MB，加载和同步会比较慢，建议先压缩。");
+        setUploadError(t("theme.largeImageWarn"));
       }
     } catch (err) {
       setUploadError(String(err));
@@ -181,12 +187,18 @@ export function ViewMenu({
     };
   }, [onClose]);
 
+  const sortOptions = getSortOptions(locale);
+
   return (
     <div
       className="main-menu"
       ref={ref}
       role="menu"
-      aria-label={list ? `${list.name} 菜单` : "视图菜单"}
+      aria-label={
+        list
+          ? t("list.menuAria", { name: displayListName(list, locale) })
+          : t("desktop.viewMenuAria")
+      }
     >
       <div className="menu main-menu-panel">
         <button
@@ -196,14 +208,14 @@ export function ViewMenu({
           aria-expanded={sortOpen}
           {...getReferenceProps()}
         >
-          <SortIcon /> 排序依据
+          <SortIcon /> {t("sort.by")}
           <span className="menu-caret">
             {sortOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
           </span>
         </button>
 
         <div className="menu-theme-section">
-          <div className="menu-section-title">主题</div>
+          <div className="menu-section-title">{t("theme.mode")}</div>
           <div className="theme-grid menu-theme-grid">
             <button
               type="button"
@@ -221,48 +233,54 @@ export function ViewMenu({
                 })
               }
             >
-              无
+              {t("common.none")}
             </button>
-            {THEME_COLORS.map((color) => (
-              <button
-                key={color.value}
-                type="button"
-                className={`theme-tile ${
-                  theme?.color === color.value ? "active" : ""
-                }`}
-                style={{ background: color.value }}
-                title={color.name}
-                aria-label={`渐变主题 ${color.name}`}
-                onClick={() =>
-                  applyTheme({
-                    ...theme,
-                    color: color.value,
-                    preset: undefined,
-                    image: undefined,
-                  })
-                }
-              />
-            ))}
-            {THEME_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className={`theme-tile ${
-                  theme?.preset === preset.id ? "active" : ""
-                }`}
-                style={{ backgroundImage: `url("${presetUrl(preset.id)}")` }}
-                title={preset.name}
-                aria-label={preset.name}
-                onClick={() =>
-                  applyTheme({
-                    ...theme,
-                    preset: preset.id,
-                    image: undefined,
-                    color: undefined,
-                  })
-                }
-              />
-            ))}
+            {THEME_COLORS.map((color) => {
+              const colorLabel = themeColorName(color, locale);
+              return (
+                <button
+                  key={color.value}
+                  type="button"
+                  className={`theme-tile ${
+                    theme?.color === color.value ? "active" : ""
+                  }`}
+                  style={{ background: color.value }}
+                  title={colorLabel}
+                  aria-label={t("theme.gradientAria", { name: colorLabel })}
+                  onClick={() =>
+                    applyTheme({
+                      ...theme,
+                      color: color.value,
+                      preset: undefined,
+                      image: undefined,
+                    })
+                  }
+                />
+              );
+            })}
+            {THEME_PRESETS.map((preset) => {
+              const presetLabel = themePresetName(preset, locale);
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`theme-tile ${
+                    theme?.preset === preset.id ? "active" : ""
+                  }`}
+                  style={{ backgroundImage: `url("${presetUrl(preset.id)}")` }}
+                  title={presetLabel}
+                  aria-label={presetLabel}
+                  onClick={() =>
+                    applyTheme({
+                      ...theme,
+                      preset: preset.id,
+                      image: undefined,
+                      color: undefined,
+                    })
+                  }
+                />
+              );
+            })}
             {theme?.image ? (
               <div className="theme-tile-wrap">
                 <button
@@ -280,8 +298,8 @@ export function ViewMenu({
                 <button
                   type="button"
                   className="theme-tile-delete"
-                  title="删除背景"
-                  aria-label="删除背景"
+                  title={t("theme.deleteBackground")}
+                  aria-label={t("theme.deleteBackground")}
                   onClick={(event) => {
                     event.stopPropagation();
                     applyTheme({
@@ -299,8 +317,8 @@ export function ViewMenu({
             <button
               type="button"
               className="theme-tile add"
-              title="上传背景图片"
-              aria-label="上传背景图片"
+              title={t("theme.uploadBackground")}
+              aria-label={t("theme.uploadBackground")}
               disabled={uploading}
               onClick={pickImage}
             >
@@ -316,7 +334,7 @@ export function ViewMenu({
           <>
             <div className="sep" />
             <button role="menuitem" onClick={onRename}>
-              <EditIcon /> 重命名
+              <EditIcon /> {t("common.rename")}
             </button>
             <button
               role="menuitem"
@@ -324,7 +342,7 @@ export function ViewMenu({
               disabled={!canDelete}
               onClick={onDelete}
             >
-              <TrashIcon /> 删除列表
+              <TrashIcon /> {t("list.delete")}
             </button>
           </>
         ) : null}
@@ -336,11 +354,11 @@ export function ViewMenu({
           style={floatingStyles}
           className="menu sort-flyout"
           role="menu"
-          aria-label="排序依据"
+          aria-label={t("sort.by")}
           {...getFloatingProps()}
         >
           <div className="sort-flyout-inner">
-            {SORT_OPTIONS.map((option) => {
+            {sortOptions.map((option) => {
               const Icon = SORT_ICONS[option.key];
               const active = sort === option.key;
               return (

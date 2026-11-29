@@ -1,8 +1,10 @@
 import { matchesQuery } from "./search";
+import { getActiveLocale, t, type Locale } from "./i18n";
 import {
   activeGroups,
   activeLists,
   activeTasks,
+  displayListName,
   taskById,
   type DB,
   type SmartViewId,
@@ -18,7 +20,7 @@ export type View =
   | { type: "smart"; id: SmartViewId }
   | { type: "list"; id: string };
 
-/** 排序选项，顺序与 Microsoft To Do 一致 */
+/** 排序选项，顺序与 To Do 一致 */
 export const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "importance", label: "重要" },
   { key: "due", label: "截止日期" },
@@ -26,6 +28,16 @@ export const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "alpha", label: "字母顺序" },
   { key: "manual", label: "我的顺序" },
 ];
+
+export function getSortOptions(locale?: Locale): { key: SortKey; label: string }[] {
+  return [
+    { key: "importance", label: t("sort.importance", undefined, locale) },
+    { key: "due", label: t("sort.due", undefined, locale) },
+    { key: "added", label: t("sort.added", undefined, locale) },
+    { key: "alpha", label: t("sort.alpha", undefined, locale) },
+    { key: "manual", label: t("sort.manual", undefined, locale) },
+  ];
+}
 
 /** 视图在 settings.sortBy 中的键 */
 export function viewKey(view: View): string {
@@ -69,7 +81,7 @@ function compareBySort(a: Task, b: Task, sort: SortKey): number {
     case "added":
       return a.createdAt - b.createdAt;
     case "alpha":
-      return a.title.localeCompare(b.title, "zh-CN", {
+      return a.title.localeCompare(b.title, getActiveLocale(), {
         sensitivity: "base",
         numeric: true,
       });
@@ -176,18 +188,45 @@ export function plannedBucketKey(
   return "later";
 }
 
-/** 计划内「接下来 5 天」标题：M月d日,周X到M月d日,周X */
-export function plannedRangeTitle(start: Date, end: Date): string {
+const EN_MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+const EN_WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** 计划内「接下来 5 天」标题：M月d日,周X到M月d日,周X / Tue, Dec 1 – Sat, Dec 5 */
+export function plannedRangeTitle(start: Date, end: Date, locale?: Locale): string {
+  const loc = locale ?? getActiveLocale();
+  if (loc === "zh-CN") {
+    const label = (d: Date) =>
+      `${d.getMonth() + 1}月${d.getDate()}日,周${"日一二三四五六"[d.getDay()]}`;
+    return `${label(start)}到${label(end)}`;
+  }
   const label = (d: Date) =>
-    `${d.getMonth() + 1}月${d.getDate()}日,周${"日一二三四五六"[d.getDay()]}`;
-  return `${label(start)}到${label(end)}`;
+    `${EN_WEEKDAYS_SHORT[d.getDay()]}, ${EN_MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
+  return `${label(start)} – ${label(end)}`;
 }
 
 function byCompletedAtDesc(a: Task, b: Task): number {
   return (b.completedAt ?? 0) - (a.completedAt ?? 0);
 }
 
-function plannedSections(db: DB, view: View, tasks: Task[]): TaskSection[] {
+function plannedSections(
+  db: DB,
+  view: View,
+  tasks: Task[],
+  locale?: Locale,
+): TaskSection[] {
   const today = todayISO();
   const tomorrow = addDaysISO(today, 1);
   const next5End = addDaysISO(today, 6);
@@ -202,17 +241,18 @@ function plannedSections(db: DB, view: View, tasks: Task[]): TaskSection[] {
   }
 
   const order: { key: PlannedBucketKey; title: string }[] = [
-    { key: "overdue", title: "已逾期" },
-    { key: "today", title: "今天" },
-    { key: "tomorrow", title: "明天" },
+    { key: "overdue", title: t("section.overdue", undefined, locale) },
+    { key: "today", title: t("section.today", undefined, locale) },
+    { key: "tomorrow", title: t("section.tomorrow", undefined, locale) },
     {
       key: "next5",
       title: plannedRangeTitle(
         isoToDate(addDaysISO(today, 2)),
         isoToDate(next5End),
+        locale,
       ),
     },
-    { key: "later", title: "以后" },
+    { key: "later", title: t("section.later", undefined, locale) },
   ];
 
   const sections: TaskSection[] = [];
@@ -230,6 +270,7 @@ function listTaskSections(
   view: View,
   tasks: Task[],
   completed: boolean,
+  locale?: Locale,
 ): TaskSection[] {
   const lists = activeLists(db);
   const byId = new Map(lists.map((list) => [list.id, list]));
@@ -250,7 +291,7 @@ function listTaskSections(
     if (!bucket || bucket.length === 0) continue;
     sections.push({
       key: `list:${id}`,
-      title: byId.get(id)!.name,
+      title: displayListName(byId.get(id), locale),
       tasks: completed
         ? bucket.slice().sort(byCompletedAtDesc)
         : sortTasks(bucket, sort),
@@ -264,15 +305,16 @@ export function sectionsForView(
   db: DB,
   view: View,
   tasks: Task[],
+  locale?: Locale,
 ): TaskSection[] {
   if (view.type !== "smart") return [];
   switch (view.id) {
     case "planned":
-      return plannedSections(db, view, tasks);
+      return plannedSections(db, view, tasks, locale);
     case "all":
-      return listTaskSections(db, view, tasks, false);
+      return listTaskSections(db, view, tasks, false, locale);
     case "completed":
-      return listTaskSections(db, view, tasks, true);
+      return listTaskSections(db, view, tasks, true, locale);
     default:
       return [];
   }
@@ -433,23 +475,24 @@ export function myDaySuggestions(db: DB): Task[] {
 export function headerInfo(
   db: DB,
   view: View,
+  locale?: Locale,
 ): { title: string; subtitle?: string } {
   if (view.type === "list") {
     const list = db.lists.find((l) => l.id === view.id && !l.deletedAt);
-    return { title: list?.name ?? "列表" };
+    return { title: displayListName(list, locale) };
   }
   switch (view.id) {
     case "myday":
-      return { title: "我的一天", subtitle: todayISO() };
+      return { title: t("view.myday", undefined, locale), subtitle: todayISO() };
     case "important":
-      return { title: "重要" };
+      return { title: t("view.important", undefined, locale) };
     case "planned":
-      return { title: "计划内" };
+      return { title: t("view.planned", undefined, locale) };
     case "completed":
-      return { title: "已完成" };
+      return { title: t("view.completed", undefined, locale) };
     case "all":
     default:
-      return { title: "全部" };
+      return { title: t("view.all", undefined, locale) };
   }
 }
 
@@ -465,7 +508,7 @@ export interface SuggestionGroup {
 }
 
 /** 「我的一天」右侧建议：按逾期、今天、稍后、最近添加、其他分组 */
-export function myDaySuggestionGroups(db: DB): SuggestionGroup[] {
+export function myDaySuggestionGroups(db: DB, locale?: Locale): SuggestionGroup[] {
   const today = todayISO();
   const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
   const all = activeTasks(db).filter(
@@ -491,10 +534,10 @@ export function myDaySuggestionGroups(db: DB): SuggestionGroup[] {
   const rest = take(() => true, 20);
 
   return [
-    { title: "已逾期", tasks: overdue },
-    { title: "今天到期", tasks: dueToday },
-    { title: "稍后", tasks: later },
-    { title: "最近添加", tasks: recent },
-    { title: "其他任务", tasks: rest },
+    { title: t("section.overdue", undefined, locale), tasks: overdue },
+    { title: t("section.dueToday", undefined, locale), tasks: dueToday },
+    { title: t("section.laterShort", undefined, locale), tasks: later },
+    { title: t("section.recent", undefined, locale), tasks: recent },
+    { title: t("section.otherTasks", undefined, locale), tasks: rest },
   ].filter((group) => group.tasks.length > 0);
 }

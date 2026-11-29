@@ -1,5 +1,6 @@
 import { dueDateLabel, isOverdue, todayISO } from "./dates";
-import { activeLists, activeTasks, type DB } from "./model";
+import { resolveLocale, type Locale } from "./i18n";
+import { activeLists, activeTasks, displayListName, type DB } from "./model";
 import { myDayTheme, themeAccent } from "./themes";
 import { isTaskInMyDay, sortTasks } from "./views";
 
@@ -29,12 +30,13 @@ export interface MyDayWidgetSnapshot {
 
 export function buildMyDayWidgetSnapshot(
   db: DB,
-  options?: { today?: string; maxItems?: number; now?: number },
+  options?: { today?: string; maxItems?: number; now?: number; locale?: Locale },
 ): MyDayWidgetSnapshot {
   const today = options?.today ?? todayISO();
   const maxItems = options?.maxItems ?? 8;
+  const locale = options?.locale ?? resolveLocale(db.settings.language);
   const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
-  const listNames = new Map(activeLists(db).map((l) => [l.id, l.name]));
+  const listById = new Map(activeLists(db).map((l) => [l.id, l]));
 
   const active = activeTasks(db).filter((t) => !t.completed);
   const myDayRaw = active
@@ -65,13 +67,14 @@ export function buildMyDayWidgetSnapshot(
     overdueCount,
     items: sortedMyDay.slice(0, maxItems).map((t) => {
       const steps = t.steps.filter((s) => !s.deletedAt);
-      const label = dueDateLabel(t.dueDate);
+      const label = dueDateLabel(t.dueDate, locale);
       const overdue = isTaskOverdue(t.dueDate, t.dueTime);
+      const list = listById.get(t.listId);
       return {
         id: t.id,
         title: t.title,
         listId: t.listId,
-        listName: listNames.get(t.listId) ?? "任务",
+        listName: list ? displayListName(list, locale) : displayListName({ id: t.listId, name: "" }, locale),
         important: t.importance === "high",
         dueDate: t.dueDate,
         dueLabel: label || undefined,

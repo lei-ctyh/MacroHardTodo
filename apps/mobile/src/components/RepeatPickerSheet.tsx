@@ -14,9 +14,11 @@ import {
   SlidersHorizontal,
 } from "lucide-react-native";
 import {
+  type MessageKey,
   type RecurrenceFreq,
   type RecurrenceRule,
 } from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
 import { BottomSheetOverlay } from "./BottomSheetOverlay";
 import {
@@ -35,37 +37,20 @@ interface RepeatPickerSheetProps {
 
 type SheetMode = "presets" | "custom";
 
-const FREQ_OPTIONS: WheelOption<RecurrenceFreq>[] = [
-  { value: "daily", label: "天" },
-  { value: "weekly", label: "周" },
-  { value: "monthly", label: "月" },
-  { value: "yearly", label: "年" },
-];
-
-const WEEKDAY_BUTTONS: { day: number; label: string }[] = [
-  { day: 0, label: "周日" },
-  { day: 1, label: "周一" },
-  { day: 2, label: "周二" },
-  { day: 3, label: "周三" },
-  { day: 4, label: "周四" },
-  { day: 5, label: "周五" },
-  { day: 6, label: "周六" },
-];
-
 const PRESETS: {
   key: string;
-  label: string;
+  labelKey: MessageKey;
   rule: RecurrenceRule;
 }[] = [
-  { key: "daily", label: "每天", rule: { freq: "daily", interval: 1 } },
-  { key: "weekly", label: "每周", rule: { freq: "weekly", interval: 1 } },
+  { key: "daily", labelKey: "repeat.daily", rule: { freq: "daily", interval: 1 } },
+  { key: "weekly", labelKey: "repeat.weekly", rule: { freq: "weekly", interval: 1 } },
   {
     key: "workdays",
-    label: "工作日",
+    labelKey: "repeat.workdays",
     rule: { freq: "weekly", interval: 1, byWeekday: [1, 2, 3, 4, 5] },
   },
-  { key: "monthly", label: "每月", rule: { freq: "monthly", interval: 1 } },
-  { key: "yearly", label: "每年", rule: { freq: "yearly", interval: 1 } },
+  { key: "monthly", labelKey: "repeat.monthly", rule: { freq: "monthly", interval: 1 } },
+  { key: "yearly", labelKey: "repeat.yearly", rule: { freq: "yearly", interval: 1 } },
 ];
 
 function PresetIcon({ id, color }: { id: string; color: string }) {
@@ -94,10 +79,30 @@ export function RepeatPickerSheet({
 }: RepeatPickerSheetProps) {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { t } = useI18n();
   const [mode, setMode] = useState<SheetMode>("presets");
   const [freq, setFreq] = useState<RecurrenceFreq>("weekly");
   const [interval, setInterval] = useState(1);
   const [weekdays, setWeekdays] = useState<number[]>([new Date().getDay()]);
+
+  const freqOptions = useMemo<WheelOption<RecurrenceFreq>[]>(
+    () => [
+      { value: "daily", label: t("repeat.unit.daily") },
+      { value: "weekly", label: t("repeat.unit.weekly") },
+      { value: "monthly", label: t("repeat.unit.monthly") },
+      { value: "yearly", label: t("repeat.unit.yearly") },
+    ],
+    [t],
+  );
+
+  const weekdayButtons = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, day) => ({
+        day,
+        label: t(`weekday.full.${day}` as MessageKey),
+      })),
+    [t],
+  );
 
   const intervalOptions = useMemo<WheelOption<number>[]>(
     () =>
@@ -168,14 +173,14 @@ export function RepeatPickerSheet({
                 hitSlop={10}
               >
                 <Text style={{ color: palette.danger, fontSize: 15.5 }}>
-                  清除
+                  {t("common.clear")}
                 </Text>
               </Pressable>
             ) : (
               <View style={styles.headerLeft} />
             )}
             <Text style={[styles.headerTitle, { color: palette.text }]}>
-              重复
+              {t("repeat.label")}
             </Text>
             <Pressable
               style={styles.headerRight}
@@ -189,7 +194,7 @@ export function RepeatPickerSheet({
                   fontWeight: "600",
                 }}
               >
-                完成
+                {t("common.done")}
               </Text>
             </Pressable>
           </View>
@@ -223,7 +228,7 @@ export function RepeatPickerSheet({
                       { color: selected ? palette.accent : palette.text },
                     ]}
                   >
-                    {p.label}
+                    {t(p.labelKey)}
                   </Text>
                   {selected ? (
                     <Check size={19} color={palette.accent} strokeWidth={2.5} />
@@ -241,7 +246,7 @@ export function RepeatPickerSheet({
             >
               <SlidersHorizontal size={20} color={palette.textSecondary} />
               <Text style={[styles.presetLabel, { color: palette.text }]}>
-                自定义
+                {t("repeat.custom")}
               </Text>
               <ChevronRight size={19} color={palette.textMuted} />
             </Pressable>
@@ -258,7 +263,7 @@ export function RepeatPickerSheet({
               <ChevronLeft size={23} color={palette.accent} />
             </Pressable>
             <Text style={[styles.headerTitle, { color: palette.text }]}>
-              重复周期...
+              {t("repeat.customTitle")}
             </Text>
             <Pressable
               style={styles.headerRight}
@@ -272,7 +277,7 @@ export function RepeatPickerSheet({
                   fontWeight: "600",
                 }}
               >
-                设置
+                {t("common.set")}
               </Text>
             </Pressable>
           </View>
@@ -285,7 +290,7 @@ export function RepeatPickerSheet({
               flex={1}
             />
             <WheelColumn
-              options={FREQ_OPTIONS}
+              options={freqOptions}
               value={freq}
               onChange={setFreq}
               flex={1}
@@ -294,7 +299,7 @@ export function RepeatPickerSheet({
 
           {freq === "weekly" ? (
             <View style={styles.weekdayRow}>
-              {WEEKDAY_BUTTONS.map(({ day, label }) => {
+              {weekdayButtons.map(({ day, label }) => {
                 const active = weekdays.includes(day);
                 return (
                   <Pressable

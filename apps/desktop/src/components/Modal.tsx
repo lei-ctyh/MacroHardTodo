@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { useI18n } from "../lib/useI18n";
 import { CloseIcon } from "./icons";
 
 export function Modal({
@@ -16,6 +17,7 @@ export function Modal({
   wide?: boolean;
   narrow?: boolean;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -38,7 +40,11 @@ export function Modal({
       >
         <div className="modal-head">
           <div className="modal-title">{title}</div>
-          <button className="icon-btn" onClick={onClose} aria-label="关闭">
+          <button
+            className="icon-btn"
+            onClick={onClose}
+            aria-label={t("common.close")}
+          >
             <CloseIcon />
           </button>
         </div>

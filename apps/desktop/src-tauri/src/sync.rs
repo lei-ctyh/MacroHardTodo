@@ -1,3 +1,4 @@
+use crate::msg;
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -5,7 +6,7 @@ fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(40))
         .build()
-        .map_err(|e| format!("HTTP 客户端创建失败: {e}"))
+        .map_err(|e| format!("{}: {e}", msg("HTTP 客户端创建失败", "Failed to create HTTP client")))
 }
 
 #[tauri::command]
@@ -22,7 +23,7 @@ pub async fn webdav_test(url: String, username: String, password: String) -> Res
         .body(body)
         .send()
         .await
-        .map_err(|e| format!("连接失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("连接失败", "Connection failed")))?;
     let status = res.status().as_u16();
     let server = res
         .headers()
@@ -44,19 +45,22 @@ pub async fn webdav_download(
         .basic_auth(&username, Some(&password))
         .send()
         .await
-        .map_err(|e| format!("下载失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("下载失败", "Download failed")))?;
     if res.status().as_u16() == 404 {
         return Ok(None);
     }
     if !res.status().is_success() {
-        return Err(format!("下载失败: HTTP {}", res.status()));
+        return Err(format!("{}: HTTP {}", msg("下载失败", "Download failed"), res.status()));
     }
     let etag = res
         .headers()
         .get("etag")
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
-    let body = res.text().await.map_err(|e| format!("读取响应失败: {e}"))?;
+    let body = res
+        .text()
+        .await
+        .map_err(|e| format!("{}: {e}", msg("读取响应失败", "Failed to read response")))?;
     Ok(Some(json!({ "body": body, "etag": etag })))
 }
 
@@ -81,7 +85,7 @@ pub async fn webdav_upload(
         .body(body)
         .send()
         .await
-        .map_err(|e| format!("上传失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("上传失败", "Upload failed")))?;
     let status = res.status();
     if status.as_u16() == 412 {
         return Ok(json!({ "status": 412, "precondition": true }));
@@ -89,12 +93,18 @@ pub async fn webdav_upload(
     if !status.is_success() {
         let code = status.as_u16();
         let hint = match code {
-            401 => "认证失败，请检查用户名与密码（坚果云需使用应用密码）",
-            403 => "无权限写入该目录",
-            409 | 404 => "目标目录不存在，请先在网盘中创建文件夹",
-            _ => "上传失败",
+            401 => msg(
+                "认证失败，请检查用户名与密码（坚果云需使用应用密码）",
+                "Authentication failed. Check your username and password (use an app password if required).",
+            ),
+            403 => msg("无权限写入该目录", "No permission to write to this folder"),
+            409 | 404 => msg(
+                "目标目录不存在，请先在网盘中创建文件夹",
+                "Target folder does not exist. Please create it on your server first.",
+            ),
+            _ => msg("上传失败", "Upload failed"),
         };
-        return Err(format!("{hint}（HTTP {code}）"));
+        return Err(format!("{hint} (HTTP {code})"));
     }
     let etag = res
         .headers()
@@ -118,7 +128,7 @@ pub async fn webdav_mkcol(
         .basic_auth(&username, Some(&password))
         .send()
         .await
-        .map_err(|e| format!("创建目录失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("创建目录失败", "Failed to create folder")))?;
     Ok(json!({ "status": res.status().as_u16() }))
 }
 
@@ -132,7 +142,7 @@ pub async fn webdav_upload_binary(
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     let bytes = STANDARD
         .decode(base64)
-        .map_err(|e| format!("附件编码错误: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("附件编码错误", "Attachment encoding error")))?;
     let res = client()?
         .put(&url)
         .basic_auth(&username, Some(&password))
@@ -140,10 +150,14 @@ pub async fn webdav_upload_binary(
         .body(bytes)
         .send()
         .await
-        .map_err(|e| format!("上传附件失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("上传附件失败", "Failed to upload attachment")))?;
     let status = res.status();
     if !status.is_success() {
-        return Err(format!("上传附件失败: HTTP {}", status.as_u16()));
+        return Err(format!(
+            "{}: HTTP {}",
+            msg("上传附件失败", "Failed to upload attachment"),
+            status.as_u16()
+        ));
     }
     Ok(json!({ "status": status.as_u16() }))
 }
@@ -160,16 +174,20 @@ pub async fn webdav_download_binary(
         .basic_auth(&username, Some(&password))
         .send()
         .await
-        .map_err(|e| format!("下载附件失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("下载附件失败", "Failed to download attachment")))?;
     if res.status().as_u16() == 404 {
         return Ok(None);
     }
     if !res.status().is_success() {
-        return Err(format!("下载附件失败: HTTP {}", res.status().as_u16()));
+        return Err(format!(
+            "{}: HTTP {}",
+            msg("下载附件失败", "Failed to download attachment"),
+            res.status().as_u16()
+        ));
     }
     let bytes = res
         .bytes()
         .await
-        .map_err(|e| format!("读取附件失败: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("读取附件失败", "Failed to read attachment")))?;
     Ok(Some(STANDARD.encode(bytes)))
 }

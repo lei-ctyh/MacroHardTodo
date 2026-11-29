@@ -8,6 +8,7 @@ import {
 import { createPortal } from "react-dom";
 import { useDroppable } from "@dnd-kit/core";
 import type { TaskGroup } from "@macrohard-todo/core";
+import { useI18n } from "../lib/useI18n";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -48,6 +49,7 @@ export function GroupRow({
   onRenameHandled?: () => void;
   children?: ReactNode;
 }) {
+  const { t } = useI18n();
   const { setNodeRef } = useDroppable({ id: `group:${group.id}` });
   const [editing, setEditing] = useState(autoRename);
   const [draft, setDraft] = useState(group.name);
@@ -95,7 +97,7 @@ export function GroupRow({
   const finishRename = (commit: boolean) => {
     setEditing(false);
     if (commit) {
-      const value = draft.trim() || "未命名的组";
+      const value = draft.trim() || t("group.untitled");
       if (value !== group.name) onRename(value);
     }
     onRenameHandled?.();
@@ -144,7 +146,7 @@ export function GroupRow({
             className="group-name-input"
             autoFocus
             value={draft}
-            aria-label="分组名称"
+            aria-label={t("group.nameLabel")}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={() => finishRename(true)}
             onKeyDown={(e) => {
@@ -164,8 +166,8 @@ export function GroupRow({
         )}
         <button
           className="group-caret"
-          title={collapsed ? "展开分组" : "折叠分组"}
-          aria-label={collapsed ? "展开分组" : "折叠分组"}
+          title={collapsed ? t("group.expand") : t("group.collapse")}
+          aria-label={collapsed ? t("group.expand") : t("group.collapse")}
           aria-expanded={!collapsed}
           onClick={(e) => {
             e.stopPropagation();
@@ -186,7 +188,7 @@ export function GroupRow({
               ref={menuRef}
               className="menu group-menu"
               role="menu"
-              aria-label={`${group.name} 菜单`}
+              aria-label={t("list.menuAria", { name: group.name })}
               style={{ position: "fixed", left: menuPos.x, top: menuPos.y }}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -194,7 +196,7 @@ export function GroupRow({
               }}
             >
               <button role="menuitem" onClick={startRename}>
-                <EditIcon /> 重命名组
+                <EditIcon /> {t("group.rename")}
               </button>
               <button
                 role="menuitem"
@@ -203,7 +205,7 @@ export function GroupRow({
                   onAddList();
                 }}
               >
-                <PlusIcon /> 新建列表
+                <PlusIcon /> {t("list.new")}
               </button>
               <div className="sep" />
               {empty ? (
@@ -215,7 +217,7 @@ export function GroupRow({
                     onDelete();
                   }}
                 >
-                  <TrashIcon /> 删除组
+                  <TrashIcon /> {t("group.deleteEmpty")}
                   <span className="menu-hint">Delete</span>
                 </button>
               ) : (
@@ -226,7 +228,7 @@ export function GroupRow({
                     onDelete();
                   }}
                 >
-                  <UngroupIcon strokeWidth={1.5} /> 取消分组列表
+                  <UngroupIcon strokeWidth={1.5} /> {t("group.ungroupLists")}
                 </button>
               )}
             </div>,
@@ -239,7 +241,7 @@ export function GroupRow({
           {empty ? (
             <div className="group-empty" onClick={onToggle}>
               <span className="group-empty-line" />
-              拖到此处来添加列表
+              {t("group.emptyHint")}
             </div>
           ) : null}
           {children}

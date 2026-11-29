@@ -1,7 +1,8 @@
-import type {
-  WebdavDownloadResult,
-  WebdavTestResult,
-  WebdavUploadResult,
+import {
+  t,
+  type WebdavDownloadResult,
+  type WebdavTestResult,
+  type WebdavUploadResult,
 } from "@macrohard-todo/core";
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from "./mobileCrypto";
 
@@ -22,9 +23,13 @@ async function fetchWithTimeout(
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
-      throw new Error("请求超时（30 秒），请检查网络连接或 WebDAV 地址");
+      throw new Error(t("sync.errTimeout"));
     }
-    throw new Error(`网络请求失败：${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(
+      t("sync.errNetwork", {
+        msg: err instanceof Error ? err.message : String(err),
+      }),
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -70,12 +75,12 @@ export async function mobileWebdavDownload(
   if (res.status === 404) return null;
   if (!res.ok) {
     if (res.status === 401) {
-      throw new Error("认证失败，请检查用户名与密码（坚果云需使用应用密码）（HTTP 401）");
+      throw new Error(`${t("sync.errUploadAuth")} (HTTP 401)`);
     }
     if (res.status === 403) {
-      throw new Error("无权限读取该目录（HTTP 403）");
+      throw new Error(`${t("sync.testForbidden")}`);
     }
-    throw new Error(`下载失败（HTTP ${res.status}）`);
+    throw new Error(t("sync.errDownload", { status: res.status }));
   }
   const body = await res.text();
   return {
@@ -109,13 +114,13 @@ export async function mobileWebdavUpload(
   if (!res.ok) {
     const hint =
       res.status === 401
-        ? "认证失败，请检查用户名与密码（坚果云需使用应用密码）"
+        ? t("sync.errUploadAuth")
         : res.status === 403
-          ? "无权限写入该目录"
+          ? t("sync.errUploadForbidden")
           : res.status === 404 || res.status === 409
-            ? "目标目录不存在，请先在网盘中创建文件夹"
-            : "上传失败";
-    throw new Error(`${hint}（HTTP ${res.status}）`);
+            ? t("sync.errUploadNotFound")
+            : t("sync.errUpload");
+    throw new Error(`${hint} (HTTP ${res.status})`);
   }
   return {
     status: res.status,
@@ -157,7 +162,7 @@ export async function mobileWebdavUploadBinary(
     },
     body: arrayBuffer as unknown as BodyInit,
   });
-  if (!res.ok) throw new Error(`上传附件失败（HTTP ${res.status}）`);
+  if (!res.ok) throw new Error(t("sync.errAttachmentUpload", { status: res.status }));
   return { status: res.status };
 }
 
@@ -175,7 +180,7 @@ export async function mobileWebdavDownloadBinary(
     },
   });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`下载附件失败（HTTP ${res.status}）`);
+  if (!res.ok) throw new Error(t("sync.errAttachmentDownload", { status: res.status }));
   const buffer = await res.arrayBuffer();
   return bytesToBase64(new Uint8Array(buffer));
 }

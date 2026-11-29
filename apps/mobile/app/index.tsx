@@ -34,17 +34,20 @@ import {
   activeGroups,
   activeLists,
   activeTasks,
+  displayListName,
   isSmartViewVisible,
   listSections,
   profileDisplay,
   smartCounts,
   type ListSection,
+  type MessageKey,
   type SmartViewId,
   type TaskGroup,
   type ToggleableSmartViewId,
 } from "@macrohard-todo/core";
 import { ActionSheet } from "../src/components/ActionSheet";
 import { DraggableListSection } from "../src/components/DraggableListSection";
+import { useI18n } from "../src/hooks/useI18n";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { useAvatar } from "../src/hooks/useAvatar";
 import { APP_LOGO } from "../src/theme/backgrounds";
@@ -52,15 +55,15 @@ import { usePalette } from "../src/theme/colors";
 
 const SMART_ITEMS: {
   id: SmartViewId;
-  label: string;
+  labelKey: MessageKey;
   color: string;
   toggleable?: ToggleableSmartViewId;
 }[] = [
-  { id: "myday", label: "我的一天", color: "#d9534f" },
-  { id: "important", label: "重要", color: "#c239b3", toggleable: "important" },
-  { id: "planned", label: "计划内", color: "#0f766e", toggleable: "planned" },
-  { id: "all", label: "全部", color: "#4f46e5", toggleable: "all" },
-  { id: "completed", label: "已完成", color: "#64748b", toggleable: "completed" },
+  { id: "myday", labelKey: "view.myday", color: "#d9534f" },
+  { id: "important", labelKey: "view.important", color: "#c239b3", toggleable: "important" },
+  { id: "planned", labelKey: "view.planned", color: "#0f766e", toggleable: "planned" },
+  { id: "all", labelKey: "view.all", color: "#4f46e5", toggleable: "all" },
+  { id: "completed", labelKey: "view.completed", color: "#64748b", toggleable: "completed" },
 ];
 
 function SmartIcon({ id, color }: { id: SmartViewId; color: string }) {
@@ -81,6 +84,7 @@ function SmartIcon({ id, color }: { id: SmartViewId; color: string }) {
 export default function ListsHomeScreen() {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { locale, t } = useI18n();
   const db = useMobileStore((s) => s.db);
   const sync = useMobileStore((s) => s.sync);
   const syncNow = useMobileStore((s) => s.syncNow);
@@ -183,21 +187,25 @@ export default function ListsHomeScreen() {
       deleteGroup(group.id);
       return;
     }
-    Alert.alert("删除分组", `将删除空分组“${group.name}”？`, [
-      { text: "取消", style: "cancel" },
-      {
-        text: "删除",
-        style: "destructive",
-        onPress: () => deleteGroup(group.id),
-      },
-    ]);
+    Alert.alert(
+      t("group.deleteTitle"),
+      t("group.deleteMessage", { name: group.name }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: () => deleteGroup(group.id),
+        },
+      ],
+    );
   };
 
   const handleRefresh = () => {
     if (!db.settings.webdavUrl || !db.settings.webdavUser) {
-      Alert.alert("尚未配置同步", "可在设置中配置 WebDAV 同步与加密。", [
-        { text: "取消", style: "cancel" },
-        { text: "去配置", onPress: () => router.push("/sync") },
+      Alert.alert(t("sync.notConfiguredTitle"), t("sync.notConfiguredBody"), [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("sync.goConfigure"), onPress: () => router.push("/sync") },
       ]);
       return;
     }
@@ -216,7 +224,7 @@ export default function ListsHomeScreen() {
         <Pressable
           style={styles.profileBtn}
           onPress={() => router.push("/settings")}
-          accessibilityLabel="打开设置"
+          accessibilityLabel={t("settings.openSettingsAria")}
         >
           <View
             style={[
@@ -236,12 +244,12 @@ export default function ListsHomeScreen() {
             </Text>
             {sync.running ? (
               <Text style={[styles.syncHint, { color: palette.accent }]}>
-                正在同步…
+                {t("settings.syncing")}
               </Text>
             ) : sync.error ? (
               <Pressable onPress={() => router.push("/sync")} hitSlop={6}>
                 <Text style={[styles.syncHint, { color: palette.danger }]}>
-                  同步异常，点击查看
+                  {t("settings.syncError")}
                 </Text>
               </Pressable>
             ) : null}
@@ -260,7 +268,7 @@ export default function ListsHomeScreen() {
             }}
             onLongPress={() => router.push("/sync")}
             hitSlop={10}
-            accessibilityLabel="同步或配置 WebDAV"
+            accessibilityLabel={t("sync.openOrSyncAria")}
           >
             {db.settings.webdavUrl && db.settings.webdavUser ? (
               <RefreshCw
@@ -276,7 +284,7 @@ export default function ListsHomeScreen() {
             style={styles.searchBtn}
             onPress={() => router.push("/search")}
             hitSlop={10}
-            accessibilityLabel="搜索任务"
+            accessibilityLabel={t("task.searchAria")}
           >
             <Search size={22} color={palette.accent} />
           </Pressable>
@@ -305,7 +313,7 @@ export default function ListsHomeScreen() {
               <View style={styles.navLeft}>
                 <SmartIcon id={item.id} color={item.color} />
                 <Text style={[styles.navLabel, { color: palette.text }]}>
-                  {item.label}
+                  {t(item.labelKey)}
                 </Text>
               </View>
               {count > 0 ? (
@@ -326,7 +334,7 @@ export default function ListsHomeScreen() {
             <View style={styles.navLeft}>
               <Home size={21} color="#4f6bed" />
               <Text style={[styles.navLabel, { color: palette.text }]}>
-                {defaultList.name}
+                {displayListName(defaultList, locale)}
               </Text>
             </View>
             {(listTaskCounts.get(defaultList.id) ?? 0) > 0 ? (
@@ -377,7 +385,7 @@ export default function ListsHomeScreen() {
         >
           <Plus size={22} color={palette.accent} />
           <Text style={[styles.newListText, { color: palette.accent }]}>
-            新建列表
+            {t("list.new")}
           </Text>
         </Pressable>
 
@@ -389,7 +397,7 @@ export default function ListsHomeScreen() {
             setCreateKind("group");
           }}
           hitSlop={10}
-          accessibilityLabel="新建分组"
+          accessibilityLabel={t("group.new")}
         >
           <FolderPlus size={22} color={palette.accent} />
         </Pressable>
@@ -405,7 +413,7 @@ export default function ListsHomeScreen() {
             ? [
                 {
                   key: "new-list",
-                  label: "在此分组新建列表",
+                  label: t("group.newListInGroup"),
                   icon: <Plus size={19} color={palette.textSecondary} />,
                   onPress: () => {
                     setDraftName("");
@@ -415,7 +423,7 @@ export default function ListsHomeScreen() {
                 },
                 {
                   key: "rename",
-                  label: "重命名分组",
+                  label: t("group.rename"),
                   icon: <Edit3 size={19} color={palette.textSecondary} />,
                   onPress: () => {
                     setDraftName(manageGroup.group.name);
@@ -424,7 +432,9 @@ export default function ListsHomeScreen() {
                 },
                 {
                   key: "delete",
-                  label: manageGroup.hasLists ? "取消分组列表" : "删除分组",
+                  label: manageGroup.hasLists
+                    ? t("group.ungroupLists")
+                    : t("group.deleteEmpty"),
                   icon: manageGroup.hasLists ? (
                     <FolderMinus size={19} color={palette.textSecondary} />
                   ) : (
@@ -465,10 +475,10 @@ export default function ListsHomeScreen() {
           >
             <Text style={[styles.modalTitle, { color: palette.text }]}>
               {editingGroup
-                ? "重命名分组"
+                ? t("group.rename")
                 : createKind === "group"
-                  ? "新建分组"
-                  : "新建列表"}
+                  ? t("group.new")
+                  : t("list.new")}
             </Text>
             <TextInput
               autoFocus
@@ -476,8 +486,8 @@ export default function ListsHomeScreen() {
               onChangeText={setDraftName}
               placeholder={
                 editingGroup || createKind === "group"
-                  ? "输入分组名称"
-                  : "输入列表名称"
+                  ? t("group.newPlaceholder")
+                  : t("list.newPlaceholder")
               }
               placeholderTextColor={palette.textMuted}
               onSubmitEditing={handleCreateSubmit}
@@ -495,7 +505,7 @@ export default function ListsHomeScreen() {
                 }}
               >
                 <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                  取消
+                  {t("common.cancel")}
                 </Text>
               </Pressable>
               <Pressable onPress={handleCreateSubmit}>
@@ -506,7 +516,7 @@ export default function ListsHomeScreen() {
                     fontWeight: "600",
                   }}
                 >
-                  {editingGroup ? "保存" : "创建"}
+                  {editingGroup ? t("common.save") : t("common.create")}
                 </Text>
               </Pressable>
             </View>

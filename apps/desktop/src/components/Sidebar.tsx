@@ -20,7 +20,9 @@ import {
   DEFAULT_LIST_ID,
   activeGroups,
   activeLists,
+  displayListName,
   profileDisplay,
+  type MessageKey,
   type TaskGroup,
   type TaskList,
 } from "@macrohard-todo/core";
@@ -33,6 +35,7 @@ import {
   UNGROUPED_SECTION_KEY,
 } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
 import { useAvatar } from "./useAvatar";
 import {
@@ -58,31 +61,37 @@ import {
 } from "./icons";
 import { GroupRow } from "./GroupRow";
 
-const SMART_ITEMS = [
+const SMART_ITEMS: readonly {
+  id: "important" | "planned" | "all" | "completed";
+  labelKey: MessageKey;
+  Icon: typeof StarOutlineIcon;
+  color: string;
+}[] = [
   {
     id: "important",
-    label: "重要",
+    labelKey: "view.important",
     Icon: StarOutlineIcon,
     color: "var(--text-secondary)",
   },
   {
     id: "planned",
-    label: "计划内",
+    labelKey: "view.planned",
     Icon: CalendarIcon,
     color: "var(--text-secondary)",
   },
-  { id: "all", label: "全部", Icon: AllIcon, color: "var(--smart-red)" },
+  { id: "all", labelKey: "view.all", Icon: AllIcon, color: "var(--smart-red)" },
   {
     id: "completed",
-    label: "已完成",
+    labelKey: "view.completed",
     Icon: CompletedIcon,
     color: "var(--smart-red)",
   },
-] as const;
+];
 
 const UNGROUPED_KEY = UNGROUPED_SECTION_KEY;
 
 export function Sidebar() {
+  const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
   const view = useStore((s) => s.view);
   const query = useStore((s) => s.query);
@@ -219,21 +228,21 @@ export function Sidebar() {
   };
 
   const syncStatusText = sync.running
-    ? "正在同步"
+    ? t("sync.statusRunning")
     : sync.error
-      ? "同步失败"
+      ? t("sync.statusError")
       : db.settings.webdavUrl
         ? db.settings.lastSyncAt
-          ? new Date(db.settings.lastSyncAt).toLocaleTimeString("zh-CN", {
+          ? new Date(db.settings.lastSyncAt).toLocaleTimeString(locale, {
               hour: "2-digit",
               minute: "2-digit",
             })
-          : "未同步"
-        : "未配置";
+          : t("sync.statusNotSynced")
+        : t("settings.notConfigured");
 
   const addListToGroup = (groupId: string) => {
     if (collapsedGroups.includes(groupId)) toggleGroupCollapsed(groupId);
-    const id = addList("无标题列表", groupId);
+    const id = addList(t("list.untitled"), groupId);
     if (id) setView({ type: "list", id });
   };
 
@@ -273,9 +282,9 @@ export function Sidebar() {
       onRename={(name) => renameList(list.id, name)}
       onDelete={() =>
         confirmDelete({
-          title: "删除列表",
-          message: `将删除列表“${list.name}”，其中的任务会保留并移至「任务」清单。`,
-          confirmLabel: "删除",
+          title: t("list.deleteTitle"),
+          message: t("list.deleteMessage", { name: list.name }),
+          confirmLabel: t("common.delete"),
           danger: true,
           onConfirm: () => deleteList(list.id),
         })
@@ -308,7 +317,7 @@ export function Sidebar() {
             className={`brand-logo brand-avatar ${
               avatarUrl ? "has-photo" : "has-logo"
             }`}
-            title="更换头像"
+            title={t("settings.changeAvatar")}
             onClick={(event) => {
               event.stopPropagation();
               void pickAvatar();
@@ -344,7 +353,7 @@ export function Sidebar() {
               }}
             >
               <CloudIcon />
-              <span>同步</span>
+              <span>{t("sync.short")}</span>
               <span className="account-status">{syncStatusText}</span>
             </button>
             <button
@@ -355,7 +364,7 @@ export function Sidebar() {
               }}
             >
               <SettingsIcon />
-              <span>设置</span>
+              <span>{t("settings.title")}</span>
             </button>
           </div>
         ) : null}
@@ -365,8 +374,8 @@ export function Sidebar() {
         <div className="search-box">
           <input
             value={query}
-            placeholder="搜索"
-            aria-label="搜索"
+            placeholder={t("common.search")}
+            aria-label={t("common.search")}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
@@ -389,7 +398,7 @@ export function Sidebar() {
           <span className="nav-icon" style={{ color: "var(--accent)" }}>
             <SunIcon size={16} strokeWidth={1.5} />
           </span>
-          <span className="nav-label">我的一天</span>
+          <span className="nav-label">{t("view.myday")}</span>
         </div>
 
         <div
@@ -401,7 +410,9 @@ export function Sidebar() {
           <span className="nav-icon">
             <HomeIcon size={16} strokeWidth={1.5} />
           </span>
-          <span className="nav-label">{defaultList?.name ?? "任务"}</span>
+          <span className="nav-label">
+            {defaultList ? displayListName(defaultList, locale) : t("list.defaultName")}
+          </span>
           {(perList[DEFAULT_LIST_ID] ?? 0) > 0 ? (
             <span className="nav-count">{perList[DEFAULT_LIST_ID]}</span>
           ) : null}
@@ -409,7 +420,7 @@ export function Sidebar() {
 
         {SMART_ITEMS.filter(({ id }) =>
           isSmartViewVisible(db, id, counts, view),
-        ).map(({ id, label, Icon, color }) => {
+        ).map(({ id, labelKey, Icon, color }) => {
           const active = view.type === "smart" && view.id === id;
           const count = counts[id];
           return (
@@ -421,7 +432,7 @@ export function Sidebar() {
               <span className="nav-icon" style={{ color }}>
                 <Icon size={16} strokeWidth={1.5} />
               </span>
-              <span className="nav-label">{label}</span>
+              <span className="nav-label">{t(labelKey)}</span>
               {id !== "completed" && count > 0 ? (
                 <span className="nav-count">{count}</span>
               ) : null}
@@ -469,9 +480,9 @@ export function Sidebar() {
                 onDelete={() => {
                   if (groupLists.length === 0) {
                     confirmDelete({
-                      title: "删除组",
-                      message: `将删除空分组“${group.name}”？`,
-                      confirmLabel: "删除",
+                      title: t("group.deleteTitle"),
+                      message: t("group.deleteMessage", { name: group.name }),
+                      confirmLabel: t("common.delete"),
                       danger: true,
                       onConfirm: () => deleteGroup(group.id),
                     });
@@ -504,7 +515,7 @@ export function Sidebar() {
               <input
                 autoFocus
                 className="step-input"
-                placeholder="列表名称"
+                placeholder={t("list.nameLabel")}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => {
@@ -533,12 +544,12 @@ export function Sidebar() {
             }}
           >
             <PlusIcon />
-            <span>新建列表</span>
+            <span>{t("list.new")}</span>
           </button>
           <button
             className="sidebar-action icon-only"
-            title="创建新组"
-            aria-label="创建新组"
+            title={t("group.createNew")}
+            aria-label={t("group.createNew")}
             onClick={createGroup}
           >
             <NewGroupIcon strokeWidth={1.5} />
@@ -587,6 +598,7 @@ function SortableListRow({
   onDelete: () => void;
   onMoveToGroup: (groupId?: string) => void;
 }) {
+  const { t } = useI18n();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: list.id });
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
@@ -701,7 +713,7 @@ function SortableListRow({
             className="nav-rename-input"
             autoFocus
             value={draft}
-            aria-label="列表名称"
+            aria-label={t("list.nameLabel")}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={() => finishRename(true)}
             onClick={(e) => e.stopPropagation()}
@@ -728,7 +740,7 @@ function SortableListRow({
               ref={menuRef}
               className="menu list-menu"
               role="menu"
-              aria-label={`${list.name} 菜单`}
+              aria-label={t("list.menuAria", { name: list.name })}
               style={{ position: "fixed", left: menuPos.x, top: menuPos.y }}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -736,7 +748,7 @@ function SortableListRow({
               }}
             >
               <button role="menuitem" onClick={startRename}>
-                <EditIcon /> 重命名列表
+                <EditIcon /> {t("list.rename")}
               </button>
               {groups.length > 0 ? (
                 <div
@@ -751,7 +763,7 @@ function SortableListRow({
                     aria-expanded={moveOpen}
                     onClick={() => setMoveOpen((open) => !open)}
                   >
-                    <FolderIcon /> 将列表移动到…
+                    <FolderIcon /> {t("list.moveToEllipsis")}
                     <span className="menu-caret">
                       <ChevronRightIcon size={16} strokeWidth={1.5} />
                     </span>
@@ -762,7 +774,7 @@ function SortableListRow({
                       className="menu list-submenu"
                       style={{ top: submenuTop }}
                       role="menu"
-                      aria-label="移动到分组"
+                      aria-label={t("list.moveToGroup")}
                     >
                       {groups.map((group) => {
                         const current = list.groupId === group.id;
@@ -794,7 +806,7 @@ function SortableListRow({
                             onMoveToGroup(undefined);
                           }}
                         >
-                          <UngroupIcon /> 移出分组
+                          <UngroupIcon /> {t("list.removeFromGroup")}
                         </button>
                       ) : null}
                     </div>
@@ -810,7 +822,7 @@ function SortableListRow({
                   onDelete();
                 }}
               >
-                <TrashIcon /> 删除列表
+                <TrashIcon /> {t("list.delete")}
                 <span className="menu-hint">Delete</span>
               </button>
             </div>,

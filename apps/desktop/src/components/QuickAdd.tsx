@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../lib/useI18n";
 import { useStore } from "../store/useStore";
 import { todayISO } from "@macrohard-todo/core";
 import { PlusIcon } from "./icons";
@@ -14,6 +15,7 @@ export function QuickAdd({
   important?: boolean;
   dueToday?: boolean;
 }) {
+  const { t } = useI18n();
   const [value, setValue] = useState("");
   const [editing, setEditing] = useState(false);
   const addTask = useStore((s) => s.addTask);
@@ -66,7 +68,7 @@ export function QuickAdd({
           <input
             ref={ref}
             value={value}
-            placeholder={listId ? "添加任务" : "请先创建一个列表"}
+            placeholder={listId ? t("task.addPlaceholder") : t("quickAdd.noList")}
             disabled={!listId}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
@@ -82,7 +84,7 @@ export function QuickAdd({
               if (!value.trim()) setEditing(false);
             }}
           />
-          <span className="hint">Enter 添加</span>
+          <span className="hint">{t("quickAdd.enterHint")}</span>
         </div>
       ) : (
         <button
@@ -95,7 +97,7 @@ export function QuickAdd({
             <PlusIcon />
           </span>
           <span className="quick-add-label">
-            {listId ? "添加任务" : "请先创建一个列表"}
+            {listId ? t("task.addPlaceholder") : t("quickAdd.noList")}
           </span>
         </button>
       )}

@@ -16,7 +16,8 @@ const config: ExpoConfig = {
       "com.apple.security.application-groups": [APP_GROUP],
     },
     infoPlist: {
-      CFBundleDevelopmentRegion: "zh_CN",
+      CFBundleDevelopmentRegion: "en",
+      CFBundleLocalizations: ["en", "zh-Hans"],
     },
   },
   android: {

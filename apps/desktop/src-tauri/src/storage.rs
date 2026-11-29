@@ -1,3 +1,4 @@
+use crate::{is_zh, msg};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,8 +15,9 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
-        .map_err(|e| format!("无法定位数据目录: {e}"))?;
-    fs::create_dir_all(&dir).map_err(|e| format!("无法创建数据目录: {e}"))?;
+        .map_err(|e| format!("{}: {e}", msg("无法定位数据目录", "Failed to locate data directory")))?;
+    fs::create_dir_all(&dir)
+        .map_err(|e| format!("{}: {e}", msg("无法创建数据目录", "Failed to create data directory")))?;
     Ok(dir)
 }
 
@@ -30,7 +32,8 @@ pub fn load_db(app: AppHandle) -> Result<LoadResult, String> {
             warning: None,
         });
     }
-    let text = fs::read_to_string(&path).map_err(|e| format!("读取数据失败: {e}"))?;
+    let text = fs::read_to_string(&path)
+        .map_err(|e| format!("{}: {e}", msg("读取数据失败", "Failed to read data")))?;
     match serde_json::from_str::<serde_json::Value>(&text) {
         Ok(db) => Ok(LoadResult {
             db: Some(db),
@@ -42,13 +45,21 @@ pub fn load_db(app: AppHandle) -> Result<LoadResult, String> {
             let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
             let corrupt = dir.join(format!("todo-data.corrupt-{stamp}.json"));
             let _ = fs::copy(&path, &corrupt);
+            let warning = if is_zh() {
+                format!(
+                    "数据文件解析失败（{err}），已备份到 {}。",
+                    corrupt.to_string_lossy()
+                )
+            } else {
+                format!(
+                    "Failed to parse data file ({err}). A backup was saved to {}.",
+                    corrupt.to_string_lossy()
+                )
+            };
             Ok(LoadResult {
                 db: None,
                 path: path.to_string_lossy().into_owned(),
-                warning: Some(format!(
-                    "数据文件解析失败（{err}），已备份到 {}。",
-                    corrupt.to_string_lossy()
-                )),
+                warning: Some(warning),
             })
         }
     }
@@ -57,7 +68,8 @@ pub fn load_db(app: AppHandle) -> Result<LoadResult, String> {
 /// 原子写入：先写临时文件，再替换目标文件。
 fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, content).map_err(|e| format!("写入临时文件失败: {e}"))?;
+    fs::write(&tmp, content)
+        .map_err(|e| format!("{}: {e}", msg("写入临时文件失败", "Failed to write temp file")))?;
     match fs::rename(&tmp, path) {
         Ok(()) => Ok(()),
         Err(_) => {
@@ -67,7 +79,7 @@ fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
             }
             fs::rename(&tmp, path).map_err(|e| {
                 let _ = fs::remove_file(&tmp);
-                format!("替换数据文件失败: {e}")
+                format!("{}: {e}", msg("替换数据文件失败", "Failed to replace data file"))
             })
         }
     }
@@ -78,11 +90,13 @@ fn daily_backup(dir: &Path, current: &Path) -> Result<(), String> {
         return Ok(());
     }
     let backups = dir.join("backups");
-    fs::create_dir_all(&backups).map_err(|e| format!("创建备份目录失败: {e}"))?;
+    fs::create_dir_all(&backups)
+        .map_err(|e| format!("{}: {e}", msg("创建备份目录失败", "Failed to create backup directory")))?;
     let day = chrono::Local::now().format("%Y-%m-%d").to_string();
     let target = backups.join(format!("todo-{day}.json"));
     if !target.exists() {
-        fs::copy(current, &target).map_err(|e| format!("创建每日备份失败: {e}"))?;
+        fs::copy(current, &target)
+            .map_err(|e| format!("{}: {e}", msg("创建每日备份失败", "Failed to create daily backup")))?;
         prune_backups(&backups, 21);
     }
     Ok(())
@@ -110,7 +124,8 @@ pub fn save_db(app: AppHandle, db: serde_json::Value) -> Result<(), String> {
     let dir = data_dir(&app)?;
     let path = dir.join("todo-data.json");
     daily_backup(&dir, &path)?;
-    let text = serde_json::to_string(&db).map_err(|e| format!("序列化失败: {e}"))?;
+    let text = serde_json::to_string(&db)
+        .map_err(|e| format!("{}: {e}", msg("序列化失败", "Serialization failed")))?;
     write_atomic(&path, &text)
 }
 
@@ -121,12 +136,12 @@ pub fn data_dir_path(app: AppHandle) -> Result<String, String> {
 
 #[tauri::command]
 pub fn export_data(path: String, content: String) -> Result<(), String> {
-    fs::write(&path, content).map_err(|e| format!("导出失败: {e}"))
+    fs::write(&path, content).map_err(|e| format!("{}: {e}", msg("导出失败", "Export failed")))
 }
 
 #[tauri::command]
 pub fn import_data(path: String) -> Result<String, String> {
-    fs::read_to_string(&path).map_err(|e| format!("读取失败: {e}"))
+    fs::read_to_string(&path).map_err(|e| format!("{}: {e}", msg("读取失败", "Failed to read file")))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -163,7 +178,7 @@ fn guess_mime(name: &str) -> &'static str {
 pub fn attachment_add(app: AppHandle, src_path: String) -> Result<AttachmentInfo, String> {
     let src = Path::new(&src_path);
     if !src.is_file() {
-        return Err("所选文件不存在".into());
+        return Err(msg("所选文件不存在", "Selected file does not exist").into());
     }
     let name = src
         .file_name()
@@ -178,9 +193,15 @@ pub fn attachment_add(app: AppHandle, src_path: String) -> Result<AttachmentInfo
     let dir = data_dir(&app)?;
     let dest = dir.join(&rel_path);
     if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("创建附件目录失败: {e}"))?;
+        fs::create_dir_all(parent).map_err(|e| {
+            format!(
+                "{}: {e}",
+                msg("创建附件目录失败", "Failed to create attachments directory")
+            )
+        })?;
     }
-    fs::copy(src, &dest).map_err(|e| format!("复制附件失败: {e}"))?;
+    fs::copy(src, &dest)
+        .map_err(|e| format!("{}: {e}", msg("复制附件失败", "Failed to copy attachment")))?;
     let size = fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
     Ok(AttachmentInfo {
         id,
@@ -193,12 +214,12 @@ pub fn attachment_add(app: AppHandle, src_path: String) -> Result<AttachmentInfo
 
 fn safe_attachment_path(app: &AppHandle, rel_path: &str) -> Result<PathBuf, String> {
     if rel_path.contains("..") || !rel_path.starts_with("attachments/") {
-        return Err("非法的附件路径".into());
+        return Err(msg("非法的附件路径", "Invalid attachment path").into());
     }
     let dir = data_dir(app)?;
     let p = dir.join(rel_path);
     if !p.starts_with(dir.join("attachments")) {
-        return Err("非法的附件路径".into());
+        return Err(msg("非法的附件路径", "Invalid attachment path").into());
     }
     Ok(p)
 }
@@ -210,15 +231,19 @@ pub fn attachment_save(app: AppHandle, rel_path: String, base64: String) -> Resu
     if let Some(parent) = p.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let bytes = STANDARD.decode(base64).map_err(|e| format!("附件解码失败: {e}"))?;
-    fs::write(&p, bytes).map_err(|e| format!("保存附件失败: {e}"))
+    let bytes = STANDARD
+        .decode(base64)
+        .map_err(|e| format!("{}: {e}", msg("附件解码失败", "Failed to decode attachment")))?;
+    fs::write(&p, bytes)
+        .map_err(|e| format!("{}: {e}", msg("保存附件失败", "Failed to save attachment")))
 }
 
 #[tauri::command]
 pub fn attachment_read(app: AppHandle, rel_path: String) -> Result<String, String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
     let p = safe_attachment_path(&app, &rel_path)?;
-    let bytes = fs::read(p).map_err(|e| format!("读取附件失败: {e}"))?;
+    let bytes =
+        fs::read(p).map_err(|e| format!("{}: {e}", msg("读取附件失败", "Failed to read attachment")))?;
     Ok(STANDARD.encode(bytes))
 }
 
@@ -231,7 +256,8 @@ pub fn attachment_exists(app: AppHandle, rel_path: String) -> Result<bool, Strin
 pub fn attachment_delete(app: AppHandle, rel_path: String) -> Result<(), String> {
     let p = safe_attachment_path(&app, &rel_path)?;
     if p.exists() {
-        fs::remove_file(p).map_err(|e| format!("删除附件失败: {e}"))?;
+        fs::remove_file(p)
+            .map_err(|e| format!("{}: {e}", msg("删除附件失败", "Failed to delete attachment")))?;
     }
     Ok(())
 }
@@ -244,7 +270,7 @@ pub fn attachment_reveal(app: AppHandle, rel_path: String) -> Result<(), String>
         std::process::Command::new("explorer.exe")
             .arg(format!("/select,{}", p.to_string_lossy()))
             .spawn()
-            .map_err(|e| format!("无法打开资源管理器: {e}"))?;
+            .map_err(|e| format!("{}: {e}", msg("无法打开资源管理器", "Failed to open File Explorer")))?;
     }
     #[cfg(target_os = "macos")]
     {
@@ -252,7 +278,7 @@ pub fn attachment_reveal(app: AppHandle, rel_path: String) -> Result<(), String>
             .arg("-R")
             .arg(&p)
             .spawn()
-            .map_err(|e| format!("无法在访达中显示文件: {e}"))?;
+            .map_err(|e| format!("{}: {e}", msg("无法在访达中显示文件", "Failed to reveal in Finder")))?;
     }
     #[cfg(target_os = "linux")]
     {
@@ -260,7 +286,7 @@ pub fn attachment_reveal(app: AppHandle, rel_path: String) -> Result<(), String>
         std::process::Command::new("xdg-open")
             .arg(target)
             .spawn()
-            .map_err(|e| format!("无法打开文件管理器: {e}"))?;
+            .map_err(|e| format!("{}: {e}", msg("无法打开文件管理器", "Failed to open file manager")))?;
     }
     Ok(())
 }

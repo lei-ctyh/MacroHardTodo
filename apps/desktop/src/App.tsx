@@ -13,7 +13,8 @@ import {
 } from "@tauri-apps/plugin-notification";
 import { useStore } from "./store/useStore";
 import { api } from "./lib/api";
-import { todayISO } from "@macrohard-todo/core";
+import { applyDesktopSystemLocale, useI18n } from "./lib/useI18n";
+import { t as coreT, todayISO } from "@macrohard-todo/core";
 import { Sidebar } from "./components/Sidebar";
 import { MainPane } from "./components/MainPane";
 import { TaskDetail } from "./components/TaskDetail";
@@ -35,6 +36,7 @@ export default function App() {
   const selectedTaskId = useStore((s) => s.selectedTaskId);
   const loadWarning = useStore((s) => s.loadWarning);
   const updateSettings = useStore((s) => s.updateSettings);
+  const { locale, t } = useI18n();
   const [warningDismissed, setWarningDismissed] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -100,8 +102,24 @@ export default function App() {
   };
 
   useEffect(() => {
-    void useStore.getState().init();
+    void (async () => {
+      try {
+        const osLocale = await api.getSystemLocale();
+        applyDesktopSystemLocale(osLocale);
+      } catch {
+        /* 浏览器预览模式 */
+      }
+      await useStore.getState().init();
+    })();
   }, []);
+
+  // 同步文档 lang 与系统托盘/Rust 后端语言
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    void api.setTrayLanguage(locale).catch(() => {
+      /* 浏览器预览模式 */
+    });
+  }, [locale]);
 
   // 窄窗口：侧栏收起为抽屉
   useEffect(() => {
@@ -223,9 +241,9 @@ export default function App() {
       } else if (e.key === "Delete") {
         e.preventDefault();
         st.confirmDelete({
-          title: "删除任务",
-          message: `将永久删除任务“${task.title}”？`,
-          confirmLabel: "删除",
+          title: coreT("task.deleteConfirmTitle"),
+          message: coreT("task.deleteConfirmMessage", { title: task.title }),
+          confirmLabel: coreT("common.delete"),
           danger: true,
           onConfirm: () => st.deleteTask(task.id),
         });
@@ -255,7 +273,7 @@ export default function App() {
         if (t.reminderAt <= now && !notified.has(key)) {
           notified.add(key);
           try {
-            sendNotification({ title: "任务提醒", body: t.title });
+            sendNotification({ title: coreT("task.reminderNotifyTitle"), body: t.title });
           } catch {
             /* ignore */
           }
@@ -324,7 +342,7 @@ export default function App() {
         <div className="brand-logo">
           <img src="/logo.png" alt="" />
         </div>
-        正在加载…
+        {t("common.loading")}
       </div>
     );
   }
@@ -355,7 +373,7 @@ export default function App() {
             aria-valuemin={200}
             aria-valuemax={420}
             aria-valuenow={Math.round(sidebarWidth)}
-            title="拖动调整侧栏宽度，双击恢复默认"
+            title={t("desktop.sidebarResizeTitle")}
             onPointerDown={startSidebarResize}
             onDoubleClick={resetSidebarWidth}
           />
@@ -391,7 +409,7 @@ export default function App() {
             className="icon-btn"
             style={{ width: 24, height: 24 }}
             onClick={() => setWarningDismissed(true)}
-            aria-label="关闭提示"
+            aria-label={t("settings.closeNotice")}
           >
             <CloseSmallIcon />
           </button>

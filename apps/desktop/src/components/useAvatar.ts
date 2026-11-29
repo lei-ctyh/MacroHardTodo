@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { resolveProfile } from "@macrohard-todo/core";
+import { resolveProfile, t } from "@macrohard-todo/core";
 import { api } from "../lib/api";
 import { useStore } from "../store/useStore";
 
@@ -41,7 +41,7 @@ export function useAvatar() {
         directory: false,
         filters: [
           {
-            name: "图片",
+            name: t("theme.imageFilter"),
             extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"],
           },
         ],

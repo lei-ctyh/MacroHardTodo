@@ -2,6 +2,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronLeft } from "lucide-react-native";
+import { useI18n } from "../../src/hooks/useI18n";
 import { useMobileStore } from "../../src/store/useMobileStore";
 import { usePalette } from "../../src/theme/colors";
 
@@ -10,6 +11,7 @@ const PURGE_DAY_PRESETS = [0, 7, 14, 30, 90, 180, 365] as const;
 export default function AutoPurgeScreen() {
   const insets = useSafeAreaInsets();
   const palette = usePalette();
+  const { t } = useI18n();
   const currentDays = useMobileStore((s) => s.db.settings.autoPurgeCompletedDays);
   const updateSettings = useMobileStore((s) => s.updateSettings);
 
@@ -35,15 +37,17 @@ export default function AutoPurgeScreen() {
           style={styles.leftBtn}
           onPress={() => router.back()}
           hitSlop={10}
-          accessibilityLabel="返回设置"
+          accessibilityLabel={t("settings.backToSettingsAria")}
         >
           <ChevronLeft size={24} color={palette.accent} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: palette.text }]}>
-          自动清理已完成任务
+          {t("settings.autoPurge")}
         </Text>
         <Pressable style={styles.rightBtn} onPress={() => router.back()} hitSlop={10}>
-          <Text style={[styles.doneText, { color: palette.accent }]}>完成</Text>
+          <Text style={[styles.doneText, { color: palette.accent }]}>
+            {t("common.done")}
+          </Text>
         </Pressable>
       </View>
 
@@ -80,7 +84,7 @@ export default function AutoPurgeScreen() {
                 onPress={() => updateSettings({ autoPurgeCompletedDays: days })}
               >
                 <Text style={[styles.rowLabel, { color: palette.text }]}>
-                  {days === 0 ? "关闭" : `${days} 天后`}
+                  {days === 0 ? t("common.off") : t("settings.autoPurgeDays", { days })}
                 </Text>
                 {selected ? (
                   <Check size={20} color={palette.accent} strokeWidth={2.4} />
