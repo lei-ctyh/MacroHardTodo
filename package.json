@@ -23,6 +23,7 @@
     "mobile:typecheck": "npm --prefix apps/mobile run typecheck"
   },
   "devDependencies": {
+    "sharp": "^0.35.6",
     "typescript": "^5.7.2",
     "vitest": "^3.0.0"
   }

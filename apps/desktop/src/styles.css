@@ -1098,6 +1098,36 @@ select {
   background-clip: content-box;
 }
 
+/* 浅色调预设背景：无论界面明暗模式，直接叠在图上的文字都用深色 */
+.main.on-image.on-art-light .main-title {
+  color: #1f1f1f;
+  text-shadow: none;
+}
+
+.main.on-image.on-art-light .main-subtitle {
+  color: rgba(31, 31, 31, 0.72);
+  text-shadow: none;
+}
+
+.main.on-image.on-art-light .header-actions .icon-btn {
+  color: rgba(31, 31, 31, 0.72);
+}
+
+.main.on-image.on-art-light .header-actions .icon-btn:hover,
+.main.on-image.on-art-light .header-actions .icon-btn.active {
+  background: rgba(0, 0, 0, 0.08);
+  color: #1f1f1f;
+}
+
+.main.on-image.on-art-light .empty-state {
+  color: rgba(31, 31, 31, 0.8);
+}
+
+.main.on-image.on-art-light .empty-state .big {
+  color: #1f1f1f;
+  text-shadow: none;
+}
+
 .main.on-image .quick-add {
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(10px);

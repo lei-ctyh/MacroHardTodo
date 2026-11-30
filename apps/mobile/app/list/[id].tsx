@@ -54,6 +54,7 @@ import {
   listSections,
   moveList,
   parseGradientStops,
+  presetTone,
   resolveThemeBackgroundWith,
   sectionsForView,
   smartTheme,
@@ -1065,6 +1066,9 @@ export default function TaskListScreen() {
   );
 
   if (wallpaperSource) {
+    const lightArtwork = Boolean(
+      theme?.preset && presetTone(theme.preset) === "light",
+    );
     return (
       <ImageBackground
         source={wallpaperSource}
@@ -1076,8 +1080,12 @@ export default function TaskListScreen() {
             styles.scrim,
             {
               backgroundColor: palette.dark
-                ? "rgba(12, 14, 18, 0.56)"
-                : "rgba(12, 16, 24, 0.24)",
+                ? lightArtwork
+                  ? "rgba(12, 14, 18, 0.62)"
+                  : "rgba(12, 14, 18, 0.56)"
+                : lightArtwork
+                  ? "rgba(12, 16, 24, 0.42)"
+                  : "rgba(12, 16, 24, 0.24)",
             },
           ]}
         >

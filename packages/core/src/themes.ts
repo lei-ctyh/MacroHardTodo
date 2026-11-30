@@ -7,34 +7,39 @@ export interface ThemePreset {
   id: string;
   name: string;
   labelKey: MessageKey;
-  ext?: "jpg" | "webp";
+  ext?: "jpg" | "webp" | "svg";
+  /** 背景图的明暗基调，用于桌面文字配色与移动端 scrim 强度 */
+  tone: "light" | "dark";
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "dawn", name: "破晓", labelKey: "theme.preset.dawn" },
-  { id: "sea", name: "海面", labelKey: "theme.preset.sea" },
-  { id: "forest", name: "森林", labelKey: "theme.preset.forest" },
-  { id: "night", name: "星夜", labelKey: "theme.preset.night" },
-  { id: "desert", name: "沙丘", labelKey: "theme.preset.desert" },
-  { id: "aurora", name: "极光", labelKey: "theme.preset.aurora", ext: "webp" },
-  { id: "city", name: "城市", labelKey: "theme.preset.city" },
-  { id: "bloom", name: "花园", labelKey: "theme.preset.bloom" },
-  { id: "alpine", name: "雪山", labelKey: "theme.preset.alpine" },
-  { id: "autumn", name: "秋林", labelKey: "theme.preset.autumn" },
-  { id: "lake", name: "湖光", labelKey: "theme.preset.lake" },
-  { id: "sakura", name: "樱暮", labelKey: "theme.preset.sakura" },
-  { id: "canyon", name: "峡谷", labelKey: "theme.preset.canyon", ext: "webp" },
-  { id: "nebula", name: "星云", labelKey: "theme.preset.nebula" },
+  { id: "dawn", name: "破晓", labelKey: "theme.preset.dawn", ext: "svg", tone: "dark" },
+  { id: "sea", name: "海面", labelKey: "theme.preset.sea", ext: "svg", tone: "light" },
+  { id: "forest", name: "森林", labelKey: "theme.preset.forest", ext: "svg", tone: "light" },
+  { id: "night", name: "星夜", labelKey: "theme.preset.night", ext: "svg", tone: "dark" },
+  { id: "desert", name: "沙丘", labelKey: "theme.preset.desert", ext: "svg", tone: "light" },
+  { id: "aurora", name: "极光", labelKey: "theme.preset.aurora", ext: "svg", tone: "dark" },
+  { id: "city", name: "城市", labelKey: "theme.preset.city", ext: "svg", tone: "light" },
+  { id: "bloom", name: "花园", labelKey: "theme.preset.bloom", ext: "svg", tone: "light" },
+  { id: "alpine", name: "雪山", labelKey: "theme.preset.alpine", ext: "svg", tone: "light" },
+  { id: "autumn", name: "秋林", labelKey: "theme.preset.autumn", ext: "svg", tone: "light" },
+  { id: "lake", name: "湖光", labelKey: "theme.preset.lake", ext: "svg", tone: "light" },
+  { id: "sakura", name: "樱暮", labelKey: "theme.preset.sakura", ext: "svg", tone: "dark" },
+  { id: "canyon", name: "峡谷", labelKey: "theme.preset.canyon", ext: "svg", tone: "dark" },
+  { id: "nebula", name: "星云", labelKey: "theme.preset.nebula", ext: "svg", tone: "dark" },
 ];
 
 export function themePresetName(preset: ThemePreset, locale?: Locale): string {
   return t(preset.labelKey, undefined, locale);
 }
 
-const PRESET_EXT = new Map(THEME_PRESETS.map((p) => [p.id, p.ext ?? "jpg"]));
+/** 预置背景的明暗基调；未知 id 按深色处理（与旧照片主题的文字配色一致） */
+export function presetTone(id: string): "light" | "dark" {
+  return THEME_PRESETS.find((preset) => preset.id === id)?.tone ?? "dark";
+}
 
 export function presetUrl(id: string): string {
-  return `/backgrounds/${id}.${PRESET_EXT.get(id) ?? "jpg"}`;
+  return `/backgrounds/${id}.svg`;
 }
 
 /** 智能视图主题在 db.shared 中的键：我的一天沿用旧键，其余为 `theme:<id>` */

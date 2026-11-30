@@ -29,6 +29,7 @@ import {
   DEFAULT_LIST_ID,
   displayListName,
   formatDateHeader,
+  presetTone,
   THEME_COLORS,
   type ListTheme,
   type MessageKey,
@@ -240,9 +241,12 @@ export function MainPane({
   const themeKey = JSON.stringify(theme ?? null);
   const hasBanner = Boolean(theme?.preset || theme?.image || theme?.color);
   const themePhoto = Boolean(theme?.preset || theme?.image);
-  const themeLight = theme?.color
+  const themeColorLight = theme?.color
     ? (THEME_COLORS.find((c) => c.value === theme.color)?.light ?? false)
     : false;
+  const artLight = Boolean(
+    theme?.preset && presetTone(theme.preset) === "light",
+  );
 
   useEffect(() => {
     let alive = true;
@@ -389,7 +393,9 @@ export function MainPane({
     <main
       className={`main ${hasBanner ? "on-image" : ""} ${
         themePhoto ? "on-photo" : ""
-      } ${theme?.color ? "on-color" : ""} ${themeLight ? "on-light" : ""}`}
+      } ${theme?.color ? "on-color" : ""} ${
+        themeColorLight ? "on-light" : ""
+      } ${artLight ? "on-art-light" : ""}`}
       style={paneStyle}
     >
       <div className="main-header">
