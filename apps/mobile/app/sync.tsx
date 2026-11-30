@@ -388,61 +388,72 @@ export default function SyncScreen() {
             </Pressable>
           </View>
 
-          <View style={[styles.divider, { backgroundColor: palette.border }]} />
-
-          <View style={styles.switchRow}>
-            <View style={styles.encryptTitleRow}>
-              <Text style={{ color: palette.text, fontSize: 15 }}>
-                {t("sync.encrypt")}
-              </Text>
+          {/* 端到端加密暂时隐藏（原生模块就绪前不开放）；
+              仅当历史设置已开启时展示，便于用户关闭。 */}
+          {settings.webdavEncrypt ? (
+            <>
               <View
-                style={[
-                  styles.badge,
-                  { backgroundColor: palette.bgGrouped },
-                ]}
-              >
-                <Text
-                  style={[styles.badgeText, { color: palette.textSecondary }]}
-                >
-                  AES-256
-                </Text>
-              </View>
-            </View>
-            <Switch
-              value={encrypt}
-              onValueChange={setEncrypt}
-              trackColor={{ true: palette.accent }}
-            />
-          </View>
-
-          {encrypt ? (
-            <View
-              style={[
-                styles.passwordWrap,
-                { borderColor: palette.border },
-              ]}
-            >
-              <TextInput
-                value={passphrase}
-                onChangeText={setPassphrase}
-                secureTextEntry={!showPassphrase}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder={t("sync.passphrasePlaceholder")}
-                placeholderTextColor={palette.textMuted}
-                style={[styles.passwordInput, { color: palette.text }]}
+                style={[styles.divider, { backgroundColor: palette.border }]}
               />
-              <Pressable
-                onPress={() => setShowPassphrase((v) => !v)}
-                hitSlop={10}
-              >
-                {showPassphrase ? (
-                  <EyeOff size={18} color={palette.textMuted} />
-                ) : (
-                  <Eye size={18} color={palette.textMuted} />
-                )}
-              </Pressable>
-            </View>
+
+              <View style={styles.switchRow}>
+                <View style={styles.encryptTitleRow}>
+                  <Text style={{ color: palette.text, fontSize: 15 }}>
+                    {t("sync.encrypt")}
+                  </Text>
+                  <View
+                    style={[
+                      styles.badge,
+                      { backgroundColor: palette.bgGrouped },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.badgeText,
+                        { color: palette.textSecondary },
+                      ]}
+                    >
+                      AES-256
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={encrypt}
+                  onValueChange={setEncrypt}
+                  trackColor={{ true: palette.accent }}
+                />
+              </View>
+
+              {encrypt ? (
+                <View
+                  style={[
+                    styles.passwordWrap,
+                    { borderColor: palette.border },
+                  ]}
+                >
+                  <TextInput
+                    value={passphrase}
+                    onChangeText={setPassphrase}
+                    secureTextEntry={!showPassphrase}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    placeholder={t("sync.passphrasePlaceholder")}
+                    placeholderTextColor={palette.textMuted}
+                    style={[styles.passwordInput, { color: palette.text }]}
+                  />
+                  <Pressable
+                    onPress={() => setShowPassphrase((v) => !v)}
+                    hitSlop={10}
+                  >
+                    {showPassphrase ? (
+                      <EyeOff size={18} color={palette.textMuted} />
+                    ) : (
+                      <Eye size={18} color={palette.textMuted} />
+                    )}
+                  </Pressable>
+                </View>
+              ) : null}
+            </>
           ) : null}
         </View>
 
