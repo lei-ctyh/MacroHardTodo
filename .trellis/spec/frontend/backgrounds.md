@@ -37,11 +37,14 @@ export function presetTone(id: string): "light" | "dark"; // unknown id → "dar
 
 ```
 packages/assets/backgrounds/
-  <id>.svg            # source of truth (desktop uses directly)
-  exports/<id>.webp   # mobile export, committed, 2400x1500
+  <id>.svg                # landscape source (1920x1200) — desktop
+  mobile/<id>.svg         # portrait source (1080x1920) — mobile
+  exports/<id>.webp       # portrait export (1800x3200), committed
 ```
 
-- SVG requirements: `viewBox="0 0 1920 1200"`, `preserveAspectRatio="xMidYMid slice"`, no `<image>`, no `<filter>`/`feTurbulence`, no external URLs, roughly ≤ 40 elements.
+- Desktop: `presetUrl(id)` → `/backgrounds/<id>.svg` (landscape, vector).
+- Mobile: `PRESET_BACKGROUNDS[id]` → `exports/<id>.webp` (portrait export). A 16:10 landscape image on a 9:19.5 phone would keep only ~29% of the width, so mobile **must** use the portrait source/export.
+- SVG requirements (both variants): `preserveAspectRatio="xMidYMid slice"`, no `<image>`, no `<filter>`/`feTurbulence`, no external URLs, roughly ≤ 40 elements. Landscape needs `viewBox="0 0 1920 1200"`; portrait needs `viewBox="0 0 1080 1920"` with the subject inside the middle 55–80% band.
 - Preset IDs are persisted in `db.shared` (list and smart-view themes). **Never rename an existing id**; add a new one instead.
 - Adding a preset requires: `THEME_PRESETS` entry + `<id>.svg` + `exports/<id>.webp` + i18n labels in `en.ts`/`zh-CN.ts`.
 
@@ -49,9 +52,9 @@ packages/assets/backgrounds/
 
 `node scripts/gen-backgrounds.mjs`
 
-- Reads every `packages/assets/backgrounds/*.svg`.
-- Rasterizes at `density = 72 * 2400 / 1920` (native 2400 px wide, no upscale blur) and writes `exports/<id>.webp`, quality 85.
-- Fails when there are no sources or when any output exceeds 400 KB.
+- Reads every `packages/assets/backgrounds/mobile/*.svg` (portrait sources).
+- Rasterizes at `density = 72 * 1800 / 1080` (native 1800 px wide, no upscale blur) and writes `exports/<id>.webp` at 1800×3200, quality 85.
+- Fails when there are no sources or when any output exceeds 500 KB.
 - Re-running must be byte-for-byte idempotent; commit the exports so mobile builds do not depend on the script.
 
 ### Tone rules
@@ -71,9 +74,10 @@ packages/assets/backgrounds/
 
 | Condition | Result |
 |---|---|
-| `THEME_PRESETS` id has no SVG | `tests/backgrounds.test.ts` fails; generation script skips it silently, so run tests |
+| `THEME_PRESETS` id has no landscape SVG | `tests/backgrounds.test.ts` fails |
+| `THEME_PRESETS` id has no portrait SVG | `tests/backgrounds.test.ts` fails; mobile would fall back to a stretched landscape crop |
 | SVG has `<image>`/`<filter>` | test fails |
-| Export missing or empty | test fails; Metro bundle fails on `require` |
+| Export missing, empty, or not 1800×3200 | test fails; Metro bundle fails on `require` |
 | Invalid `tone` value | TypeScript error; runtime `presetTone` falls back to `"dark"` |
 | Legacy `.jpg`/`.webp` left in `packages/assets` | served publicly on desktop and may bloat the bundle; delete after QA |
 | Source zip left in `packages/assets` | copied into the production build; keep it in `.test-artifacts/` |
@@ -94,8 +98,9 @@ packages/assets/backgrounds/
 - `tests/backgrounds.test.ts` assertions:
   - 14 unique ids; every preset `ext === "svg"`; `tone` is `"light"` or `"dark"`.
   - `presetUrl(id) === "/backgrounds/<id>.svg"`.
-  - `packages/assets/backgrounds/<id>.svg` exists, non-empty, has the expected viewBox, and contains no `<image>`/`<filter>`.
-  - `packages/assets/backgrounds/exports/<id>.webp` exists and is non-empty.
+  - Landscape source `backgrounds/<id>.svg` exists, non-empty, viewBox `0 0 1920 1200`, no `<image>`/`<filter>`.
+  - Portrait source `backgrounds/mobile/<id>.svg` exists, non-empty, viewBox `0 0 1080 1920`, no `<image>`/`<filter>`.
+  - `exports/<id>.webp` exists, is a RIFF/WEBP file, and is 1800×3200 (checked with `sharp`).
 - Manual QA: desktop screenshots for all presets in light and dark modes; mobile check of full-bleed background, picker thumbnails, and scrim.
 
 ---
