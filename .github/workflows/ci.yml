@@ -34,7 +34,13 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: apps/mobile/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      # The mobile tsconfig maps @macrohard-todo/core to packages/core/src, so
+      # core's own deps (zustand/date-fns/papaparse) must come from the root
+      # workspace; then install the Expo app's dependencies.
+      - run: npm ci
       - run: npm --prefix apps/mobile ci
       - run: npm run mobile:typecheck
 
