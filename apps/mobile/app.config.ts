@@ -22,7 +22,12 @@ const config: ExpoConfig = {
       CFBundleDevelopmentRegion: "en",
       CFBundleLocalizations: ["en", "zh-Hans"],
       ...(devClientBuild
-        ? { NSAppTransportSecurity: { NSAllowsArbitraryLoads: true } }
+        ? {
+            NSAppTransportSecurity: {
+              NSAllowsArbitraryLoads: true,
+              NSAllowsArbitraryLoadsInWebContent: true,
+            },
+          }
         : {}),
     },
   },
