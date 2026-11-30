@@ -7,6 +7,21 @@ binary with the native dependencies compiled in. JS changes still hot-reload thr
 These builds are produced by GitHub Actions and installed manually. No paid Apple
 Developer account and no Mac are required.
 
+## Release builds
+
+Standalone release artifacts bundle the JS and need no Metro/FRP at runtime:
+
+```bash
+gh workflow run mobile-release.yml -f platform=both
+```
+
+- **Android**: `app-release.apk`. The generated Gradle config signs release builds with
+  the debug keystore, which is fine for personal testing; generate a real keystore
+  before distributing.
+- **iOS**: `MacroHardTodo-release-unsigned.ipa`. Free-account sideloading applies the
+  same 7-day limit; TestFlight/App Store require a paid Apple Developer account.
+- Release builds keep ATS strict, so configure WebDAV over `https://`.
+
 ## Build the artifacts
 
 ```bash
