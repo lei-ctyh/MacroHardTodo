@@ -161,6 +161,10 @@ npm run tauri build
 # Run mobile Expo dev server (Android / iOS)
 npm run mobile:start
 
+# Build installable dev clients (Android debug APK / unsigned iOS IPA)
+gh workflow run mobile-build.yml
+# Install & signing steps: docs/mobile-dev-build.md
+
 # Bump version across desktop, mobile, core, tauri.conf.json, and Cargo.toml
 npm run bump 0.2.0
 ```
