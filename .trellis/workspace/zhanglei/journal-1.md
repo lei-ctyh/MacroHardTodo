@@ -406,3 +406,27 @@ Added the 14 portrait 1080x1920 SVG backgrounds under packages/assets/background
 ### Status
 
 [OK] **Completed**
+
+
+## Session 16: Group drag sorting on desktop and mobile
+<!-- trellis-session: v=2 fp=bbe256d02b324797 -->
+
+**Date**: 2026-11-30
+**Task**: Group drag sorting on desktop and mobile
+**Branch**: `master`
+
+### Summary
+
+Added drag-to-reorder for task groups. Core gained moveGroupId plus a reorderGroups store action (sequential order + touch, LWW-safe). Desktop wraps group sections in a dnd-kit SortableContext so the whole block moves with its child lists, and shows the ungroup drop zone only while dragging a grouped list. Mobile adds a long-press group drag with a floating header card, block-level shifting that opens a light-blue drop slot (matching list drag), and a GroupIcon matching the desktop glyph. Added move/order/merge tests (117 total), desktop tsc/build and mobile typecheck pass; desktop drag was verified end-to-end and mobile was confirmed on device.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f448427` | feat(groups): add drag sorting on desktop and mobile |
+| `0b39690` | docs(spec): document group drag sorting and reorderGroups |
+| `4180ba8` | fix(sidebar): align group drag feedback with list drag |
+
+### Status
+
+[OK] **Completed**

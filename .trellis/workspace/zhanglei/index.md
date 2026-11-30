@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 15
+- **Total Sessions**: 16
 - **Last Active**: 2026-11-30
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~408 | Active |
+| `journal-1.md` | ~432 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 16 | 2026-11-30 | Group drag sorting on desktop and mobile | `f448427`, `0b39690`, `4180ba8` | `master` |
 | 15 | 2026-11-30 | Portrait background presets for mobile | `fad8f51`, `dd1a65c` | `master` |
 | 14 | 2026-11-30 | Background presets switched from photos to vector SVG artwork | `265ca9f`, `7e0543c` | `master` |
 | 13 | 2026-11-29 | Mobile local notifications & app badge (Step 2.3) and desktop badge polish | `c4a5bd3`, `cc9090a` | `master` |
