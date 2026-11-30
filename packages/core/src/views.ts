@@ -458,6 +458,25 @@ export function moveList(
   return next;
 }
 
+/**
+ * 计算拖拽后的分组顺序：把 `activeId` 移到 `overId` 所在位置（与 arrayMove 一致）。
+ * 任一 id 不存在或二者相同时返回 null。
+ */
+export function moveGroupId(
+  orderedIds: string[],
+  activeId: string,
+  overId: string,
+): string[] | null {
+  if (activeId === overId) return null;
+  const from = orderedIds.indexOf(activeId);
+  const to = orderedIds.indexOf(overId);
+  if (from < 0 || to < 0) return null;
+  const next = orderedIds.slice();
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
 /** 我的一天建议：昨天未完成 + 今天到期，排除已在 My Day 中的任务 */
 export function myDaySuggestions(db: DB): Task[] {
   const today = todayISO();

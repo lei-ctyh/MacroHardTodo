@@ -95,6 +95,7 @@ export interface StoreState {
 
   addGroup: (name?: string) => string;
   renameGroup: (id: string, name: string) => void;
+  reorderGroups: (orderedIds: string[]) => void;
   deleteGroup: (id: string) => void;
   toggleGroupCollapsed: (id: string) => void;
   toggleSection: (viewKey: string, sectionKey: string) => void;
@@ -479,6 +480,18 @@ export function createTodoStore(adapter: PlatformAdapter) {
           ...db,
           groups: db.groups.map((g) =>
             g.id === id ? { ...g, name: trimmed, ...touch(db.deviceId) } : g,
+          ),
+        }));
+      },
+
+      reorderGroups: (orderedIds) => {
+        const orderMap = new Map(orderedIds.map((id, index) => [id, index]));
+        commit((db) => ({
+          ...db,
+          groups: db.groups.map((g) =>
+            orderMap.has(g.id)
+              ? { ...g, order: orderMap.get(g.id)!, ...touch(db.deviceId) }
+              : g,
           ),
         }));
       },

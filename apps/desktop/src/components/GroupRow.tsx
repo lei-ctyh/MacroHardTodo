@@ -6,7 +6,8 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { useDroppable } from "@dnd-kit/core";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import type { TaskGroup } from "@macrohard-todo/core";
 import { useI18n } from "../lib/useI18n";
 import {
@@ -50,11 +51,33 @@ export function GroupRow({
   children?: ReactNode;
 }) {
   const { t } = useI18n();
-  const { setNodeRef } = useDroppable({ id: `group:${group.id}` });
+  // 可排序分组：整块（标题 + 子列表）跟随 transform 移动，拖拽监听只放在标题上
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: `group:${group.id}`, data: { type: "group" } });
   const [editing, setEditing] = useState(autoRename);
   const [draft, setDraft] = useState(group.name);
   const [menuPos, setMenuPos] = useState<MenuPos | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  // 拖拽结束后的 click 不应触发折叠
+  const suppressClick = useRef(false);
+
+  useEffect(() => {
+    if (isDragging) {
+      suppressClick.current = true;
+      return;
+    }
+    if (!suppressClick.current) return;
+    const timer = setTimeout(() => {
+      suppressClick.current = false;
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isDragging]);
 
   useEffect(() => {
     if (autoRename) {
@@ -113,19 +136,31 @@ export function GroupRow({
     });
   };
 
+  const sortableStyle =
+    transform || transition
+      ? {
+          transform: CSS.Transform.toString(transform),
+          transition,
+        }
+      : undefined;
+
   return (
     <div
       className={`group-section ${empty ? "group-section-empty" : ""} ${
         dropTarget ? "group-drop-target" : ""
-      }`}
+      } ${isDragging ? "is-dragging" : ""}`}
       ref={setNodeRef}
+      style={sortableStyle}
       onContextMenu={empty ? openGroupMenu : undefined}
     >
       <div
         className={`group-row ${
           !empty && dropTarget ? "group-drop-target" : ""
         }`}
+        {...attributes}
+        {...listeners}
         onClick={(e) => {
+          if (suppressClick.current) return;
           if (editing) return;
           if (
             (e.target as HTMLElement).closest(
@@ -148,6 +183,7 @@ export function GroupRow({
             value={draft}
             aria-label={t("group.nameLabel")}
             onChange={(e) => setDraft(e.target.value)}
+            onPointerDown={(e) => e.stopPropagation()}
             onBlur={() => finishRename(true)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -169,6 +205,7 @@ export function GroupRow({
           title={collapsed ? t("group.expand") : t("group.collapse")}
           aria-label={collapsed ? t("group.expand") : t("group.collapse")}
           aria-expanded={!collapsed}
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             onToggle();

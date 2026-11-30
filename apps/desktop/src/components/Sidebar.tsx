@@ -9,6 +9,7 @@ import {
   useSensors,
   type DragEndEvent,
   type DragOverEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -30,6 +31,7 @@ import {
   isSmartViewVisible,
   listCounts,
   listSections,
+  moveGroupId,
   moveList,
   smartCounts,
   UNGROUPED_SECTION_KEY,
@@ -106,6 +108,7 @@ export function Sidebar() {
   const deleteList = useStore((s) => s.deleteList);
   const addGroup = useStore((s) => s.addGroup);
   const renameGroup = useStore((s) => s.renameGroup);
+  const reorderGroups = useStore((s) => s.reorderGroups);
   const deleteGroup = useStore((s) => s.deleteGroup);
   const toggleGroupCollapsed = useStore((s) => s.toggleGroupCollapsed);
   const reorganizeLists = useStore((s) => s.reorganizeLists);
@@ -149,6 +152,7 @@ export function Sidebar() {
   const [newName, setNewName] = useState("");
   const [autoRenameId, setAutoRenameId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [draggingGroup, setDraggingGroup] = useState<string | null>(null);
   const [dragOverGroup, setDragOverGroup] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const addRowRef = useRef<HTMLDivElement>(null);
@@ -194,25 +198,49 @@ export function Sidebar() {
       : UNGROUPED_KEY;
   };
 
-  const onDragStart = () => setDragging(true);
+  const onDragStart = (event: DragStartEvent) => {
+    const activeId = String(event.active.id);
+    setDragging(true);
+    setDraggingGroup(
+      activeId.startsWith("group:") ? activeId.slice("group:".length) : null,
+    );
+  };
 
   const onDragOver = (event: DragOverEvent) => {
     const overId = event.over ? String(event.over.id) : null;
-    setDragOverGroup(overId ? groupKeyFor(overId) : null);
+    const key = overId ? groupKeyFor(overId) : null;
+    // 拖动分组时，悬停在自己的区块上不显示落点高亮
+    setDragOverGroup(draggingGroup && key === draggingGroup ? null : key);
   };
 
   const onDragCancel = () => {
     setDragging(false);
+    setDraggingGroup(null);
     setDragOverGroup(null);
   };
 
   const onDragEnd = (event: DragEndEvent) => {
     setDragging(false);
+    setDraggingGroup(null);
     setDragOverGroup(null);
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const activeId = String(active.id);
     const overId = String(over.id);
+
+    if (activeId.startsWith("group:")) {
+      const activeGroupId = activeId.slice("group:".length);
+      const overGroupId = groupKeyFor(overId);
+      // 分组只能落在另一个分组上；列表会映射为其所属分组
+      if (!overGroupId || overGroupId === UNGROUPED_KEY) return;
+      const next = moveGroupId(
+        groups.map((group) => group.id),
+        activeGroupId,
+        overGroupId,
+      );
+      if (next) reorderGroups(next);
+      return;
+    }
 
     const moved = moveList(listSections(lists, groups), activeId, overId);
     if (!moved) return;
@@ -453,8 +481,9 @@ export function Sidebar() {
           <div className="group-section ungrouped">
             <SectionDropZone
               id={`group:${UNGROUPED_KEY}`}
-              visible={dragging}
-              active={dragOverGroup === UNGROUPED_KEY}
+              // 拖动分组时不能落到「未分组」，避免出现无效的落点提示
+              visible={dragging && !draggingGroup}
+              active={!draggingGroup && dragOverGroup === UNGROUPED_KEY}
             />
             <SortableContext
               items={sections.ungrouped.map((l) => l.id)}
@@ -464,43 +493,48 @@ export function Sidebar() {
             </SortableContext>
           </div>
 
-          {groups.map((group) => {
-            const groupLists = sections.byGroup.get(group.id) ?? [];
-            return (
-              <GroupRow
-                key={group.id}
-                group={group}
-                collapsed={collapsedGroups.includes(group.id)}
-                empty={groupLists.length === 0}
-                dropTarget={dragOverGroup === group.id}
-                autoRename={autoRenameId === group.id}
-                onRenameHandled={() => setAutoRenameId(null)}
-                onToggle={() => toggleGroupCollapsed(group.id)}
-                onRename={(name) => renameGroup(group.id, name)}
-                onDelete={() => {
-                  if (groupLists.length === 0) {
-                    confirmDelete({
-                      title: t("group.deleteTitle"),
-                      message: t("group.deleteMessage", { name: group.name }),
-                      confirmLabel: t("common.delete"),
-                      danger: true,
-                      onConfirm: () => deleteGroup(group.id),
-                    });
-                  } else {
-                    deleteGroup(group.id);
-                  }
-                }}
-                onAddList={() => addListToGroup(group.id)}
-              >
-                <SortableContext
-                  items={groupLists.map((l) => l.id)}
-                  strategy={verticalListSortingStrategy}
+          <SortableContext
+            items={groups.map((group) => `group:${group.id}`)}
+            strategy={verticalListSortingStrategy}
+          >
+            {groups.map((group) => {
+              const groupLists = sections.byGroup.get(group.id) ?? [];
+              return (
+                <GroupRow
+                  key={group.id}
+                  group={group}
+                  collapsed={collapsedGroups.includes(group.id)}
+                  empty={groupLists.length === 0}
+                  dropTarget={dragOverGroup === group.id}
+                  autoRename={autoRenameId === group.id}
+                  onRenameHandled={() => setAutoRenameId(null)}
+                  onToggle={() => toggleGroupCollapsed(group.id)}
+                  onRename={(name) => renameGroup(group.id, name)}
+                  onDelete={() => {
+                    if (groupLists.length === 0) {
+                      confirmDelete({
+                        title: t("group.deleteTitle"),
+                        message: t("group.deleteMessage", { name: group.name }),
+                        confirmLabel: t("common.delete"),
+                        danger: true,
+                        onConfirm: () => deleteGroup(group.id),
+                      });
+                    } else {
+                      deleteGroup(group.id);
+                    }
+                  }}
+                  onAddList={() => addListToGroup(group.id)}
                 >
-                  {groupLists.map(listRow)}
-                </SortableContext>
-              </GroupRow>
-            );
-          })}
+                  <SortableContext
+                    items={groupLists.map((l) => l.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {groupLists.map(listRow)}
+                  </SortableContext>
+                </GroupRow>
+              );
+            })}
+          </SortableContext>
 
           {adding ? (
             <div ref={addRowRef} className="nav-item" style={{ background: "var(--hover)" }}>

@@ -24,6 +24,7 @@ import {
 } from "@macrohard-todo/core";
 import { useI18n } from "../hooks/useI18n";
 import { usePalette } from "../theme/colors";
+import { GroupIcon } from "./GroupIcon";
 
 type Palette = ReturnType<typeof usePalette>;
 
@@ -66,6 +67,7 @@ interface DraggableListSectionProps {
   onOpenGroupMenu: (group: TaskGroup, hasLists: boolean) => void;
   onDragStateChange: (dragging: boolean) => void;
   onReorder: (nextSections: ListSection[], expandGroupId?: string) => void;
+  onReorderGroups: (activeId: string, overId: string) => void;
 }
 
 export function DraggableListSection({
@@ -79,9 +81,11 @@ export function DraggableListSection({
   onOpenGroupMenu,
   onDragStateChange,
   onReorder,
+  onReorderGroups,
 }: DraggableListSectionProps) {
   const palette = usePalette();
   const [dragging, setDragging] = useState<DraggingInfo | null>(null);
+  const [groupDragging, setGroupDragging] = useState(false);
 
   const flatRows = useMemo<FlatRow[]>(() => {
     const out: FlatRow[] = [];
@@ -138,6 +142,9 @@ export function DraggableListSection({
   const dragY = useSharedValue(0);
   const dropKind = useSharedValue(DROP_NONE);
   const dropGroupIdx = useSharedValue(-1);
+  // 分组拖拽：自身下标与将作为移动目标的分组下标
+  const groupActiveIdx = useSharedValue(-1);
+  const groupOverIdx = useSharedValue(-1);
 
   // React 提交新顺序后的同一帧重置共享值，视觉位置无缝衔接、零回弹闪烁
   useLayoutEffect(() => {
@@ -149,6 +156,13 @@ export function DraggableListSection({
       dropGroupIdx.value = -1;
     }
   }, [dragging, activeIdx, hoverIdx, dragY, dropKind, dropGroupIdx]);
+
+  useLayoutEffect(() => {
+    if (!groupDragging) {
+      groupActiveIdx.value = -1;
+      groupOverIdx.value = -1;
+    }
+  }, [groupDragging, groupActiveIdx, groupOverIdx]);
 
   const handleDragStart = useCallback(
     (index: number) => {
@@ -278,6 +292,40 @@ export function DraggableListSection({
     [flatRows, sections, onDragStateChange, onReorder],
   );
 
+  const handleGroupDragStart = useCallback(() => {
+    onDragStateChange(true);
+    setGroupDragging(true);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+      () => {},
+    );
+  }, [onDragStateChange]);
+
+  const handleGroupDragEnd = useCallback(
+    (from: number, over: number) => {
+      onDragStateChange(false);
+      setGroupDragging(false);
+      const activeRow = flatRows[from];
+      const overRow = over >= 0 ? flatRows[over] : undefined;
+      if (
+        activeRow?.kind !== "group" ||
+        overRow?.kind !== "group" ||
+        activeRow.group.id === overRow.group.id
+      ) {
+        return;
+      }
+      onReorderGroups(activeRow.group.id, overRow.group.id);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+        () => {},
+      );
+    },
+    [flatRows, onDragStateChange, onReorderGroups],
+  );
+
+  const handleGroupDragCancel = useCallback(() => {
+    onDragStateChange(false);
+    setGroupDragging(false);
+  }, [onDragStateChange]);
+
   const subtleAccentBorder = palette.dark
     ? "rgba(79, 138, 255, 0.36)"
     : "rgba(37, 100, 207, 0.3)";
@@ -349,16 +397,24 @@ export function DraggableListSection({
           <GroupHeaderRow
             key={row.key}
             index={index}
+            rowCount={rowCount}
+            rowMeta={rowMeta}
             group={row.group}
             isCollapsed={row.isCollapsed}
             activeIdx={activeIdx}
             hoverIdx={hoverIdx}
             dropKind={dropKind}
             dropGroupIdx={dropGroupIdx}
+            groupActiveIdx={groupActiveIdx}
+            groupOverIdx={groupOverIdx}
             subtleAccentBorder={subtleAccentBorder}
             palette={palette}
             onToggle={() => onToggleGroup(row.group.id)}
             onOpenMenu={() => onOpenGroupMenu(row.group, row.childCount > 0)}
+            onGroupDragStart={handleGroupDragStart}
+            onGroupDragEnd={handleGroupDragEnd}
+            onGroupDragCancel={handleGroupDragCancel}
+            onStepHaptic={handleStepHaptic}
           />
         ) : (
           <DraggableListRow
@@ -645,33 +701,123 @@ function DraggableListRow({
 
 interface GroupHeaderRowProps {
   index: number;
+  rowCount: number;
+  rowMeta: { isGroup: number; groupId: string }[];
   group: TaskGroup;
   isCollapsed: boolean;
   activeIdx: SharedValue<number>;
   hoverIdx: SharedValue<number>;
   dropKind: SharedValue<number>;
   dropGroupIdx: SharedValue<number>;
+  groupActiveIdx: SharedValue<number>;
+  groupOverIdx: SharedValue<number>;
   subtleAccentBorder: string;
   palette: Palette;
   onToggle: () => void;
   onOpenMenu: () => void;
+  onGroupDragStart: () => void;
+  onGroupDragEnd: (from: number, over: number) => void;
+  onGroupDragCancel: () => void;
+  onStepHaptic: () => void;
 }
 
 function GroupHeaderRow({
   index,
+  rowCount,
+  rowMeta,
   group,
   isCollapsed,
   activeIdx,
   hoverIdx,
   dropKind,
   dropGroupIdx,
+  groupActiveIdx,
+  groupOverIdx,
   subtleAccentBorder,
   palette,
   onToggle,
   onOpenMenu,
+  onGroupDragStart,
+  onGroupDragEnd,
+  onGroupDragCancel,
+  onStepHaptic,
 }: GroupHeaderRowProps) {
   const { t } = useI18n();
+
+  // 长按分组标题 220ms 后开始拖动；目标为覆盖行上方最近的分组
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .activateAfterLongPress(220)
+        .onStart(() => {
+          groupActiveIdx.value = index;
+          groupOverIdx.value = -1;
+          scheduleOnRN(onGroupDragStart);
+        })
+        .onUpdate((e) => {
+          const totalH = rowCount * ROW_HEIGHT;
+          const centerY = Math.max(
+            0,
+            Math.min(
+              totalH - 1,
+              index * ROW_HEIGHT + ROW_HEIGHT / 2 + e.translationY,
+            ),
+          );
+          const overRow = Math.min(
+            rowCount - 1,
+            Math.max(0, Math.floor(centerY / ROW_HEIGHT)),
+          );
+          let target = -1;
+          for (let i = overRow; i >= 0; i--) {
+            if (rowMeta[i]?.isGroup === 1) {
+              target = i;
+              break;
+            }
+          }
+          if (target === index) target = -1;
+          if (groupOverIdx.value !== target) {
+            groupOverIdx.value = target;
+            scheduleOnRN(onStepHaptic);
+          }
+        })
+        .onEnd(() => {
+          scheduleOnRN(onGroupDragEnd, index, groupOverIdx.value);
+        })
+        .onFinalize((_, success) => {
+          if (!success && groupActiveIdx.value === index) {
+            scheduleOnRN(onGroupDragCancel);
+          }
+        }),
+    [
+      index,
+      rowCount,
+      rowMeta,
+      groupActiveIdx,
+      groupOverIdx,
+      onGroupDragStart,
+      onGroupDragEnd,
+      onGroupDragCancel,
+      onStepHaptic,
+    ],
+  );
+
   const animatedStyle = useAnimatedStyle(() => {
+    const groupActive = groupActiveIdx.value;
+    if (groupActive >= 0) {
+      const dragged = groupActive === index;
+      const target = !dragged && groupOverIdx.value === index;
+      return {
+        transform: [{ translateY: 0 }],
+        opacity: dragged ? 0.45 : 1,
+        backgroundColor: target
+          ? palette.dark
+            ? "rgba(79, 138, 255, 0.14)"
+            : "rgba(37, 100, 207, 0.08)"
+          : "transparent",
+        borderColor: target ? subtleAccentBorder : "transparent",
+      };
+    }
+
     const active = activeIdx.value;
     const isDropGroup =
       dropKind.value === DROP_INTO_GROUP && dropGroupIdx.value === index;
@@ -679,6 +825,7 @@ function GroupHeaderRow({
     if (active < 0) {
       return {
         transform: [{ translateY: 0 }],
+        opacity: 1,
         backgroundColor: "transparent",
         borderColor: "transparent",
       };
@@ -696,6 +843,7 @@ function GroupHeaderRow({
 
     return {
       transform: [{ translateY: withTiming(shift, { duration: 165 }) }],
+      opacity: 1,
       backgroundColor: isDropGroup
         ? palette.dark
           ? "rgba(79, 138, 255, 0.14)"
@@ -714,49 +862,56 @@ function GroupHeaderRow({
   });
 
   return (
-    <Animated.View style={[styles.groupRowWrap, animatedStyle]}>
-      <Pressable style={styles.groupNavRow} onPress={onToggle}>
-        <View style={styles.navLeft}>
-          {isCollapsed ? (
-            <ChevronRight size={19} color={palette.textSecondary} />
-          ) : (
-            <ChevronDown size={19} color={palette.textSecondary} />
-          )}
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.navLabel,
-              { color: palette.text, fontWeight: "600" },
-            ]}
-          >
-            {group.name}
-          </Text>
-        </View>
-        <View style={styles.groupRight}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.dropBadge,
-              { backgroundColor: palette.accent },
-              badgeStyle,
-            ]}
-          >
-            <Text style={styles.dropBadgeText}>{t("group.moveIntoBadge")}</Text>
-          </Animated.View>
-          <Pressable
-            style={styles.groupMoreBtn}
-            onPress={(e) => {
-              e.stopPropagation();
-              onOpenMenu();
-            }}
-            hitSlop={10}
-            accessibilityLabel={t("group.manageAria", { name: group.name })}
-          >
-            <MoreHorizontal size={18} color={palette.textMuted} />
-          </Pressable>
-        </View>
-      </Pressable>
-    </Animated.View>
+    <GestureDetector gesture={pan}>
+      <Animated.View style={[styles.groupRowWrap, animatedStyle]}>
+        <Pressable style={styles.groupNavRow} onPress={onToggle}>
+          <View style={styles.navLeft}>
+            <GroupIcon size={19} color={palette.textSecondary} />
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.navLabel,
+                { color: palette.text, fontWeight: "600" },
+              ]}
+            >
+              {group.name}
+            </Text>
+          </View>
+          <View style={styles.groupRight}>
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.dropBadge,
+                { backgroundColor: palette.accent },
+                badgeStyle,
+              ]}
+            >
+              <Text style={styles.dropBadgeText}>
+                {t("group.moveIntoBadge")}
+              </Text>
+            </Animated.View>
+            <Pressable
+              style={styles.groupMoreBtn}
+              onPress={(e) => {
+                e.stopPropagation();
+                onOpenMenu();
+              }}
+              hitSlop={10}
+              accessibilityLabel={t("group.manageAria", { name: group.name })}
+            >
+              <MoreHorizontal size={18} color={palette.textMuted} />
+            </Pressable>
+            <View style={styles.groupChevron}>
+              {isCollapsed ? (
+                <ChevronRight size={18} color={palette.textMuted} />
+              ) : (
+                <ChevronDown size={18} color={palette.textMuted} />
+              )}
+            </View>
+          </View>
+        </Pressable>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
@@ -828,6 +983,9 @@ const styles = StyleSheet.create({
   },
   groupMoreBtn: {
     paddingHorizontal: 4,
+    paddingVertical: 6,
+  },
+  groupChevron: {
     paddingVertical: 6,
   },
   targetSlotWrap: {

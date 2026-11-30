@@ -37,6 +37,7 @@ import {
   displayListName,
   isSmartViewVisible,
   listSections,
+  moveGroupId,
   profileDisplay,
   smartCounts,
   type ListSection,
@@ -93,6 +94,7 @@ export default function ListsHomeScreen() {
   const renameGroup = useMobileStore((s) => s.renameGroup);
   const deleteGroup = useMobileStore((s) => s.deleteGroup);
   const reorganizeLists = useMobileStore((s) => s.reorganizeLists);
+  const reorderGroups = useMobileStore((s) => s.reorderGroups);
   const toggleGroupCollapsed = useMobileStore((s) => s.toggleGroupCollapsed);
   const { avatarUri } = useAvatar();
 
@@ -179,6 +181,15 @@ export default function ListsHomeScreen() {
     if (expandGroupId && collapsed.has(expandGroupId)) {
       toggleGroupCollapsed(expandGroupId);
     }
+  };
+
+  const handleReorderGroups = (activeId: string, overId: string) => {
+    const next = moveGroupId(
+      groups.map((group) => group.id),
+      activeId,
+      overId,
+    );
+    if (next) reorderGroups(next);
   };
 
   const confirmDeleteGroup = (group: TaskGroup, hasLists: boolean) => {
@@ -361,6 +372,7 @@ export default function ListsHomeScreen() {
           }
           onDragStateChange={setIsDraggingList}
           onReorder={handleReorder}
+          onReorderGroups={handleReorderGroups}
         />
       </ScrollView>
 
