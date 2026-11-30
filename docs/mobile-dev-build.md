@@ -35,8 +35,8 @@ The workflow runs `expo prebuild` (CNG, native projects are not committed), then
 2. Start Metro with the dev-client flag:
 
    ```bash
-   cd apps/mobile
-   npx expo start --dev-client --tunnel
+   npm run mobile:dev        # FRP tunnel + expo start --dev-client
+   # or: cd apps/mobile && npx expo start --dev-client --tunnel
    ```
 
 3. Open **MacroHard Todo** (the dev client) on the phone and connect to the dev server
@@ -68,8 +68,13 @@ using Expo Go via `npm run mobile:start`. Use the dev client when testing native
 
 ## Troubleshooting
 
-- **Dev client cannot reach Metro**: use `--tunnel`; check the phone is on the same
-  network when using LAN; restart Metro after changing native dependencies.
+- **Dev client cannot reach Metro**: use `--tunnel` or the FRP helper
+  (`npm run mobile:dev`); check the phone is on the same network when using LAN;
+  restart Metro after changing native dependencies.
+- **iOS ATS blocks the HTTP dev server**: dev-client builds are generated with
+  `EXPO_DEV_CLIENT_BUILD=1`, which adds `NSAllowsArbitraryLoads` to the Info.plist.
+  Release builds keep ATS strict. A debug client built without that env will show
+  "App Transport Security policy requires the use of a secure connection".
 - **Android build fails on NDK/licenses**: the CI runner has the Android SDK; inspect the
   Gradle log and pin the required NDK version in the prebuild config if it appears.
 - **iOS build fails**: inspect the `xcodebuild -list` output in the CI log; the workflow

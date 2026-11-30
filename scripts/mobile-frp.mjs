@@ -45,15 +45,18 @@ const frpDir = process.env.FRP_DIR || localEnv.FRP_DIR || "";
 let host = process.env.FRP_HOST || localEnv.FRP_HOST || "";
 let port = Number(process.env.FRP_PORT || localEnv.FRP_PORT || "6063");
 
-if (args.length === 1) {
-  if (/^\d+$/.test(args[0])) {
-    port = Number(args[0]);
+const devClient = args.includes("--dev-client");
+const positional = args.filter((arg) => arg !== "--dev-client");
+
+if (positional.length === 1) {
+  if (/^\d+$/.test(positional[0])) {
+    port = Number(positional[0]);
   } else {
-    host = args[0];
+    host = positional[0];
   }
-} else if (args.length >= 2) {
-  host = args[0];
-  port = Number(args[1]);
+} else if (positional.length >= 2) {
+  host = positional[0];
+  port = Number(positional[1]);
 }
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -114,7 +117,15 @@ console.log(`[Expo] Starting Metro at exp://${host}:${port}`);
 const mobileDir = resolve(root, "apps/mobile");
 const expoChild = spawn(
   process.platform === "win32" ? "npm.cmd" : "npm",
-  ["exec", "--", "expo", "start", "--port", String(port)],
+  [
+    "exec",
+    "--",
+    "expo",
+    "start",
+    "--port",
+    String(port),
+    ...(devClient ? ["--dev-client"] : []),
+  ],
   {
     cwd: mobileDir,
     env: {
