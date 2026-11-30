@@ -383,3 +383,26 @@ Replaced the 14 photographic theme presets with the user-generated SVG artwork. 
 ### Status
 
 [OK] **Completed**
+
+
+## Session 15: Portrait background presets for mobile
+<!-- trellis-session: v=2 fp=12f9ddb41b0e8bcd -->
+
+**Date**: 2026-11-30
+**Task**: Portrait background presets for mobile
+**Branch**: `master`
+
+### Summary
+
+Added the 14 portrait 1080x1920 SVG backgrounds under packages/assets/backgrounds/mobile and regenerated the mobile WebP exports at 1800x3200 from those sources; desktop keeps the landscape SVGs. Extended tests to validate both source variants and export dimensions, updated the background pipeline spec for the dual-source layout, produced a portrait contact sheet confirming key subjects (dawn sun, night moon, city skyline) are visible, and validated the Expo bundle. Checks: 110 Vitest tests, desktop tsc, mobile typecheck, expo export.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fad8f51` | feat(backgrounds): use portrait presets on mobile |
+| `dd1a65c` | docs(spec): document the dual-source background pipeline |
+
+### Status
+
+[OK] **Completed**
