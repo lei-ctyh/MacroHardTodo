@@ -34,6 +34,45 @@ const DROP_NONE = 0;
 const DROP_REORDER = 1;
 const DROP_INTO_GROUP = 2;
 
+type GroupBlockMap = Record<string, { start: number; end: number }>;
+
+/**
+ * 分组拖拽时整块让位的位移：
+ * - 被拖分组整体隐藏（交给浮层展示）
+ * - 向下拖动时，被拖块与目标块之间的行整体上移一个块高，目标块后空出落点
+ * - 向上拖动时，目标块与被拖块之间的行整体下移一个块高，目标块前空出落点
+ */
+function groupBlockShift(
+  index: number,
+  active: number,
+  target: number,
+  rowMeta: { isGroup: number; groupId: string }[],
+  blockMap: GroupBlockMap,
+): { y: number; hidden: boolean } {
+  "worklet";
+  if (active < 0 || target < 0) return { y: 0, hidden: false };
+  const activeId = rowMeta[active]?.groupId ?? "";
+  const targetId = rowMeta[target]?.groupId ?? "";
+  const activeBlock = blockMap[activeId];
+  const targetBlock = blockMap[targetId];
+  if (!activeBlock || !targetBlock) return { y: 0, hidden: false };
+
+  const myId = rowMeta[index]?.groupId ?? "";
+  if (myId === activeId) return { y: 0, hidden: true };
+
+  const height = (activeBlock.end - activeBlock.start + 1) * ROW_HEIGHT;
+  if (active < target) {
+    if (index > activeBlock.end && index <= targetBlock.end) {
+      return { y: -height, hidden: false };
+    }
+  } else if (active > target) {
+    if (index >= targetBlock.start && index < activeBlock.start) {
+      return { y: height, hidden: false };
+    }
+  }
+  return { y: 0, hidden: false };
+}
+
 type FlatRow =
   | {
       kind: "list";
@@ -86,6 +125,10 @@ export function DraggableListSection({
   const palette = usePalette();
   const [dragging, setDragging] = useState<DraggingInfo | null>(null);
   const [groupDragging, setGroupDragging] = useState(false);
+  const [groupDragInfo, setGroupDragInfo] = useState<{
+    index: number;
+    group: TaskGroup;
+  } | null>(null);
 
   const flatRows = useMemo<FlatRow[]>(() => {
     const out: FlatRow[] = [];
@@ -137,6 +180,22 @@ export function DraggableListSection({
     [flatRows],
   );
 
+  // 每个分组在扁平行中的块范围（标题 + 展开的子列表），用于整块让位
+  const groupBlockMap = useMemo<GroupBlockMap>(() => {
+    const map: GroupBlockMap = {};
+    let currentId: string | null = null;
+    let start = -1;
+    flatRows.forEach((row, i) => {
+      if (row.kind === "group") {
+        if (currentId) map[currentId] = { start, end: i - 1 };
+        currentId = row.group.id;
+        start = i;
+      }
+    });
+    if (currentId) map[currentId] = { start, end: flatRows.length - 1 };
+    return map;
+  }, [flatRows]);
+
   const activeIdx = useSharedValue(-1);
   const hoverIdx = useSharedValue(-1);
   const dragY = useSharedValue(0);
@@ -145,6 +204,7 @@ export function DraggableListSection({
   // 分组拖拽：自身下标与将作为移动目标的分组下标
   const groupActiveIdx = useSharedValue(-1);
   const groupOverIdx = useSharedValue(-1);
+  const groupDragY = useSharedValue(0);
 
   // React 提交新顺序后的同一帧重置共享值，视觉位置无缝衔接、零回弹闪烁
   useLayoutEffect(() => {
@@ -161,8 +221,9 @@ export function DraggableListSection({
     if (!groupDragging) {
       groupActiveIdx.value = -1;
       groupOverIdx.value = -1;
+      groupDragY.value = 0;
     }
-  }, [groupDragging, groupActiveIdx, groupOverIdx]);
+  }, [groupDragging, groupActiveIdx, groupOverIdx, groupDragY]);
 
   const handleDragStart = useCallback(
     (index: number) => {
@@ -292,18 +353,25 @@ export function DraggableListSection({
     [flatRows, sections, onDragStateChange, onReorder],
   );
 
-  const handleGroupDragStart = useCallback(() => {
-    onDragStateChange(true);
-    setGroupDragging(true);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
-      () => {},
-    );
-  }, [onDragStateChange]);
+  const handleGroupDragStart = useCallback(
+    (index: number) => {
+      const row = flatRows[index];
+      if (!row || row.kind !== "group") return;
+      onDragStateChange(true);
+      setGroupDragging(true);
+      setGroupDragInfo({ index, group: row.group });
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+        () => {},
+      );
+    },
+    [flatRows, onDragStateChange],
+  );
 
   const handleGroupDragEnd = useCallback(
     (from: number, over: number) => {
       onDragStateChange(false);
       setGroupDragging(false);
+      setGroupDragInfo(null);
       const activeRow = flatRows[from];
       const overRow = over >= 0 ? flatRows[over] : undefined;
       if (
@@ -324,6 +392,7 @@ export function DraggableListSection({
   const handleGroupDragCancel = useCallback(() => {
     onDragStateChange(false);
     setGroupDragging(false);
+    setGroupDragInfo(null);
   }, [onDragStateChange]);
 
   const subtleAccentBorder = palette.dark
@@ -355,6 +424,46 @@ export function DraggableListSection({
     return {
       opacity: 0.96,
       transform: [{ translateY: activeIdx.value * ROW_HEIGHT + dragY.value }],
+    };
+  });
+
+  // 分组拖拽复用列表的落点槽；高度取被拖分组整块高度，位置落在让位后的空槽
+  const groupTargetSlotStyle = useAnimatedStyle(() => {
+    const active = groupActiveIdx.value;
+    const target = groupOverIdx.value;
+    if (active < 0 || target < 0) {
+      return { opacity: 0 };
+    }
+    const activeId = rowMeta[active]?.groupId ?? "";
+    const targetId = rowMeta[target]?.groupId ?? "";
+    const activeBlock = groupBlockMap[activeId];
+    const targetBlock = groupBlockMap[targetId];
+    if (!activeBlock || !targetBlock) {
+      return { opacity: 0 };
+    }
+    const height = (activeBlock.end - activeBlock.start + 1) * ROW_HEIGHT;
+    const gapStart =
+      active < target
+        ? (targetBlock.end + 1) * ROW_HEIGHT - height
+        : targetBlock.start * ROW_HEIGHT;
+    return {
+      opacity: 1,
+      height,
+      transform: [{ translateY: withTiming(gapStart, { duration: 150 }) }],
+    };
+  });
+
+  const groupFloatingStyle = useAnimatedStyle(() => {
+    if (groupActiveIdx.value < 0) {
+      return { opacity: 0 };
+    }
+    return {
+      opacity: 0.96,
+      transform: [
+        {
+          translateY: groupActiveIdx.value * ROW_HEIGHT + groupDragY.value,
+        },
+      ],
     };
   });
 
@@ -407,6 +516,8 @@ export function DraggableListSection({
             dropGroupIdx={dropGroupIdx}
             groupActiveIdx={groupActiveIdx}
             groupOverIdx={groupOverIdx}
+            groupDragY={groupDragY}
+            groupBlockMap={groupBlockMap}
             subtleAccentBorder={subtleAccentBorder}
             palette={palette}
             onToggle={() => onToggleGroup(row.group.id)}
@@ -426,6 +537,9 @@ export function DraggableListSection({
             count={listTaskCounts.get(row.list.id) ?? 0}
             isBeingDragged={dragging?.list.id === row.list.id}
             rowMeta={rowMeta}
+            groupActiveIdx={groupActiveIdx}
+            groupOverIdx={groupOverIdx}
+            groupBlockMap={groupBlockMap}
             activeIdx={activeIdx}
             hoverIdx={hoverIdx}
             dragY={dragY}
@@ -440,6 +554,24 @@ export function DraggableListSection({
           />
         ),
       )}
+
+      {/* 分组拖拽落点：分组行不会让位，所以槽画在行上层 */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.targetSlotWrap, groupTargetSlotStyle]}
+      >
+        <View
+          style={[
+            styles.targetSlotBox,
+            {
+              backgroundColor: palette.dark
+                ? "rgba(79, 138, 255, 0.12)"
+                : "rgba(37, 100, 207, 0.08)",
+              borderColor: subtleAccentBorder,
+            },
+          ]}
+        />
+      </Animated.View>
 
       {/* 跟随手指的拖动卡片 */}
       {dragging ? (
@@ -487,6 +619,36 @@ export function DraggableListSection({
           </View>
         </Animated.View>
       ) : null}
+
+      {/* 分组拖拽浮层（与列表拖拽同一卡片样式） */}
+      {groupDragging && groupDragInfo ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.floatingRow,
+            {
+              backgroundColor: palette.card,
+              borderColor: subtleAccentBorder,
+            },
+            groupFloatingStyle,
+          ]}
+        >
+          <View style={styles.floatingInner}>
+            <View style={styles.navLeft}>
+              <GroupIcon size={19} color={palette.textSecondary} />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.navLabel,
+                  { color: palette.text, fontWeight: "600" },
+                ]}
+              >
+                {groupDragInfo.group.name}
+              </Text>
+            </View>
+          </View>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
@@ -499,6 +661,9 @@ interface DraggableListRowProps {
   count: number;
   isBeingDragged: boolean;
   rowMeta: { isGroup: number; groupId: string }[];
+  groupActiveIdx: SharedValue<number>;
+  groupOverIdx: SharedValue<number>;
+  groupBlockMap: GroupBlockMap;
   activeIdx: SharedValue<number>;
   hoverIdx: SharedValue<number>;
   dragY: SharedValue<number>;
@@ -525,6 +690,9 @@ function DraggableListRow({
   count,
   isBeingDragged,
   rowMeta,
+  groupActiveIdx,
+  groupOverIdx,
+  groupBlockMap,
   activeIdx,
   hoverIdx,
   dragY,
@@ -646,6 +814,20 @@ function DraggableListRow({
 
   // 其他行平滑上下顶让出空位；松手（active < 0）时立刻归零，配合 React 新顺序做到零闪烁
   const shiftStyle = useAnimatedStyle(() => {
+    const groupActive = groupActiveIdx.value;
+    if (groupActive >= 0) {
+      const shift = groupBlockShift(
+        index,
+        groupActive,
+        groupOverIdx.value,
+        rowMeta,
+        groupBlockMap,
+      );
+      return {
+        transform: [{ translateY: withTiming(shift.y, { duration: 165 }) }],
+        opacity: shift.hidden ? 0 : 1,
+      };
+    }
     const active = activeIdx.value;
     if (active < 0 || active === index) {
       return { transform: [{ translateY: 0 }] };
@@ -711,11 +893,13 @@ interface GroupHeaderRowProps {
   dropGroupIdx: SharedValue<number>;
   groupActiveIdx: SharedValue<number>;
   groupOverIdx: SharedValue<number>;
+  groupDragY: SharedValue<number>;
+  groupBlockMap: GroupBlockMap;
   subtleAccentBorder: string;
   palette: Palette;
   onToggle: () => void;
   onOpenMenu: () => void;
-  onGroupDragStart: () => void;
+  onGroupDragStart: (index: number) => void;
   onGroupDragEnd: (from: number, over: number) => void;
   onGroupDragCancel: () => void;
   onStepHaptic: () => void;
@@ -733,6 +917,8 @@ function GroupHeaderRow({
   dropGroupIdx,
   groupActiveIdx,
   groupOverIdx,
+  groupDragY,
+  groupBlockMap,
   subtleAccentBorder,
   palette,
   onToggle,
@@ -752,9 +938,11 @@ function GroupHeaderRow({
         .onStart(() => {
           groupActiveIdx.value = index;
           groupOverIdx.value = -1;
-          scheduleOnRN(onGroupDragStart);
+          groupDragY.value = 0;
+          scheduleOnRN(onGroupDragStart, index);
         })
         .onUpdate((e) => {
+          groupDragY.value = e.translationY;
           const totalH = rowCount * ROW_HEIGHT;
           const centerY = Math.max(
             0,
@@ -794,6 +982,7 @@ function GroupHeaderRow({
       rowMeta,
       groupActiveIdx,
       groupOverIdx,
+      groupDragY,
       onGroupDragStart,
       onGroupDragEnd,
       onGroupDragCancel,
@@ -804,17 +993,19 @@ function GroupHeaderRow({
   const animatedStyle = useAnimatedStyle(() => {
     const groupActive = groupActiveIdx.value;
     if (groupActive >= 0) {
-      const dragged = groupActive === index;
-      const target = !dragged && groupOverIdx.value === index;
+      // 被拖分组交给浮层展示；其他分组块整体让位
+      const shift = groupBlockShift(
+        index,
+        groupActive,
+        groupOverIdx.value,
+        rowMeta,
+        groupBlockMap,
+      );
       return {
-        transform: [{ translateY: 0 }],
-        opacity: dragged ? 0.45 : 1,
-        backgroundColor: target
-          ? palette.dark
-            ? "rgba(79, 138, 255, 0.14)"
-            : "rgba(37, 100, 207, 0.08)"
-          : "transparent",
-        borderColor: target ? subtleAccentBorder : "transparent",
+        transform: [{ translateY: withTiming(shift.y, { duration: 165 }) }],
+        opacity: shift.hidden ? 0 : 1,
+        backgroundColor: "transparent",
+        borderColor: "transparent",
       };
     }
 

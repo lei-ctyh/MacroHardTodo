@@ -153,6 +153,8 @@ export function Sidebar() {
   const [autoRenameId, setAutoRenameId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [draggingGroup, setDraggingGroup] = useState<string | null>(null);
+  /** 正在拖动的列表是否已属于某个分组（只有它需要「拖出分组」落点） */
+  const [draggingNested, setDraggingNested] = useState(false);
   const [dragOverGroup, setDragOverGroup] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const addRowRef = useRef<HTMLDivElement>(null);
@@ -200,9 +202,19 @@ export function Sidebar() {
 
   const onDragStart = (event: DragStartEvent) => {
     const activeId = String(event.active.id);
+    const isGroup = activeId.startsWith("group:");
     setDragging(true);
     setDraggingGroup(
-      activeId.startsWith("group:") ? activeId.slice("group:".length) : null,
+      isGroup ? activeId.slice("group:".length) : null,
+    );
+    const activeList = isGroup
+      ? undefined
+      : lists.find((list) => list.id === activeId);
+    setDraggingNested(
+      Boolean(
+        activeList?.groupId &&
+          groups.some((group) => group.id === activeList.groupId),
+      ),
     );
   };
 
@@ -216,12 +228,14 @@ export function Sidebar() {
   const onDragCancel = () => {
     setDragging(false);
     setDraggingGroup(null);
+    setDraggingNested(false);
     setDragOverGroup(null);
   };
 
   const onDragEnd = (event: DragEndEvent) => {
     setDragging(false);
     setDraggingGroup(null);
+    setDraggingNested(false);
     setDragOverGroup(null);
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -481,9 +495,14 @@ export function Sidebar() {
           <div className="group-section ungrouped">
             <SectionDropZone
               id={`group:${UNGROUPED_KEY}`}
-              // 拖动分组时不能落到「未分组」，避免出现无效的落点提示
-              visible={dragging && !draggingGroup}
-              active={!draggingGroup && dragOverGroup === UNGROUPED_KEY}
+              // 只有拖动「已分组」的列表时才需要「拖出分组」落点；
+              // 拖动分组或未分组列表时不显示，避免无效提示。
+              visible={dragging && !draggingGroup && draggingNested}
+              active={
+                !draggingGroup &&
+                draggingNested &&
+                dragOverGroup === UNGROUPED_KEY
+              }
             />
             <SortableContext
               items={sections.ungrouped.map((l) => l.id)}
