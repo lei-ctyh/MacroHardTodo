@@ -54,6 +54,7 @@ const commit = (fn: (db: DB) => DB, immediate = false) => {
 - Deletes are **soft deletes** (`deletedAt`), kept as tombstones for 60 days by `mergeDB`.
 - Groups follow the same entity rules as lists. `deleteGroup` tombstones the group and clears `groupId` on its lists **in the same commit** so other devices never lose the lists.
 - `reorganizeLists(entries)` is the single entry point for sidebar drag-and-drop: it assigns sequential `order` values and `groupId` across the flattened section order in one commit.
+- `reorderGroups(orderedIds)` is the single entry point for group reordering: it assigns sequential `order` values with `touch` in one commit, ignores unknown ids, and leaves unlisted groups untouched. Desktop dnd-kit and mobile long-press drag both call it.
 - Repeated tasks: on completion, `buildNextTask` creates the next instance; duplicates are deduped by `occurrenceKey` in `merge.ts`.
 - `replaceDb` is reserved for sync/import/restore; it persists immediately.
 
@@ -89,6 +90,7 @@ Components call these inside `useMemo` keyed by `db` and the relevant view.
 - Forgetting `touch` → remote devices keep the older value.
 - Removing a group by only deleting its entity without clearing `TaskList.groupId`; lists would point at a tombstone (the UI treats them as ungrouped, but the stale id keeps syncing).
 - Bypassing `reorganizeLists` when moving lists between groups, which leaves duplicate `order` values.
+- Bypassing `reorderGroups` when reordering groups, which leaves duplicate `order` values and unstable sidebar order.
 - Storing derived data (counts, filtered lists) in the DB.
 - Persisting secrets or WebDAV config into `db.shared` (would sync credentials).
 - Calling `commit` inside an effect that depends on `db` → infinite save loop.
