@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/lib/api", () => ({
+vi.mock("../src/adapter/api", () => ({
   api: {
     saveDb: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
 import { createDB } from "@macrohard-todo/core";
-import { useStore } from "../apps/desktop/src/store/useStore";
+import { useStore } from "../src/store/useStore";
 
 describe("toggleSection", () => {
   beforeEach(() => {

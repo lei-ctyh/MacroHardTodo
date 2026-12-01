@@ -13,7 +13,7 @@ Use this spec when you add, replace, rename, or restyle a preset background, cha
 ## 2. Signatures
 
 ```ts
-// packages/core/src/themes.ts
+// packages/core/src/theme/themes.ts
 export interface ThemePreset {
   id: string;
   name: string;
@@ -26,7 +26,7 @@ export function presetUrl(id: string): string;      // `/backgrounds/${id}.svg`
 export function presetTone(id: string): "light" | "dark"; // unknown id → "dark"
 ```
 
-- Desktop: Vite `publicDir` is `packages/assets`, so `presetUrl("sea")` → `packages/assets/backgrounds/sea.svg`.
+- Desktop: `apps/desktop/vite.config.ts` uses `publicDir: false` with a whitelist plugin (`desktopAssetsPlugin`) serving and copying only `packages/assets/logo.png` → `/logo.png` and `packages/assets/backgrounds/desktop/<id>.svg` → `/backgrounds/<id>.svg`. Mobile SVGs and WebP exports never enter `apps/desktop/dist/`.
 - Mobile: `apps/mobile/src/theme/backgrounds.ts` maps each id to `packages/assets/backgrounds/exports/<id>.webp`.
 
 ---
@@ -37,7 +37,7 @@ export function presetTone(id: string): "light" | "dark"; // unknown id → "dar
 
 ```
 packages/assets/backgrounds/
-  <id>.svg                # landscape source (1920x1200) — desktop
+  desktop/<id>.svg        # landscape source (1920x1200) — desktop
   mobile/<id>.svg         # portrait source (1080x1920) — mobile
   exports/<id>.webp       # portrait export (1800x3200), committed
 ```
@@ -46,7 +46,7 @@ packages/assets/backgrounds/
 - Mobile: `PRESET_BACKGROUNDS[id]` → `exports/<id>.webp` (portrait export). A 16:10 landscape image on a 9:19.5 phone would keep only ~29% of the width, so mobile **must** use the portrait source/export.
 - SVG requirements (both variants): `preserveAspectRatio="xMidYMid slice"`, no `<image>`, no `<filter>`/`feTurbulence`, no external URLs, roughly ≤ 40 elements. Landscape needs `viewBox="0 0 1920 1200"`; portrait needs `viewBox="0 0 1080 1920"` with the subject inside the middle 55–80% band.
 - Preset IDs are persisted in `db.shared` (list and smart-view themes). **Never rename an existing id**; add a new one instead.
-- Adding a preset requires: `THEME_PRESETS` entry + `<id>.svg` + `exports/<id>.webp` + i18n labels in `en.ts`/`zh-CN.ts`.
+- Adding a preset requires: `THEME_PRESETS` entry + `desktop/<id>.svg` + `mobile/<id>.svg` + `exports/<id>.webp` + i18n labels in `en.ts`/`zh-CN.ts`.
 
 ### Generation script
 
@@ -98,7 +98,7 @@ packages/assets/backgrounds/
 - `tests/backgrounds.test.ts` assertions:
   - 14 unique ids; every preset `ext === "svg"`; `tone` is `"light"` or `"dark"`.
   - `presetUrl(id) === "/backgrounds/<id>.svg"`.
-  - Landscape source `backgrounds/<id>.svg` exists, non-empty, viewBox `0 0 1920 1200`, no `<image>`/`<filter>`.
+  - Landscape source `backgrounds/desktop/<id>.svg` exists, non-empty, viewBox `0 0 1920 1200`, no `<image>`/`<filter>`.
   - Portrait source `backgrounds/mobile/<id>.svg` exists, non-empty, viewBox `0 0 1080 1920`, no `<image>`/`<filter>`.
   - `exports/<id>.webp` exists, is a RIFF/WEBP file, and is 1800×3200 (checked with `sharp`).
 - Manual QA: desktop screenshots for all presets in light and dark modes; mobile check of full-bleed background, picker thumbnails, and scrim.

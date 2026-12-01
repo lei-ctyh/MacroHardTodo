@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/lib/api", () => ({
+vi.mock("../src/adapter/api", () => ({
   api: {
     saveDb: vi.fn().mockResolvedValue(undefined),
   },
@@ -27,7 +27,7 @@ import {
   smartCounts,
   tasksForView,
 } from "@macrohard-todo/core";
-import { normalizeDb, useStore } from "../apps/desktop/src/store/useStore";
+import { normalizeDb, useStore } from "../src/store/useStore";
 
 describe("normalizeDb settings backward compatibility", () => {
   it("为旧版 todo-data.json 补齐新增默认设置和嵌套 smartListVisibility", () => {

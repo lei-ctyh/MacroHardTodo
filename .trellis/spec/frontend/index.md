@@ -14,20 +14,22 @@
 
 ## Pre-Development Checklist
 
-- Read `src/lib/model.ts` (data shapes) and `src/store/useStore.ts` (mutations) before adding a field or action.
+- Read `packages/core/src/domain/model.ts` (data shapes) and `packages/core/src/store/store.ts` / `apps/desktop/src/store/useStore.ts` (mutations) before adding a field or action.
 - Decide whether the state is **persisted/synced** (goes into `DB`) or **local UI state** (stays in the component).
-- Search `src/lib/` for an existing pure helper before writing new logic (`merge.ts`, `recurrence.ts`, `views.ts`, `themes.ts`, `graphImport.ts`, `syncClient.ts`).
-- If data is synced, update `mergeDB`/`fingerprint` semantics and add a Vitest case.
-- Check whether the change also needs a Rust command (`src-tauri/src/*.rs`) and a typed wrapper in `src/lib/api.ts`.
+- Search `packages/core/src/{domain,sync,theme,store}/` for an existing pure helper before writing new logic (`merge.ts`, `recurrence.ts`, `views.ts`, `themes.ts`, `graphImport.ts`, `syncClient.ts`).
+- If data is synced, update `mergeDB`/`fingerprint` semantics and add a Vitest case under `packages/core/tests/`.
+- Check whether the change also needs a Rust command (`apps/desktop/src-tauri/src/*.rs`) and a typed wrapper in `apps/desktop/src/adapter/api.ts`.
 - All new user-facing copy MUST be added to both `packages/core/src/i18n/zh-CN.ts` and `en.ts` and consumed via `useI18n()` / `t()` (see [i18n](./i18n.md)).
 
 ---
 
 ## Quality Check
 
-- TypeScript: `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json`
-- Unit tests: `node node_modules/vitest/vitest.mjs run`
-- Rust: `cargo check` from `src-tauri`
+- TypeScript (core isolation + desktop/root): `npx tsc --noEmit -p packages/core/tsconfig.json && npx tsc --noEmit`
+- Unit tests (all projects: core, desktop, assets, agent-bridge): `npm test`
+- Agent bridge: `npm run agent:typecheck && npm run agent:test && npm run agent:build`
+- Mobile: `npm run mobile:typecheck`
+- Rust: `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml`
 - Manual: `npm run tauri dev` (hot reload) for Tauri APIs; `npm run dev` + a browser for pure UI work
 - UI regression: when automation is needed, drive the app through Chrome DevTools Protocol on `127.0.0.1:9222`; keep temporary scripts, screenshots and test data under the project's gitignored `.test-artifacts/`, never in directories outside the repo
 

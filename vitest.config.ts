@@ -1,10 +1,48 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
+const coreSrc = resolve(__dirname, "packages/core/src");
+
 export default defineConfig({
-  resolve: {
-    alias: {
-      "@macrohard-todo/core": resolve(__dirname, "packages/core/src"),
-    },
+  test: {
+    projects: [
+      {
+        resolve: {
+          alias: {
+            "@macrohard-todo/core": coreSrc,
+          },
+        },
+        test: {
+          name: "core",
+          environment: "node",
+          include: ["packages/core/tests/**/*.test.ts"],
+        },
+      },
+      {
+        resolve: {
+          alias: {
+            "@macrohard-todo/core": coreSrc,
+          },
+        },
+        test: {
+          name: "desktop",
+          environment: "node",
+          include: ["apps/desktop/tests/**/*.test.ts"],
+        },
+      },
+      {
+        resolve: {
+          alias: {
+            "@macrohard-todo/core": coreSrc,
+          },
+        },
+        test: {
+          name: "assets",
+          environment: "node",
+          include: ["tests/**/*.test.ts"],
+        },
+      },
+      "apps/agent-bridge/vitest.config.ts",
+    ],
   },
 });

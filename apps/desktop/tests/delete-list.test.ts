@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/lib/api", () => ({
+vi.mock("../src/adapter/api", () => ({
   api: {
     saveDb: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
 import { DEFAULT_LIST_ID, createDB, createTask } from "@macrohard-todo/core";
-import { useStore } from "../apps/desktop/src/store/useStore";
+import { useStore } from "../src/store/useStore";
 
 describe("deleteList", () => {
   it("把该列表全部任务（含已完成）追加到默认列表末尾并软删除列表", () => {

@@ -21,8 +21,8 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 
 ## Required Patterns
 
-- Pure logic in `src/lib/` with Vitest coverage for merge/recurrence/date boundaries.
-- All persistence through `useStore.commit`; all I/O through `src/lib/api.ts`.
+- Pure logic in `packages/core/src/` with Vitest coverage under `packages/core/tests/` for merge/recurrence/date boundaries.
+- All persistence through `useStore.commit`; all desktop I/O through `apps/desktop/src/adapter/api.ts`.
 - Soft delete + `updatedAt`/`updatedBy` on every entity write.
 - Design tokens in `styles.css`; no hard-coded hex values in components (data-driven colors excepted).
 - New user-facing strings MUST be localized in both `packages/core/src/i18n/zh-CN.ts` and `en.ts` (and `crate::msg(zh, en)` in Rust); code and comments in English or Chinese matching the file (see [i18n.md](./i18n.md)).

@@ -10,7 +10,8 @@ export default defineConfig({
     },
   },
   test: {
+    name: "agent-bridge",
     environment: "node",
-    include: ["test/**/*.test.ts"],
+    include: ["tests/**/*.test.ts"],
   },
 });
