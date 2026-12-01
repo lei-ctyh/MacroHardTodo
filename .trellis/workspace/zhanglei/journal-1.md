@@ -488,3 +488,28 @@ Added automatic WebDAV background sync via expo-background-task. The headless ta
 ### Status
 
 [OK] **Completed**
+
+
+## Session 19: Optimize monorepo directory structure, asset isolation, and tooling
+<!-- trellis-session: v=2 fp=fa1ad4b0e122b90c -->
+
+**Date**: 2026-12-01
+**Task**: Optimize monorepo directory structure, asset isolation, and tooling
+**Branch**: `master`
+
+### Summary
+
+Completed full monorepo structure optimization (Option C): cleaned mobile stray dependency and workspaces/package naming, added agent-bridge to CI and bump script, isolated desktop background assets via Vite whitelist plugin and removed unused Tauri mobile icons, grouped packages/core/src into domain/store/sync/theme/i18n, aligned apps/desktop/src layering and component grouping with mobile, extracted tsconfig.base.json, unified package tests under Vitest projects, and synced .trellis/spec/frontend docs.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d140ffa` | chore(repo): clean workspace hygiene, CI coverage, and desktop asset isolation |
+| `cb81f2a` | refactor(core): organize packages/core/src into domain subdirectories |
+| `9327e89` | refactor(desktop): align apps/desktop/src layering and component grouping |
+| `50f07ef` | refactor(tooling): extract tsconfig base, unify Vitest projects, and sync Trellis specs |
+
+### Status
+
+[OK] **Completed**

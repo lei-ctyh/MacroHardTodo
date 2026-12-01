@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 18
+- **Total Sessions**: 19
 - **Last Active**: 2026-12-01
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~490 | Active |
+| `journal-1.md` | ~515 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 19 | 2026-12-01 | Optimize monorepo directory structure, asset isolation, and tooling | `d140ffa`, `cb81f2a`, `9327e89`, `50f07ef` | `master` |
 | 18 | 2026-12-01 | Mobile background sync (Phase 3.2) | `ecf6e98`, `a8a218f`, `5b56af0`, `bc9839d`, `5beacbe`, `dd79624`, `07e35cc` | `master` |
 | 17 | 2026-12-01 | Mobile Development Build migration (Phase 3.1) | `6ebb7f2`, `abc6b73`, `f98a19d`, `6526b0c`, `3c48359`, `c54e829`, `375aaaf`, `3bfcd87`, `b768acb` | `master` |
 | 16 | 2026-11-30 | Group drag sorting on desktop and mobile | `f448427`, `0b39690`, `4180ba8` | `master` |
