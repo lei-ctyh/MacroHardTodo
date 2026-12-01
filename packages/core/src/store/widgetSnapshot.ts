@@ -1,8 +1,8 @@
-import { dueDateLabel, isOverdue, todayISO } from "./dates";
-import { resolveLocale, type Locale } from "./i18n";
-import { activeLists, activeTasks, displayListName, type DB } from "./model";
-import { myDayTheme, themeAccent } from "./themes";
-import { isTaskInMyDay, sortTasks } from "./views";
+import { dueDateLabel, isOverdue, todayISO } from "../domain/dates";
+import { resolveLocale, type Locale } from "../i18n";
+import { activeLists, activeTasks, displayListName, type DB } from "../domain/model";
+import { myDayTheme, themeAccent } from "../theme/themes";
+import { isTaskInMyDay, sortTasks } from "../domain/views";
 
 export interface WidgetTaskItem {
   id: string;

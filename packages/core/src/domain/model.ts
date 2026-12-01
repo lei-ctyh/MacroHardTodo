@@ -1,4 +1,4 @@
-import { t, type LanguageSetting, type Locale, type MessageKey } from "./i18n";
+import { t, type LanguageSetting, type Locale, type MessageKey } from "../i18n";
 
 export type ID = string;
 

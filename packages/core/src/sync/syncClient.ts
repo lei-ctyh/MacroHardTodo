@@ -1,7 +1,7 @@
-import type { SyncTransport } from "./adapter";
-import { t } from "./i18n";
+import type { SyncTransport } from "../store/adapter";
+import { t } from "../i18n";
 import { fingerprint, mergeDB } from "./merge";
-import type { DB } from "./model";
+import type { DB } from "../domain/model";
 
 export interface SyncConfig {
   url: string;

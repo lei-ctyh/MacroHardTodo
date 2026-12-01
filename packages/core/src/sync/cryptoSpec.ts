@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t } from "../i18n";
 
 /**
  * MacroHard Todo 端到端加密协议规范（MHT1）

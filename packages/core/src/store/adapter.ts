@@ -1,4 +1,4 @@
-import type { Attachment, DB } from "./model";
+import type { Attachment, DB } from "../domain/model";
 
 export interface LoadResult {
   db: DB | null;

@@ -1,5 +1,5 @@
 import { dueLabel, todayISO } from "./dates";
-import { resolveLocale, t, type Locale } from "./i18n";
+import { resolveLocale, t, type Locale } from "../i18n";
 import {
   activeLists,
   activeTasks,

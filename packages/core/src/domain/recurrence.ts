@@ -1,6 +1,6 @@
 import { createStep, nowMs, uid, type RecurrenceRule, type Task } from "./model";
 import { dateToISO, daysBetweenISO, isoToDate, todayISO } from "./dates";
-import { getActiveLocale, type Locale } from "./i18n";
+import { getActiveLocale, type Locale } from "../i18n";
 
 export const WEEKDAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
 const EN_WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

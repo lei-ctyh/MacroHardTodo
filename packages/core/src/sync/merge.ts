@@ -5,7 +5,7 @@ import {
   type Task,
   type TaskGroup,
   type TaskList,
-} from "./model";
+} from "../domain/model";
 
 interface Entity {
   id: string;

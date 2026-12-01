@@ -6,7 +6,7 @@ import {
   resolveLocale,
   setActiveLocale,
   t,
-} from "./i18n";
+} from "../i18n";
 import {
   DEFAULT_LIST_ID,
   DEFAULT_SETTINGS,
@@ -33,12 +33,12 @@ import {
   type SortKey,
   type Step,
   type Task,
-} from "./model";
-import { buildNextTask, nextDateForTask } from "./recurrence";
-import { mergeDB } from "./merge";
-import { doSyncWith, resolveDataUrl, type SyncConfig } from "./syncClient";
-import { defaultCollapsedSections, type View } from "./views";
-import { todayISO } from "./dates";
+} from "../domain/model";
+import { buildNextTask, nextDateForTask } from "../domain/recurrence";
+import { mergeDB } from "../sync/merge";
+import { doSyncWith, resolveDataUrl, type SyncConfig } from "../sync/syncClient";
+import { defaultCollapsedSections, type View } from "../domain/views";
+import { todayISO } from "../domain/dates";
 
 const LS_KEY = "macrohard-todo-db";
 const DEVICE_KEY = "mht-device-id";

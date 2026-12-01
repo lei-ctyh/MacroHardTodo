@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { getActiveLocale, type Locale } from "./i18n";
+import { getActiveLocale, type Locale } from "../i18n";
 
 const EN_MONTHS_SHORT = [
   "Jan",

@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t } from "../i18n";
 import {
   activeLists,
   createStep,
@@ -9,7 +9,7 @@ import {
   type Step,
   type Task,
   type TaskList,
-} from "./model";
+} from "../domain/model";
 
 /* ---------- 微软 Graph 原始数据结构（只声明用到的字段） ---------- */
 

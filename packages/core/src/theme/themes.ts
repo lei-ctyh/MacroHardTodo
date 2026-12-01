@@ -1,5 +1,5 @@
-import { t, type Locale, type MessageKey } from "./i18n";
-import type { DB, ListTheme, SmartViewId } from "./model";
+import { t, type Locale, type MessageKey } from "../i18n";
+import type { DB, ListTheme, SmartViewId } from "../domain/model";
 
 export const MYDAY_THEME_KEY = "mydayTheme";
 

@@ -1,5 +1,5 @@
 import { matchesQuery } from "./search";
-import { getActiveLocale, t, type Locale } from "./i18n";
+import { getActiveLocale, t, type Locale } from "../i18n";
 import {
   activeGroups,
   activeLists,
