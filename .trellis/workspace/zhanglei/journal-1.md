@@ -535,3 +535,25 @@ Saved master vector logo to packages/assets/logo.svg and regenerated packages/as
 ### Status
 
 [OK] **Completed**
+
+
+## Session 21: Add in-app AI Agent integration guide on desktop and mobile
+<!-- trellis-session: v=2 fp=a6a8a681c32fc26a -->
+
+**Date**: 2026-12-02
+**Task**: Add in-app AI Agent integration guide on desktop and mobile
+**Branch**: `master`
+
+### Summary
+
+Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual zh-CN/en copy, AgentBridgeDialog and Settings entry on desktop, /settings/agent-bridge sub-screen with Share.share export on mobile, and README overview links.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f0f68ad` | feat(settings): add in-app AI Agent integration guide on desktop and mobile |
+
+### Status
+
+[OK] **Completed**

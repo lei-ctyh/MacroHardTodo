@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 20
-- **Last Active**: 2026-12-01
+- **Total Sessions**: 21
+- **Last Active**: 2026-12-02
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~537 | Active |
+| `journal-1.md` | ~559 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 21 | 2026-12-02 | Add in-app AI Agent integration guide on desktop and mobile | `f0f68ad` | `master` |
 | 20 | 2026-12-01 | Replace app logo and icons with final SVG artwork | `658bf9c` | `master` |
 | 19 | 2026-12-01 | Optimize monorepo directory structure, asset isolation, and tooling | `d140ffa`, `cb81f2a`, `9327e89`, `50f07ef` | `master` |
 | 18 | 2026-12-01 | Mobile background sync (Phase 3.2) | `ecf6e98`, `a8a218f`, `5b56af0`, `bc9839d`, `5beacbe`, `dd79624`, `07e35cc` | `master` |
