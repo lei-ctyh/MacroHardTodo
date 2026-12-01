@@ -530,12 +530,12 @@ export default function SyncScreen() {
               { borderColor: palette.border, backgroundColor: palette.bgGrouped },
             ]}
             onPress={() => {
-              void triggerBackgroundSyncForTesting().then((ok) => {
+              void triggerBackgroundSyncForTesting().then(({ ok, detail }) => {
                 Alert.alert(
                   "后台同步测试",
                   ok
-                    ? "已请求系统执行后台任务。按 Home 切到后台，稍后回到 App 查看数据是否更新。"
-                    : "当前平台/构建不支持触发后台任务。",
+                    ? `已请求系统执行后台任务（${detail}）。按 Home 切到后台，稍后回到 App 查看数据是否更新。`
+                    : `触发失败：${detail}`,
                 );
               });
             }}
