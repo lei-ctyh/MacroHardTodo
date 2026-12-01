@@ -9,7 +9,7 @@ Developer account and no Mac are required.
 
 ## Release builds
 
-Standalone release artifacts bundle the JS and need no Metro/FRP at runtime:
+Standalone release artifacts bundle the JS and need no Metro at runtime:
 
 ```bash
 gh workflow run mobile-release.yml -f platform=both
@@ -50,7 +50,7 @@ The workflow runs `expo prebuild` (CNG, native projects are not committed), then
 2. Start Metro with the dev-client flag:
 
    ```bash
-   npm run mobile:dev        # FRP tunnel + expo start --dev-client
+   npm run mobile:dev        # Expo HTTPS tunnel + expo start --dev-client
    # or: cd apps/mobile && npx expo start --dev-client --tunnel
    ```
 
@@ -83,13 +83,12 @@ using Expo Go via `npm run mobile:start`. Use the dev client when testing native
 
 ## Troubleshooting
 
-- **Dev client cannot reach Metro**: use `--tunnel` or the FRP helper
-  (`npm run mobile:dev`); check the phone is on the same network when using LAN;
-  restart Metro after changing native dependencies.
-- **iOS ATS blocks the HTTP dev server**: dev-client builds are generated with
-  `EXPO_DEV_CLIENT_BUILD=1`, which adds `NSAllowsArbitraryLoads` to the Info.plist.
-  Release builds keep ATS strict. A debug client built without that env will show
-  "App Transport Security policy requires the use of a secure connection".
+- **Dev client cannot reach Metro**: `npm run mobile:dev` starts Expo's HTTPS tunnel;
+  keep it running and enter the printed `https://...expo.app` URL in the launcher.
+  On the same network, `npm run mobile:start -- --dev-client` also works over LAN.
+- **iOS ATS**: dev-client and release builds both keep ATS strict. Use the HTTPS
+  tunnel (or a LAN host allowed by `NSAllowsLocalNetworking`); plain HTTP dev
+  servers are blocked.
 - **Android build fails on NDK/licenses**: the CI runner has the Android SDK; inspect the
   Gradle log and pin the required NDK version in the prebuild config if it appears.
 - **iOS build fails**: inspect the `xcodebuild -list` output in the CI log; the workflow

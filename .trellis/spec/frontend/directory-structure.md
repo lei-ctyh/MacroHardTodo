@@ -59,7 +59,7 @@ MacroHardTodo/
 │           ├── store/              useMobileStore.ts (createTodoStore(mobileAdapter))
 │           └── theme/              colors.ts
 ├── tests/                          Vitest specs for packages/core and store mutations
-├── scripts/                        bump-version.mjs, mobile-frp.mjs
+├── scripts/                        bump-version.mjs, gen-backgrounds.mjs, gen-mobile-icons.mjs
 └── .trellis/                       Trellis workflow, spec, tasks
 ```
 

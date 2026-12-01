@@ -177,7 +177,7 @@ apps/
     src-tauri/       Rust 后端（本地存储、系统钥匙串、WebDAV、Graph、AES-GCM 加密、托盘）
   mobile/            移动端客户端（Expo SDK 58 + React Native，Android & iOS）
 tests/               Vitest 单元测试
-scripts/             版本同步与移动端 FRP 调试等工程脚本
+scripts/             版本同步、图标与背景生成等工程脚本
 ```
 
 ---

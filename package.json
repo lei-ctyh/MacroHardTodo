@@ -17,8 +17,7 @@
     "test:watch": "vitest",
     "bump": "node scripts/bump-version.mjs",
     "mobile:start": "npm --prefix apps/mobile run start",
-    "mobile:dev": "node scripts/mobile-frp.mjs --dev-client",
-    "mobile:frp": "node scripts/mobile-frp.mjs",
+    "mobile:dev": "npm --prefix apps/mobile run start -- --dev-client --tunnel",
     "mobile:android": "npm --prefix apps/mobile run android",
     "mobile:ios": "npm --prefix apps/mobile run ios",
     "mobile:typecheck": "npm --prefix apps/mobile run typecheck"

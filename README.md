@@ -181,7 +181,7 @@ apps/
     src-tauri/       Rust backend (storage, OS keyring, WebDAV, Graph, AES-GCM, tray)
   mobile/            Mobile client (Expo SDK 58 + React Native, Android & iOS)
 tests/               Vitest unit tests
-scripts/             Release, version, and mobile FRP dev helper scripts
+scripts/             Release, version, icon, and background generation scripts
 ```
 
 ---
