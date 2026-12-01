@@ -52,6 +52,8 @@ jobs:
           - **Windows**：下载 `*_x64-setup.exe`（NSIS 中文安装向导，无需管理员权限）或 `*_windows_x64_portable.zip`（免安装压缩包）
           - **macOS**：Apple Silicon（M1–M4）下载 `*_aarch64.dmg`，Intel 机型下载 `*_x64.dmg`
           - **Linux**：下载 `*.AppImage`（通用）或 `*.deb`（Debian / Ubuntu）
+          - **Android**：下载 `*_android.apk` 直接安装
+          - **iOS**：下载 `*_ios_unsigned.ipa`，使用 Sideloadly / AltStore 免费签名侧载（详见 `docs/mobile-dev-build.md`）
 
           > **安全提示**：开源项目暂未购买商业代码签名证书。Windows 首次运行若弹出 SmartScreen 拦截，请点击「更多信息」→「仍要运行」；macOS 若提示无法验证开发者，请在「系统设置 → 隐私与安全性」中点击「仍要打开」。所有产物均由 GitHub Actions 公开源码自动构建，可通过附件 `SHA256SUMS.txt` 校验完整性。
 
@@ -143,9 +145,110 @@ jobs:
           Compress-Archive -Path $exe -DestinationPath $zip -Force
           gh release upload $tag $zip -R "${{ github.repository }}" --clobber
 
+  mobile-android:
+    name: Build (Android APK)
+    needs: create-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install mobile dependencies
+        run: npm --prefix apps/mobile ci
+
+      - name: Prebuild Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload Android APK to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ needs.create-release.outputs.version }}"
+          TAG="${{ needs.create-release.outputs.tag }}"
+          OUT="MacroHard-Todo_${VER}_android.apk"
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "${OUT}"
+          gh release upload "${TAG}" "${OUT}" -R "${{ github.repository }}" --clobber
+
+  mobile-ios:
+    name: Build (iOS unsigned IPA)
+    needs: create-release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        run: npm --prefix apps/mobile ci
+
+      - name: Prebuild iOS project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods
+        working-directory: apps/mobile/ios
+        run: pod install
+
+      - name: Build unsigned release app
+        working-directory: apps/mobile/ios
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace | head -1)
+          BASE=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Workspace: $WORKSPACE (base: $BASE)"
+          SCHEME=$(xcodebuild -list -json -workspace "$WORKSPACE" \
+            | jq -r --arg base "$BASE" '.workspace.schemes[] | select(. == $base)' | head -1)
+          if [ -z "$SCHEME" ]; then
+            SCHEME=$(xcodebuild -list -json -workspace "$WORKSPACE" | jq -r '.workspace.schemes[0]')
+          fi
+          echo "Building scheme: $SCHEME (Release)"
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet
+
+      - name: Package and upload unsigned iOS IPA
+        working-directory: apps/mobile/ios
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ needs.create-release.outputs.version }}"
+          TAG="${{ needs.create-release.outputs.tag }}"
+          OUT="MacroHard-Todo_${VER}_ios_unsigned.ipa"
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          if [ -z "$APP" ]; then
+            echo "No .app found; build products:"
+            find build/Build/Products -maxdepth 3 -name "*.app" || true
+            exit 1
+          fi
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r "${OUT}" Payload
+          gh release upload "${TAG}" "${OUT}" -R "${{ github.repository }}" --clobber
+
   checksums:
     name: Generate SHA256SUMS
-    needs: [create-release, build]
+    needs: [create-release, build, mobile-android, mobile-ios]
     runs-on: ubuntu-latest
     steps:
       - name: Download assets and upload SHA256SUMS.txt
