@@ -29,6 +29,7 @@ import {
 } from "@macrohard-todo/core";
 import { mobileAdapter } from "../src/adapter/mobileAdapter";
 import { useI18n } from "../src/hooks/useI18n";
+import { triggerBackgroundSyncForTesting } from "../src/sync/backgroundSync";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
@@ -519,6 +520,32 @@ export default function SyncScreen() {
               {t("settings.lastSync", { time: lastSyncText })}
             </Text>
           </View>
+        ) : null}
+
+        {/* 开发包专用：手动触发系统后台任务，便于验证后台同步 */}
+        {__DEV__ ? (
+          <Pressable
+            style={[
+              styles.secondaryBtn,
+              { borderColor: palette.border, backgroundColor: palette.bgGrouped },
+            ]}
+            onPress={() => {
+              void triggerBackgroundSyncForTesting().then((ok) => {
+                Alert.alert(
+                  "后台同步测试",
+                  ok
+                    ? "已请求系统执行后台任务。按 Home 切到后台，稍后回到 App 查看数据是否更新。"
+                    : "当前平台/构建不支持触发后台任务。",
+                );
+              });
+            }}
+          >
+            <Text
+              style={{ color: palette.text, fontSize: 15, fontWeight: "500" }}
+            >
+              立即测试后台同步（开发）
+            </Text>
+          </Pressable>
         ) : null}
 
         {/* 操作按钮 */}
