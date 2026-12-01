@@ -47,30 +47,3 @@ export async function syncBackgroundRegistration(
   }
 }
 
-/** 开发调试：请求系统立即跑一次后台任务，并返回注册/可用状态。 */
-export async function triggerBackgroundSyncForTesting(): Promise<{
-  ok: boolean;
-  detail: string;
-}> {
-  try {
-    const status = await BackgroundTask.getStatusAsync();
-    const registered =
-      await TaskManager.isTaskRegisteredAsync(BACKGROUND_SYNC_TASK);
-    const triggered =
-      await BackgroundTask.triggerTaskWorkerForTestingAsync();
-    const statusLabel =
-      status === BackgroundTask.BackgroundTaskStatus.Available
-        ? "available"
-        : "restricted";
-    return {
-      ok: triggered,
-      detail: `status=${statusLabel}, registered=${registered}`,
-    };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (__DEV__) {
-      console.warn("[background-sync] trigger failed:", message);
-    }
-    return { ok: false, detail: message };
-  }
-}

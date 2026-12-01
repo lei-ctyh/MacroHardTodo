@@ -32,10 +32,9 @@ gh workflow run mobile-release.yml -f platform=both
   OEM battery managers may delay Android runs.
 - Adding or changing this native module requires rebuilding the dev client and
   release artifacts (`mobile-build.yml` / `mobile-release.yml`).
-- The dev-only trigger (`__DEV__`) uses a private iOS API and may return no result
-  on newer iOS versions; `status=available, registered=true` is the reliable
-  registration signal. For a forceful test, use an Android device (WorkManager)
-  or wait for the system schedule on iOS.
+- iOS execution is opportunistic; `status=available, registered=true` is the
+  reliable registration signal. For a forceful test, use an Android device
+  (WorkManager) or wait for the system schedule on iOS.
 
 ## Build the artifacts
 

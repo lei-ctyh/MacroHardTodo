@@ -29,7 +29,6 @@ import {
 } from "@macrohard-todo/core";
 import { mobileAdapter } from "../src/adapter/mobileAdapter";
 import { useI18n } from "../src/hooks/useI18n";
-import { triggerBackgroundSyncForTesting } from "../src/sync/backgroundSync";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
@@ -520,37 +519,6 @@ export default function SyncScreen() {
               {t("settings.lastSync", { time: lastSyncText })}
             </Text>
           </View>
-        ) : null}
-
-        {/* 开发包专用：手动触发系统后台任务，便于验证后台同步 */}
-        {__DEV__ ? (
-          <Pressable
-            style={[
-              styles.secondaryBtn,
-              { borderColor: palette.border, backgroundColor: palette.bgGrouped },
-            ]}
-            onPress={() => {
-              void triggerBackgroundSyncForTesting().then(({ ok, detail }) => {
-                const registered =
-                  detail.includes("registered=true") &&
-                  detail.includes("status=available");
-                Alert.alert(
-                  "后台同步测试",
-                  ok
-                    ? `已请求系统执行后台任务（${detail}）。按 Home 切到后台，稍后回到 App 查看数据是否更新。`
-                    : registered
-                      ? `任务已注册（${detail}）。iOS 的测试触发依赖系统私有 API，可能不生效；请按 Home 切到后台，等待系统调度（同步成功后「上次同步」时间会更新）。`
-                      : `触发失败：${detail}`,
-                );
-              });
-            }}
-          >
-            <Text
-              style={{ color: palette.text, fontSize: 15, fontWeight: "500" }}
-            >
-              立即测试后台同步（开发）
-            </Text>
-          </Pressable>
         ) : null}
 
         {/* 操作按钮 */}
