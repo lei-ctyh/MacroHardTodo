@@ -55,6 +55,7 @@ const config: ExpoConfig = {
       },
     ],
     "expo-document-picker",
+    "expo-background-task",
   ],
   experiments: {
     typedRoutes: true,

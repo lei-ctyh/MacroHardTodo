@@ -22,6 +22,17 @@ gh workflow run mobile-release.yml -f platform=both
   same 7-day limit; TestFlight/App Store require a paid Apple Developer account.
 - Release builds keep ATS strict, so configure WebDAV over `https://`.
 
+## Background sync
+
+- Registers automatically once WebDAV is configured; it unregisters when the
+  settings are cleared.
+- Android uses WorkManager with a 15-minute minimum interval; iOS uses
+  BGTaskScheduler, which is opportunistic (the system decides when it runs).
+- Force-quitting the app disables iOS background execution until it is reopened;
+  OEM battery managers may delay Android runs.
+- Adding or changing this native module requires rebuilding the dev client and
+  release artifacts (`mobile-build.yml` / `mobile-release.yml`).
+
 ## Build the artifacts
 
 ```bash

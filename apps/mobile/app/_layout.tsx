@@ -10,6 +10,7 @@ import {
   extractTaskIdFromResponse,
   syncNotificationsAndBadgeNow,
 } from "../src/notifications/scheduler";
+import { syncBackgroundRegistration } from "../src/sync/backgroundSync";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { usePalette } from "../src/theme/colors";
 
@@ -17,6 +18,8 @@ export default function RootLayout() {
   useI18n();
   const palette = usePalette();
   const ready = useMobileStore((s) => s.ready);
+  const webdavUrl = useMobileStore((s) => s.db.settings.webdavUrl);
+  const webdavUser = useMobileStore((s) => s.db.settings.webdavUser);
   const handledNotifIdRef = useRef<string | null>(null);
 
   const openTaskFromResponse = useCallback(
@@ -40,6 +43,12 @@ export default function RootLayout() {
     applyMobileSystemLocale();
     void useMobileStore.getState().init();
   }, []);
+
+  // 按 WebDAV 配置注册/注销系统后台同步任务
+  useEffect(() => {
+    if (!ready) return;
+    void syncBackgroundRegistration(Boolean(webdavUrl && webdavUser));
+  }, [ready, webdavUrl, webdavUser]);
 
   // 启动就绪后同步通知/角标，并处理冷启动及运行中点击通知直达任务详情
   useEffect(() => {
