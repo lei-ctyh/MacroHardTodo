@@ -1,0 +1,194 @@
+/**
+ * Argument parsing and value normalisation for the `todo` CLI.
+ *
+ * Kept separate from `cli.ts` so the command dispatch stays readable and the
+ * date/flag rules can be unit-tested without touching the network layer.
+ */
+import { parseArgs } from "node:util";
+import { addDaysISO, todayISO } from "@macrohard-todo/core";
+import { BridgeError } from "./errors";
+
+const OPTIONS = {
+  json: { type: "boolean" },
+  "dry-run": { type: "boolean" },
+  agent: { type: "string" },
+  help: { type: "boolean", short: "h" },
+  myday: { type: "boolean" },
+  today: { type: "boolean" },
+  overdue: { type: "boolean" },
+  completed: { type: "boolean" },
+  list: { type: "string" },
+  search: { type: "string" },
+  due: { type: "string" },
+  time: { type: "string" },
+  importance: { type: "string" },
+  notes: { type: "string" },
+  step: { type: "string", multiple: true },
+  title: { type: "string" },
+  date: { type: "string" },
+  remove: { type: "boolean" },
+  yes: { type: "boolean" },
+} as const;
+
+export interface CliFlags {
+  json: boolean;
+  dryRun: boolean;
+  help: boolean;
+  agent: string | undefined;
+  myday: boolean;
+  today: boolean;
+  overdue: boolean;
+  completed: boolean;
+  list: string | undefined;
+  search: string | undefined;
+  due: string | undefined;
+  time: string | undefined;
+  importance: string | undefined;
+  notes: string | undefined;
+  steps: string[];
+  title: string | undefined;
+  date: string | undefined;
+  remove: boolean;
+  yes: boolean;
+}
+
+export interface ParsedCli {
+  /** First positional, e.g. `add`. `undefined` when no command was given. */
+  command: string | undefined;
+  /** Positionals after the command (a step subcommand lives in `args[0]`). */
+  args: string[];
+  flags: CliFlags;
+}
+
+interface ParsedValues {
+  json?: boolean;
+  "dry-run"?: boolean;
+  agent?: string;
+  help?: boolean;
+  myday?: boolean;
+  today?: boolean;
+  overdue?: boolean;
+  completed?: boolean;
+  list?: string;
+  search?: string;
+  due?: string;
+  time?: string;
+  importance?: string;
+  notes?: string;
+  step?: string[];
+  title?: string;
+  date?: string;
+  remove?: boolean;
+  yes?: boolean;
+}
+
+/**
+ * Parse argv. `node:util.parseArgs` is strict, so typos such as `--jsno`
+ * fail loudly instead of being silently ignored.
+ */
+export function parseCliArgs(argv: string[]): ParsedCli {
+  let values: ParsedValues;
+  let positionals: string[];
+  try {
+    const parsed = parseArgs({
+      args: argv,
+      options: OPTIONS,
+      allowPositionals: true,
+      strict: true,
+    });
+    values = parsed.values;
+    positionals = parsed.positionals;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new BridgeError("INVALID_INPUT", `Invalid command line: ${detail}`);
+  }
+
+  return {
+    command: positionals[0],
+    args: positionals.slice(1),
+    flags: {
+      json: values.json === true,
+      dryRun: values["dry-run"] === true,
+      help: values.help === true,
+      agent: values.agent,
+      myday: values.myday === true,
+      today: values.today === true,
+      overdue: values.overdue === true,
+      completed: values.completed === true,
+      list: values.list,
+      search: values.search,
+      due: values.due,
+      time: values.time,
+      importance: values.importance,
+      notes: values.notes,
+      steps: Array.isArray(values.step) ? values.step : [],
+      title: values.title,
+      date: values.date,
+      remove: values.remove === true,
+      yes: values.yes === true,
+    },
+  };
+}
+
+/**
+ * Turn a required positional into its value or fail with usage guidance.
+ */
+export function requireArg(value: string | undefined, name: string): string {
+  const trimmed = value?.trim();
+  if (!trimmed) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      `Missing ${name}. Run todo --help for usage.`,
+    );
+  }
+  return trimmed;
+}
+
+/**
+ * Resolve `today`, `tomorrow` or `YYYY-MM-DD` (local calendar) to an ISO date.
+ * Calendar validity is enforced by the backend mutators.
+ */
+export function resolveDateArg(value: string): string {
+  const trimmed = value.trim();
+  const normalized = trimmed.toLowerCase();
+  if (normalized === "today") return todayISO();
+  if (normalized === "tomorrow") return addDaysISO(todayISO(), 1);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  throw new BridgeError(
+    "INVALID_INPUT",
+    `Invalid date "${value}". Use today, tomorrow or YYYY-MM-DD.`,
+  );
+}
+
+/** Resolve an empty value (used to clear a field) to `undefined`. */
+export function optionalDate(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  return resolveDateArg(value);
+}
+
+/** Validate a 24-hour `HH:mm` time. */
+export function resolveTimeArg(value: string): string {
+  const trimmed = value.trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed)) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      `Invalid time "${value}". Use HH:mm in 24-hour time.`,
+    );
+  }
+  return trimmed;
+}
+
+/** Resolve an empty time (used to clear a field) to `undefined`. */
+export function optionalTime(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  return resolveTimeArg(value);
+}
+
+export function parseImportance(value: string): "normal" | "high" {
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "normal" || normalized === "high") return normalized;
+  throw new BridgeError(
+    "INVALID_INPUT",
+    `Invalid importance "${value}". Use normal or high.`,
+  );
+}

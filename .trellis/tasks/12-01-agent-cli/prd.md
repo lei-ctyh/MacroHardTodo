@@ -12,7 +12,8 @@ Give shell-capable AI agents (Hermes, OpenClaw/Lobster, Claude Code) a stable co
 - Global flags: `--json`, `--dry-run`, `--agent <name>`, `--help`.
 - Configuration from environment variables (see the parent design); never accept the password as a command-line flag.
 - If WebDAV configuration is missing, every command prints the remediation message to stderr ("AI todo maintenance requires WebDAV sync. Enable WebDAV in the app's sync settings, then set TODO_WEBDAV_URL, TODO_WEBDAV_USER and TODO_WEBDAV_PASSWORD.") and exits 2. With `--json`, return `{ ok: false, error: { code: "CONFIG_MISSING", message: "<same text>" } }`.
-- All errors printed to stderr; exit codes follow the backend error taxonomy.
+- Human-mode errors are printed to stderr; in `--json` mode the error envelope is printed to stdout so the stream stays machine-parseable, and the exit code still signals failure.
+- Exit codes follow the backend error taxonomy.
 - `--json` output is machine-readable and stable; human output is allowed only without `--json`.
 
 ### R2. Commands
@@ -27,6 +28,7 @@ Reads:
 Writes:
 
 - `todo add <title> [--list <id>] [--due YYYY-MM-DD] [--time HH:mm] [--importance high|normal] [--myday] [--notes <text>] [--step <title>]...`
+  - When `--list` is omitted, use the fixed default list (`DEFAULT_LIST_ID`); fall back to the first active list only if the default list is missing.
 - `todo update <id> [--title ...] [--due ...] [--time ...] [--importance ...] [--notes ...]`
 - `todo complete <id>`, `todo uncomplete <id>`
 - `todo myday <id> [--date today|YYYY-MM-DD|--remove]`

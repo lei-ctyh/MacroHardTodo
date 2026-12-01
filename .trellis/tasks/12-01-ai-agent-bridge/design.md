@@ -106,8 +106,10 @@ mutateRemote<T>(fn: (db: DB) => T, opts): Promise<{ result: T; summary: ChangeSu
 
 - Global flags: `--json`, `--dry-run`, `--agent <name>`.
 - Commands: `lists`, `tasks`, `task`, `add`, `update`, `complete`, `uncomplete`, `myday`, `step add|toggle|delete`, `move`, `delete`.
+- `add` without `--list` targets `DEFAULT_LIST_ID`, falling back to the first active list only if the default list is missing.
 - JSON success envelope: `{ "ok": true, "data": ..., "changes": [...], "uploaded": true }`.
 - Error envelope: `{ "ok": false, "error": { "code": "...", "message": "..." } }`.
+- Human-mode errors go to stderr; `--json` errors go to stdout as the envelope so the stream stays parseable.
 - Exit codes: `0` ok, `1` unexpected, `2` usage/config, `3` conflict, `4` remote invalid/encrypted, `5` auth/network.
 
 ### MCP contract
