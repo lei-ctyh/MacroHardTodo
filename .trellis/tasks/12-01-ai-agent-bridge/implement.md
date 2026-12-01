@@ -52,13 +52,21 @@ Gate: Claude Code can list tasks and create one via MCP stdio.
 
 ### Step 5 — Integration verification (parent)
 
-- [ ] Configure a test WebDAV folder.
-- [ ] CLI create/update/complete/myday/delete round-trip; verify remote JSON.
-- [ ] MCP stdio round-trip.
-- [ ] MCP HTTP round-trip with and without token.
-- [ ] Sync desktop and mobile; confirm tasks appear with correct dates, reminders and My Day.
-- [ ] Concurrent edit test: change a task from another client between download and upload; verify 412 retry.
-- [ ] Verify `settings`, `deviceId`, `lastSyncAt` unchanged.
+- [x] Local loopback WebDAV server (real HTTP transport, Basic auth, ETag, MKCOL).
+- [x] CLI create/update/complete/myday/delete round-trip; remote JSON verified, including a recurring task's next occurrence.
+- [x] MCP stdio round-trip (automated tests plus a live `initialize`/`tools/call` smoke).
+- [x] MCP HTTP round-trip with and without the bearer token.
+- [ ] Sync desktop and mobile with a real WebDAV account — requires the user's credentials; pending manual E2E.
+- [x] Concurrent edit / 412 retry: the smoke server forces one 412; the client re-downloads, merges and retries successfully.
+- [x] `settings`, `deviceId`, `lastSyncAt` unchanged after agent writes.
+
+## Verification results (2026-12-01)
+
+- `npx vitest run` — 21 files, 221 tests passed.
+- `npm --prefix tools/todo-agent run typecheck` — passed.
+- `npm --prefix tools/todo-agent run build` — `dist/cli.js` 222.3 KB, `dist/mcp.js` 1.1 MB.
+- Local WebDAV smoke (`.test-artifacts/agent-smoke/run.mjs`, not committed): 8 checks passed, including the forced-412 retry path, recurrence creation, tombstone delete, default-list targeting and settings/deviceId/lastSyncAt preservation.
+- Remaining manual step: point `TODO_WEBDAV_*` at the real WebDAV account, run `todo tasks --json`, then sync desktop and mobile to confirm delivery and reminder scheduling. Reminder timing may lag by the documented sync intervals.
 
 ## Validation commands
 
