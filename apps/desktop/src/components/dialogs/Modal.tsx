@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { useI18n } from "../lib/useI18n";
-import { CloseIcon } from "./icons";
+import { useI18n } from "../../hooks/useI18n";
+import { CloseIcon } from "../ui/icons";
 
 export function Modal({
   title,

@@ -1,5 +1,5 @@
 import { createTodoStore } from "@macrohard-todo/core";
-import { tauriAdapter } from "../lib/tauriAdapter";
+import { tauriAdapter } from "../adapter/tauriAdapter";
 
 export {
   normalizeDb,

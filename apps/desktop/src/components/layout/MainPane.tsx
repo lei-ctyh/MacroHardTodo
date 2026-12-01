@@ -22,8 +22,8 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 import {
   activeLists,
   DEFAULT_LIST_ID,
@@ -51,13 +51,13 @@ import {
   smartTheme,
   themeAccent,
   themeFallback,
-} from "../lib/themes";
+} from "../../theme/themes";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
-import { QuickAdd } from "./QuickAdd";
+import { QuickAdd } from "../task/QuickAdd";
 import { SectionHeader } from "./SectionHeader";
-import { TaskRow } from "./TaskRow";
-import { TaskContextMenu } from "./TaskContextMenu";
-import { DateTimePicker } from "./DateTimePicker";
+import { TaskRow } from "../task/TaskRow";
+import { TaskContextMenu } from "../task/TaskContextMenu";
+import { DateTimePicker } from "../ui/DateTimePicker";
 import { SuggestionPanel } from "./SuggestionPanel";
 import { ViewMenu } from "./ViewMenu";
 import {
@@ -71,7 +71,7 @@ import {
   MoreIcon,
   StarOutlineIcon,
   SunIcon,
-} from "./icons";
+} from "../ui/icons";
 
 const SMART_TITLE_ICONS = {
   myday: SunIcon,

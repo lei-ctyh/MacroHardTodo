@@ -1,5 +1,5 @@
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 import { Modal } from "./Modal";
 
 export function ConfirmDialog() {

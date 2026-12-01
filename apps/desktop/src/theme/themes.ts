@@ -2,7 +2,7 @@ import {
   resolveThemeBackgroundWith,
   type ListTheme,
 } from "@macrohard-todo/core";
-import { api } from "./api";
+import { api } from "../adapter/api";
 
 export {
   MYDAY_THEME_KEY,

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./Modal";
-import { DateTimePicker } from "./DateTimePicker";
+import { DateTimePicker } from "../ui/DateTimePicker";
 import { dayLabel, getWeekdayNames, type MessageKey, type RecurrenceRule } from "@macrohard-todo/core";
-import { useI18n } from "../lib/useI18n";
-import { CalendarIcon, ChevronDownIcon, CloseIcon } from "./icons";
+import { useI18n } from "../../hooks/useI18n";
+import { CalendarIcon, ChevronDownIcon, CloseIcon } from "../ui/icons";
 
 const FREQ_OPTIONS: { value: RecurrenceRule["freq"]; labelKey: MessageKey }[] = [
   { value: "daily", labelKey: "repeat.daily" },

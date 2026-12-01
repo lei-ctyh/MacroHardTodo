@@ -4,7 +4,7 @@ import {
   type SyncConfig,
   type SyncOutcome,
 } from "@macrohard-todo/core";
-import { tauriAdapter } from "./tauriAdapter";
+import { tauriAdapter } from "../adapter/tauriAdapter";
 
 export {
   doSyncWith,

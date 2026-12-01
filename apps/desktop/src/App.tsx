@@ -12,8 +12,8 @@ import {
   sendNotification,
 } from "@tauri-apps/plugin-notification";
 import { useStore } from "./store/useStore";
-import { api } from "./lib/api";
-import { applyDesktopSystemLocale, useI18n } from "./lib/useI18n";
+import { api } from "./adapter/api";
+import { applyDesktopSystemLocale, useI18n } from "./hooks/useI18n";
 import {
   computeAppBadgeCount,
   displayListName,
@@ -21,14 +21,14 @@ import {
   t as coreT,
   todayISO,
 } from "@macrohard-todo/core";
-import { Sidebar } from "./components/Sidebar";
-import { MainPane } from "./components/MainPane";
-import { TaskDetail } from "./components/TaskDetail";
-import { SettingsPage } from "./components/SettingsPage";
-import { ConfirmDialog } from "./components/ConfirmDialog";
-import { SyncDialog } from "./components/SyncDialog";
-import { MigrationWizard } from "./components/MigrationWizard";
-import { CloseSmallIcon, MenuIcon, WarningIcon } from "./components/icons";
+import { Sidebar } from "./components/layout/Sidebar";
+import { MainPane } from "./components/layout/MainPane";
+import { TaskDetail } from "./components/task/TaskDetail";
+import { SettingsPage } from "./components/settings/SettingsPage";
+import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
+import { SyncDialog } from "./components/dialogs/SyncDialog";
+import { MigrationWizard } from "./components/dialogs/MigrationWizard";
+import { CloseSmallIcon, MenuIcon, WarningIcon } from "./components/ui/icons";
 
 const notified = new Set<string>();
 const NARROW_QUERY = "(max-width: 760px)";

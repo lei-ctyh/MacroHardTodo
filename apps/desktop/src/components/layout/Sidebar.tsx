@@ -37,9 +37,9 @@ import {
   UNGROUPED_SECTION_KEY,
 } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
-import { useAvatar } from "./useAvatar";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
+import { useAvatar } from "../../hooks/useAvatar";
 import {
   AllIcon,
   CalendarIcon,
@@ -60,7 +60,7 @@ import {
   SunIcon,
   TrashIcon,
   UngroupIcon,
-} from "./icons";
+} from "../ui/icons";
 import { GroupRow } from "./GroupRow";
 
 const SMART_ITEMS: readonly {

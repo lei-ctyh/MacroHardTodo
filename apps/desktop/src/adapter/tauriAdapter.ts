@@ -1,6 +1,6 @@
 import type { PlatformAdapter } from "@macrohard-todo/core";
 import { api } from "./api";
-import { playCompletionChime } from "./sound";
+import { playCompletionChime } from "../utils/sound";
 
 export const tauriAdapter: PlatformAdapter = {
   loadDb: () => api.loadDb(),

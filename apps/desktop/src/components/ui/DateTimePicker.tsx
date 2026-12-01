@@ -5,8 +5,8 @@ import { zhCN } from "react-day-picker/locale/zh-CN";
 import "react-day-picker/style.css";
 import { ChevronDownIcon, ChevronUpIcon } from "./icons";
 import { dateToISO, formatYearMonth, resolveWeekStartsOn } from "@macrohard-todo/core";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 
 function parseISO(iso?: string): Date | undefined {
   if (!iso) return undefined;

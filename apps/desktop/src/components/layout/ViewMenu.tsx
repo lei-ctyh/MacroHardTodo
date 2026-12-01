@@ -12,7 +12,7 @@ import {
   useInteractions,
 } from "@floating-ui/react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api } from "../lib/api";
+import { api } from "../../adapter/api";
 import {
   DEFAULT_LIST_ID,
   THEME_COLORS,
@@ -31,9 +31,9 @@ import {
   smartTheme,
   smartThemeKey,
   themeFallback,
-} from "../lib/themes";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+} from "../../theme/themes";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 import {
   CalendarIcon,
   CalendarPlusIcon,
@@ -47,7 +47,7 @@ import {
   SortIcon,
   StarOutlineIcon,
   TrashIcon,
-} from "./icons";
+} from "../ui/icons";
 
 const SORT_ICONS = {
   importance: StarOutlineIcon,

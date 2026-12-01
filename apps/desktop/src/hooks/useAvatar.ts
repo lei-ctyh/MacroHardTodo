@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { resolveProfile, t } from "@macrohard-todo/core";
-import { api } from "../lib/api";
+import { api } from "../adapter/api";
 import { useStore } from "../store/useStore";
 
 export function useAvatar() {

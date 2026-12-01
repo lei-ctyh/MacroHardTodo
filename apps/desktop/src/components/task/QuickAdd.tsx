@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 import { todayISO } from "@macrohard-todo/core";
-import { PlusIcon } from "./icons";
+import { PlusIcon } from "../ui/icons";
 
 export function QuickAdd({
   listId,

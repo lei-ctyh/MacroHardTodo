@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, type GraphDeviceInfo, type GraphListRawLite } from "../lib/api";
+import { api, type GraphDeviceInfo, type GraphListRawLite } from "../../adapter/api";
 import {
   applyGraphImport,
   type GraphListRaw,
@@ -8,8 +8,8 @@ import {
   type ImportStats,
   type MessageKey,
 } from "@macrohard-todo/core";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 import { Modal } from "./Modal";
 import {
   BackIcon,
@@ -22,7 +22,7 @@ import {
   OpenIcon,
   PersonIcon,
   WarningIcon,
-} from "./icons";
+} from "../ui/icons";
 
 type Step = "config" | "auth" | "fetching" | "preview" | "done";
 

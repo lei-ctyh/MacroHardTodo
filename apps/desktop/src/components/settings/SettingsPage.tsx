@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api } from "../lib/api";
-import { useI18n } from "../lib/useI18n";
+import { api } from "../../adapter/api";
+import { useI18n } from "../../hooks/useI18n";
 import {
   getWeekStartOptions,
   profileDisplay,
@@ -14,10 +14,10 @@ import {
   type ToggleableSmartViewId,
   type WeekStartsOnSetting,
 } from "@macrohard-todo/core";
-import { useStore } from "../store/useStore";
-import { useAvatar } from "./useAvatar";
-import { Modal } from "./Modal";
-import { ToggleSwitch } from "./ToggleSwitch";
+import { useStore } from "../../store/useStore";
+import { useAvatar } from "../../hooks/useAvatar";
+import { Modal } from "../dialogs/Modal";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
 import {
   AllIcon,
   BackIcon,
@@ -39,7 +39,7 @@ import {
   StarFilledIcon,
   StarOutlineIcon,
   UploadIcon,
-} from "./icons";
+} from "../ui/icons";
 
 type DataDirStatus =
   | { state: "loading" }

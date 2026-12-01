@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import type { MessageKey } from "@macrohard-todo/core";
-import { api } from "../lib/api";
-import { useI18n } from "../lib/useI18n";
-import { resolveTestUrl } from "../lib/syncClient";
-import { useStore } from "../store/useStore";
+import { api } from "../../adapter/api";
+import { useI18n } from "../../hooks/useI18n";
+import { resolveTestUrl } from "../../sync/syncClient";
+import { useStore } from "../../store/useStore";
 import { Modal } from "./Modal";
-import { ToggleSwitch } from "./ToggleSwitch";
-import { CloudIcon, CompletedIcon, SyncIcon, WarningIcon } from "./icons";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
+import { CloudIcon, CompletedIcon, SyncIcon, WarningIcon } from "../ui/icons";
 
 type ProviderId = "jianguoyun" | "nextcloud" | "custom";
 

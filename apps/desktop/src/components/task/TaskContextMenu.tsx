@@ -11,8 +11,8 @@ import {
 import { addDaysISO, todayISO } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { listSections } from "@macrohard-todo/core";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 import {
   CalendarArrowUpIcon,
   CalendarDaysIcon,
@@ -28,7 +28,7 @@ import {
   StarOutlineIcon,
   SunIcon,
   TrashIcon,
-} from "./icons";
+} from "../ui/icons";
 
 export function TaskContextMenu({
   task,

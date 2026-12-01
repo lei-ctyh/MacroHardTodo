@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api } from "../lib/api";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+import { api } from "../../adapter/api";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 import {
   t as coreT,
   type Locale,
@@ -11,9 +11,9 @@ import {
   type RecurrenceRule,
   type Task,
 } from "@macrohard-todo/core";
-import { smartTheme, themeAccent } from "../lib/themes";
-import { DateTimePicker } from "./DateTimePicker";
-import { RepeatDialog } from "./RepeatDialog";
+import { smartTheme, themeAccent } from "../../theme/themes";
+import { DateTimePicker } from "../ui/DateTimePicker";
+import { RepeatDialog } from "../dialogs/RepeatDialog";
 import {
   dateToISO,
   dayLabel,
@@ -49,7 +49,7 @@ import {
   StarOutlineIcon,
   SunIcon,
   TrashIcon,
-} from "./icons";
+} from "../ui/icons";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

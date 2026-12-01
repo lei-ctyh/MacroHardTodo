@@ -7,7 +7,7 @@ import {
 import type { Task } from "@macrohard-todo/core";
 import { dateToISO, dueDateLabel, todayISO } from "@macrohard-todo/core";
 import { stepProgress } from "@macrohard-todo/core";
-import { useI18n } from "../lib/useI18n";
+import { useI18n } from "../../hooks/useI18n";
 import {
   AttachIcon,
   BellIcon,
@@ -18,7 +18,7 @@ import {
   StarFilledIcon,
   StarOutlineIcon,
   SunIcon,
-} from "./icons";
+} from "../ui/icons";
 
 export interface TaskRowProps {
   task: Task;

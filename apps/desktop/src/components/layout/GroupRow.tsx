@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { TaskGroup } from "@macrohard-todo/core";
-import { useI18n } from "../lib/useI18n";
+import { useI18n } from "../../hooks/useI18n";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -18,7 +18,7 @@ import {
   PlusIcon,
   TrashIcon,
   UngroupIcon,
-} from "./icons";
+} from "../ui/icons";
 
 interface MenuPos {
   x: number;

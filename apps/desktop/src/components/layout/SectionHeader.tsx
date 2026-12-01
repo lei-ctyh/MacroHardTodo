@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronRightIcon } from "./icons";
+import { ChevronDownIcon, ChevronRightIcon } from "../ui/icons";
 
 export function SectionHeader({
   title,

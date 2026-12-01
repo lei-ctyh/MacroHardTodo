@@ -1,11 +1,11 @@
 import { useMemo } from "react";
-import { useI18n } from "../lib/useI18n";
-import { useStore } from "../store/useStore";
+import { useI18n } from "../../hooks/useI18n";
+import { useStore } from "../../store/useStore";
 import { activeLists, displayListName, type Task } from "@macrohard-todo/core";
 import { myDaySuggestionGroups, stepProgress } from "@macrohard-todo/core";
 import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { dueDateLabel, todayISO } from "@macrohard-todo/core";
-import { CloseIcon, PlusIcon } from "./icons";
+import { CloseIcon, PlusIcon } from "../ui/icons";
 
 export function SuggestionPanel({
   noAnim,
