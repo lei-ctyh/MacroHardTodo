@@ -3221,6 +3221,45 @@ button.detail-row:hover {
   color: var(--text-tertiary);
 }
 
+.agent-guide-status {
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+
+.agent-code-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-detail);
+  overflow: hidden;
+}
+
+.agent-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border);
+}
+
+.agent-code-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.agent-code-pre {
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text);
+  user-select: text;
+}
+
 .wizard-steps {
   display: flex;
   align-items: center;

@@ -40,6 +40,7 @@ export {
   Trash2 as TrashIcon,
   Paperclip as AttachIcon,
   Bell as BellIcon,
+  Bot as BotIcon,
   Repeat as RepeatIcon,
   ChevronRight as ChevronRightIcon,
   ChevronDown as ChevronDownIcon,

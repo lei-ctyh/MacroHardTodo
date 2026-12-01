@@ -44,7 +44,7 @@ const LS_KEY = "macrohard-todo-db";
 const DEVICE_KEY = "mht-device-id";
 const UPLOADED_KEY = "mht-uploaded-attachments";
 
-export type DialogKind = "sync" | "migration" | null;
+export type DialogKind = "sync" | "migration" | "agent" | null;
 
 export interface ConfirmRequest {
   title: string;

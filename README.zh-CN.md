@@ -72,6 +72,7 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 - **自动保存与本地备份**：自动保留最近 21 天每日快照，支持 JSON / CSV 导入导出。
 - **WebDAV 同步**：原生支持坚果云、Nextcloud、群晖等，按任务最后修改时间（`updatedAt` + 设备 ID 决胜）与删除墓碑合并，支持 `If-Match` 冲突重试、附件按需同步及可选 **AES-256-GCM + Argon2** 端到端加密。
 - **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码登录，支持多清单勾选预览、按 `sourceId` 去重重复运行，自动迁移列表、任务、步骤、日期、提醒、重要、重复与备注。
+- **AI Agent 桥接（CLI / MCP）**：通过独立桥接工具 `apps/agent-bridge`（`todo` CLI 与 `todo-mcp` MCP 服务器）经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；可在桌面端或移动端 **设置 → AI Agent 接入** 查看就绪状态并复制配置，完整指南见 [docs/ai-agent-bridge.md](docs/ai-agent-bridge.md)。
 
 ---
 

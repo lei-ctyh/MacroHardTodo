@@ -72,6 +72,7 @@ Grab the latest build from [**GitHub Releases**](https://github.com/lei-ctyh/Mac
 - **Auto-Save & Local Backups**: Automatic daily snapshots kept for 21 days, plus JSON and CSV import/export.
 - **WebDAV Sync**: Presets for Jianguoyun, Nextcloud, and Synology NAS; timestamp-based merge (`updatedAt` + device ID tie-breaker), tombstone deletes, `If-Match` conflict retry, on-demand attachment sync, and optional **AES-256-GCM + Argon2** end-to-end encryption.
 - **Microsoft To Do Migration**: Microsoft Graph device-code login with selective list preview and `sourceId` deduplication so re-running never creates duplicates.
+- **AI Agent Bridge (CLI & MCP)**: Connect Claude Code, Cursor, or cloud agents via WebDAV using the standalone `apps/agent-bridge` CLI (`todo`) and MCP server (`todo-mcp`). Open **Settings → AI Agent Integration** in the desktop or mobile app for ready-to-copy config snippets, or read [docs/ai-agent-bridge.md](docs/ai-agent-bridge.md).
 
 ---
 

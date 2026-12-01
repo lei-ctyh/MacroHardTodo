@@ -5,6 +5,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../../adapter/api";
 import { useI18n } from "../../hooks/useI18n";
 import {
+  getAgentBridgeReadiness,
   getWeekStartOptions,
   profileDisplay,
   resolveProfile,
@@ -21,6 +22,7 @@ import { ToggleSwitch } from "../ui/ToggleSwitch";
 import {
   AllIcon,
   BackIcon,
+  BotIcon,
   CalendarIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -326,6 +328,13 @@ export function SettingsPage() {
   };
 
   const hasWebdav = Boolean(settings.webdavUrl && settings.webdavUser);
+  const agentReadiness = getAgentBridgeReadiness(settings);
+  const agentSummary =
+    agentReadiness.status === "ready"
+      ? t("agentGuide.statusReady")
+      : agentReadiness.status === "encrypted_unsupported"
+        ? t("agentGuide.statusEncrypted")
+        : t("agentGuide.statusNeedSync");
   const syncSummary = sync.running
     ? t("settings.syncing")
     : sync.error
@@ -622,6 +631,33 @@ export function SettingsPage() {
                   />
                 </span>
               </div>
+
+              <button
+                type="button"
+                className="settings-action-row clickable"
+                onClick={() => openDialog("agent")}
+              >
+                <span className="settings-action-icon">
+                  <BotIcon size={16} strokeWidth={1.5} />
+                </span>
+                <span className="settings-action-label">{t("agentGuide.title")}</span>
+                <span className="settings-action-trail">
+                  <span
+                    className={`settings-action-status ${
+                      agentReadiness.status === "encrypted_unsupported"
+                        ? "error"
+                        : ""
+                    }`}
+                  >
+                    {agentSummary}
+                  </span>
+                  <ChevronRightIcon
+                    size={16}
+                    strokeWidth={1.5}
+                    className="settings-action-chevron"
+                  />
+                </span>
+              </button>
 
               <button
                 type="button"

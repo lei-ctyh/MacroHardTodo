@@ -27,6 +27,7 @@ import { TaskDetail } from "./components/task/TaskDetail";
 import { SettingsPage } from "./components/settings/SettingsPage";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { SyncDialog } from "./components/dialogs/SyncDialog";
+import { AgentBridgeDialog } from "./components/dialogs/AgentBridgeDialog";
 import { MigrationWizard } from "./components/dialogs/MigrationWizard";
 import { CloseSmallIcon, MenuIcon, WarningIcon } from "./components/ui/icons";
 
@@ -413,6 +414,7 @@ export default function App() {
       )}
 
       {dialog === "sync" ? <SyncDialog /> : null}
+      {dialog === "agent" ? <AgentBridgeDialog /> : null}
       {dialog === "migration" ? <MigrationWizard /> : null}
       <ConfirmDialog />
 

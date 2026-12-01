@@ -590,6 +590,27 @@ export const zhCN = {
   "notifications.openSystemSettings": "前往设置",
   "notifications.permissionAlertTitle": "需要通知权限",
   "notifications.permissionAlertBody": "请在系统设置中允许 MacroHard Todo 发送通知，以便准时收到任务提醒与角标更新。",
+
+  // AI Agent Bridge onboarding
+  "agentGuide.title": "AI Agent 接入",
+  "agentGuide.statusReady": "已就绪",
+  "agentGuide.statusNeedSync": "需先启用同步",
+  "agentGuide.statusEncrypted": "不支持加密同步",
+  "agentGuide.readyBanner": "WebDAV 已就绪，外部 Agent 可通过远端 data.json 协同维护任务。",
+  "agentGuide.needSyncBanner": "需先启用 WebDAV 多端同步并完成首次同步，AI Agent 才能读写远端任务。",
+  "agentGuide.encryptedBanner": "AI Agent 桥接暂不支持端到端加密，请先在同步设置中关闭加密并同步一次明文数据。",
+  "agentGuide.configureWebdav": "配置 WebDAV",
+  "agentGuide.tabsAria": "接入方式",
+  "agentGuide.tabMcp": "MCP 客户端",
+  "agentGuide.tabCli": "CLI · 环境变量",
+  "agentGuide.mcpLabel": "MCP 配置（Claude Code / Cursor 等）",
+  "agentGuide.cliLabel": "环境变量（CLI / 云端 Agent）",
+  "agentGuide.copyConfig": "复制配置",
+  "agentGuide.copied": "已复制",
+  "agentGuide.copyFailed": "复制失败，请手动选中复制",
+  "agentGuide.shareConfig": "分享配置",
+  "agentGuide.openDocs": "查看完整文档",
+  "agentGuide.passwordNote": "出于安全原因，密码已替换为占位符，粘贴后请填入 WebDAV 应用密码。",
 } as const;
 
 export type MessageKey = keyof typeof zhCN;
