@@ -7,7 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -39,6 +38,7 @@ import {
 import { useI18n } from "../hooks/useI18n";
 import { PRESET_BACKGROUNDS } from "../theme/backgrounds";
 import { usePalette } from "../theme/colors";
+import { NameCard } from "./NameCard";
 
 interface ViewMenuSheetProps {
   visible: boolean;
@@ -131,15 +131,40 @@ export function ViewMenuSheet({
   };
 
   const headerLabel =
-    mode === "rename"
-      ? t("list.rename")
-      : mode === "sort"
-        ? t("sort.label")
-        : mode === "theme"
-          ? t("theme.change")
-          : mode === "group"
-            ? t("list.moveToGroup")
-            : t("list.options");
+    mode === "sort"
+      ? t("sort.label")
+      : mode === "theme"
+        ? t("theme.change")
+        : mode === "group"
+          ? t("list.moveToGroup")
+          : t("list.options");
+
+  if (mode === "rename") {
+    return (
+      <Modal
+        visible={visible}
+        transparent
+        animationType="fade"
+        onRequestClose={closeAll}
+      >
+        <Pressable
+          style={[styles.backdrop, styles.backdropCentered]}
+          onPress={closeAll}
+        >
+          <NameCard
+            title={t("list.rename")}
+            value={draftName}
+            onChangeText={setDraftName}
+            placeholder={t("list.renamePlaceholder")}
+            cancelLabel={t("common.cancel")}
+            confirmLabel={t("common.save")}
+            onSubmit={commitRename}
+            onCancel={() => setMode("main")}
+          />
+        </Pressable>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
@@ -178,33 +203,16 @@ export function ViewMenuSheet({
             </Text>
             <Pressable
               style={styles.headerRight}
-              onPress={mode === "rename" ? commitRename : closeAll}
+              onPress={closeAll}
               hitSlop={10}
             >
               <Text style={{ color: palette.accent, fontSize: 16, fontWeight: "600" }}>
-                {mode === "rename" ? t("common.save") : t("common.done")}
+                {t("common.done")}
               </Text>
             </Pressable>
           </View>
 
-          {mode === "rename" ? (
-            <View style={styles.renameBox}>
-              <TextInput
-                autoFocus
-                value={draftName}
-                onChangeText={setDraftName}
-                placeholder={t("list.renamePlaceholder")}
-                placeholderTextColor={palette.textMuted}
-                clearButtonMode="while-editing"
-                returnKeyType="done"
-                onSubmitEditing={commitRename}
-                style={[
-                  styles.renameInput,
-                  { color: palette.text, borderColor: palette.border },
-                ]}
-              />
-            </View>
-          ) : mode === "sort" ? (
+          {mode === "sort" ? (
             <ScrollView
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.subListBody}
@@ -500,6 +508,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "flex-end",
   },
+  backdropCentered: {
+    justifyContent: "center",
+  },
   sheet: {
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
@@ -614,16 +625,5 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(37, 100, 207, 0.9)",
     alignItems: "center",
     justifyContent: "center",
-  },
-  renameBox: {
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-  },
-  renameInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 16,
   },
 });

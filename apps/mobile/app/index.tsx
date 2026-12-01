@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { router } from "expo-router";
@@ -48,6 +47,7 @@ import {
 } from "@macrohard-todo/core";
 import { ActionSheet } from "../src/components/ActionSheet";
 import { DraggableListSection } from "../src/components/DraggableListSection";
+import { NameCard } from "../src/components/NameCard";
 import { useI18n } from "../src/hooks/useI18n";
 import { useMobileStore } from "../src/store/useMobileStore";
 import { useAvatar } from "../src/hooks/useAvatar";
@@ -171,6 +171,12 @@ export default function ListsHomeScreen() {
       setCreateKind(null);
       setDraftName("");
     }
+  };
+
+  const closeNameDialog = () => {
+    setCreateKind(null);
+    setCreateInGroupId(undefined);
+    setEditingGroup(null);
   };
 
   const handleReorder = (nextSections: ListSection[], expandGroupId?: string) => {
@@ -467,72 +473,29 @@ export default function ListsHomeScreen() {
         visible={createKind !== null || editingGroup !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => {
-          setCreateKind(null);
-          setCreateInGroupId(undefined);
-          setEditingGroup(null);
-        }}
+        onRequestClose={closeNameDialog}
       >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => {
-            setCreateKind(null);
-            setCreateInGroupId(undefined);
-            setEditingGroup(null);
-          }}
-        >
-          <Pressable
-            style={[styles.modalCard, { backgroundColor: palette.card }]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <Text style={[styles.modalTitle, { color: palette.text }]}>
-              {editingGroup
+        <Pressable style={styles.modalBackdrop} onPress={closeNameDialog}>
+          <NameCard
+            title={
+              editingGroup
                 ? t("group.rename")
                 : createKind === "group"
                   ? t("group.new")
-                  : t("list.new")}
-            </Text>
-            <TextInput
-              autoFocus
-              value={draftName}
-              onChangeText={setDraftName}
-              placeholder={
-                editingGroup || createKind === "group"
-                  ? t("group.newPlaceholder")
-                  : t("list.newPlaceholder")
-              }
-              placeholderTextColor={palette.textMuted}
-              onSubmitEditing={handleCreateSubmit}
-              style={[
-                styles.modalInput,
-                { color: palette.text, borderColor: palette.border },
-              ]}
-            />
-            <View style={styles.modalActions}>
-              <Pressable
-                onPress={() => {
-                  setCreateKind(null);
-                  setCreateInGroupId(undefined);
-                  setEditingGroup(null);
-                }}
-              >
-                <Text style={{ color: palette.textSecondary, fontSize: 15 }}>
-                  {t("common.cancel")}
-                </Text>
-              </Pressable>
-              <Pressable onPress={handleCreateSubmit}>
-                <Text
-                  style={{
-                    color: palette.accent,
-                    fontSize: 15,
-                    fontWeight: "600",
-                  }}
-                >
-                  {editingGroup ? t("common.save") : t("common.create")}
-                </Text>
-              </Pressable>
-            </View>
-          </Pressable>
+                  : t("list.new")
+            }
+            value={draftName}
+            onChangeText={setDraftName}
+            placeholder={
+              editingGroup || createKind === "group"
+                ? t("group.newPlaceholder")
+                : t("list.newPlaceholder")
+            }
+            cancelLabel={t("common.cancel")}
+            confirmLabel={editingGroup ? t("common.save") : t("common.create")}
+            onSubmit={handleCreateSubmit}
+            onCancel={closeNameDialog}
+          />
         </Pressable>
       </Modal>
     </View>
@@ -627,27 +590,5 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "center",
-    paddingHorizontal: 28,
-  },
-  modalCard: {
-    borderRadius: 14,
-    padding: 20,
-    gap: 14,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: "600",
-  },
-  modalInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-  },
-  modalActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: 20,
   },
 });
