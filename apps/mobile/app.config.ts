@@ -12,6 +12,7 @@ const config: ExpoConfig = {
   orientation: "portrait",
   scheme: "macrohardtodo",
   userInterfaceStyle: "automatic",
+  icon: "./assets/icon.png",
   ios: {
     bundleIdentifier: "com.macrohardtodo.app",
     supportsTablet: true,
@@ -34,7 +35,8 @@ const config: ExpoConfig = {
   android: {
     package: "com.macrohardtodo.app",
     adaptiveIcon: {
-      backgroundColor: "#2564cf",
+      foregroundImage: "./assets/adaptive-icon.png",
+      backgroundColor: "#ffffff",
     },
     permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"],
   },
@@ -45,6 +47,15 @@ const config: ExpoConfig = {
       "expo-notifications",
       {
         color: "#2564cf",
+      },
+    ],
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/splash-icon.png",
+        imageWidth: 180,
+        resizeMode: "contain",
+        backgroundColor: "#ffffff",
       },
     ],
     [
