@@ -1,0 +1,510 @@
+# AI Agent 桥接指南
+
+让云端 Hermes/OpenClaw 或本地 Claude Code 通过 WebDAV 维护你的 MacroHard Todo 任务。
+
+桥接是一个**独立的第三方同步客户端**：它读写远端 `data.json`，手机和桌面端不需要任何改动，按原有节奏同步后即可看到 Agent 的修改。
+
+- 工具目录：[tools/todo-agent](../tools/todo-agent)
+- Agent 规则（仓库级）：[AGENTS.md](../AGENTS.md#ai-todo-maintenance)
+- Claude Code 技能：[.claude/skills/todo-maintenance/SKILL.md](../.claude/skills/todo-maintenance/SKILL.md)
+
+---
+
+## 1. 前置条件：必须先启用 WebDAV
+
+App 本身不依赖 WebDAV，但没有 WebDAV 时桥接无法工作。
+
+1. 打开 App：**设置 → WebDAV 多端同步**（`settings.webdavSync`）。
+2. 填写 WebDAV 地址、用户名、密码（坚果云请使用**应用密码**）。
+3. 点击同步一次，让远端生成 `MacroHardTodo/data.json`。
+4. 把同一组地址与凭据填到 Agent 的环境变量中。
+
+如果未配置，CLI 和每个 MCP 工具都会返回 `CONFIG_MISSING`，并原样给出修复提示：
+
+> AI todo maintenance requires WebDAV sync. Enable WebDAV in the app's sync settings, then set TODO_WEBDAV_URL, TODO_WEBDAV_USER and TODO_WEBDAV_PASSWORD.
+
+桥接不会退回到编辑本地文件，也不会创建带默认设置的新文档。
+
+---
+
+## 2. 架构
+
+```
+Hermes / OpenClaw（云端）        Claude Code（本地）
+          │  shell 或 MCP              │  MCP (stdio / http)
+          ▼                            ▼
+                 tools/todo-agent
+        ┌────────────────────────────────┐
+        │ CLI (`todo`)    MCP (`todo-mcp`)│
+        │       共享的纯 DB 变更逻辑       │
+        │  WebDAV 传输 + ETag/If-Match    │
+        └────────────────────────────────┘
+                       │ GET / PUT / MKCOL
+                       ▼
+              远端 data.json
+                       ▲
+          ┌────────────┴────────────┐
+     桌面端（约 5 分钟）        手机端（前台 >60s / 后台约 15 分钟）
+```
+
+桥接复用核心的 `doSyncWith` / `mergeDB` / `normalizeDb`，因此 ETag 冲突重试、软删除墓碑和 LWW 合并行为与 App 完全一致。
+
+**数据路径**：桥接操作的是远端 `MacroHardTodo/data.json`（或你传入的完整 `data.json` URL），不是电脑上的本地 `todo-data.json`。
+
+---
+
+## 3. 构建
+
+要求 Node.js 20 或更高版本。
+
+```bash
+# 仓库根目录安装 workspace 依赖
+npm install
+
+# 构建桥接（输出 dist/cli.js 与 dist/mcp.js）
+npm --prefix tools/todo-agent run build
+```
+
+构建产物：
+
+- `tools/todo-agent/dist/cli.js` —— `todo` CLI
+- `tools/todo-agent/dist/mcp.js` —— `todo-mcp` MCP 服务器
+
+---
+
+## 4. 配置环境变量
+
+| 变量 | 是否必需 | 说明 |
+|---|---|---|
+| `TODO_WEBDAV_URL` | 是 | WebDAV 目录 URL，或完整的 `data.json` URL |
+| `TODO_WEBDAV_USER` | 是 | WebDAV 用户名 |
+| `TODO_WEBDAV_PASSWORD` | 是 | WebDAV 应用密码（按原样使用，不会 trim） |
+| `TODO_AGENT_ID` | 否 | 写入 `updatedBy` 的 Agent 标识，默认 `agent:unknown` |
+| `TODO_MCP_TOKEN` | HTTP MCP | HTTP 模式的 Bearer Token，必须非空 |
+| `TODO_HTTP_PORT` | HTTP MCP | HTTP 端口，默认 `8787` |
+
+**目录 vs 完整 URL**：`TODO_WEBDAV_URL` 以 `.json` 结尾时按完整文件使用；否则视为目录，自动拼接 `MacroHardTodo/data.json`。例如：
+
+```text
+https://dav.jianguoyun.com/dav/Todo      -> .../Todo/MacroHardTodo/data.json
+https://dav.jianguoyun.com/dav/Todo/MacroHardTodo/data.json -> 原样使用
+```
+
+Bash：
+
+```bash
+export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
+export TODO_WEBDAV_USER='you@example.com'
+export TODO_WEBDAV_PASSWORD='<应用密码>'
+export TODO_AGENT_ID='agent:hermes'
+```
+
+PowerShell：
+
+```powershell
+$env:TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
+$env:TODO_WEBDAV_USER='you@example.com'
+$env:TODO_WEBDAV_PASSWORD='<应用密码>'
+$env:TODO_AGENT_ID='agent:hermes'
+```
+
+凭据只放在环境变量或服务器密钥管理器中，不要写进仓库、脚本或 `.mcp.json` 的提交版本。
+
+---
+
+## 5. CLI 指南
+
+CLI 的完整命令以 `--help` 为准：
+
+```bash
+node tools/todo-agent/dist/cli.js --help
+```
+
+### 5.1 设置别名
+
+Bash：
+
+```bash
+alias todo='node /path/to/MacroHardTodo/tools/todo-agent/dist/cli.js'
+```
+
+PowerShell：
+
+```powershell
+function todo { node "C:\path\to\MacroHardTodo\tools\todo-agent\dist\cli.js" @args }
+```
+
+> 如果仓库根目录执行过 `npm install`，workspace 也会在 `node_modules/.bin/` 下提供 `todo` 与 `todo-mcp`；用 `npx todo` 也可调用。
+
+### 5.2 命令
+
+**读取**
+
+```bash
+todo lists --json                       # 任务列表及 id
+todo groups --json                      # 任务分组及 id
+todo tasks --json                       # 未完成任务（默认 all）
+todo tasks --myday --json               # 我的一天（含今天到期，取决于设置）
+todo tasks --today --json               # 今天到期
+todo tasks --overdue --json             # 已逾期
+todo tasks --completed --json           # 已完成
+todo tasks --list list_work --json      # 指定列表
+todo tasks --search 周报 --json          # 标题/备注/标签/步骤模糊搜索
+todo task <taskId> --json               # 单个任务详情（含步骤）
+```
+
+`--myday`、`--today`、`--overdue`、`--completed` 只能四选一。
+
+**创建**
+
+```bash
+todo add "交周报" --due tomorrow --time 15:00 --importance high --myday
+todo add "买菜" --list list_default --step "牛奶" --step "鸡蛋"
+todo add "整理搬家" --due 2026-12-03 --notes "先联系物业" --json
+```
+
+- 标题是位置参数，含空格时加引号。
+- 省略 `--list` 时使用默认列表 `list_default`；若不存在则回退到第一个可用列表。
+- `--step` 可重复，用于创建初始步骤。
+- `--due` 接受 `today`、`tomorrow`、`YYYY-MM-DD`（本地时区）；`--time` 使用 24 小时制 `HH:mm`。
+
+**更新**
+
+```bash
+todo update <taskId> --due 2026-12-03
+todo update <taskId> --title "新的标题" --importance high
+todo update <taskId> --due "" --time ""       # 清空截止日期与时间
+todo update <taskId> --notes ""               # 清空备注
+todo complete <taskId>
+todo uncomplete <taskId>
+```
+
+`update` 只处理 `--title`、`--due`、`--time`、`--importance`、`--notes`。设置/取消「我的一天」请用 `myday`。
+
+**我的一天**
+
+```bash
+todo myday <taskId>                    # 默认加入今天
+todo myday <taskId> --date tomorrow
+todo myday <taskId> --date 2026-12-05
+todo myday <taskId> --remove           # 移出「我的一天」
+```
+
+**步骤**
+
+```bash
+todo step add <taskId> "确认搬家日期"
+todo step toggle <taskId> <stepId>
+todo step delete <taskId> <stepId>
+```
+
+**移动**
+
+```bash
+todo move <taskId> --list list_work
+```
+
+**删除（墓碑）**
+
+```bash
+todo delete <taskId>            # 拒绝执行，并显示任务标题
+todo delete <taskId> --yes      # 写入 deletedAt 墓碑
+```
+
+删除是软删除（墓碑），会参与合并；不会硬删除远端记录。
+
+### 5.3 全局参数
+
+| 参数 | 作用 |
+|---|---|
+| `--json` | 输出稳定 JSON 信封，便于 Agent 解析 |
+| `--dry-run` | 只计算变更，不上传 |
+| `--agent <name>` | 覆盖 `TODO_AGENT_ID`，写入 `updatedBy` |
+
+预览一次写入（`uploaded` 为 `false`）：
+
+```bash
+todo add "预览任务" --due tomorrow --dry-run --json
+```
+
+**成功信封**
+
+```json
+{
+  "ok": true,
+  "data": { "id": "task_...", "title": "交周报" },
+  "changes": [
+    { "action": "task.create", "taskIds": ["task_..."], "details": { "listId": "list_default", "order": 0, "stepCount": 0 } }
+  ],
+  "uploaded": true,
+  "message": "Created task \"交周报\" (task_...)."
+}
+```
+
+**错误信封**（`--json` 时写到 stdout，保证流可解析）
+
+```json
+{
+  "ok": false,
+  "error": { "code": "CONFIG_MISSING", "message": "AI todo maintenance requires WebDAV sync. ..." }
+}
+```
+
+人类可读模式下错误写到 stderr；`CONFIG_MISSING` 会原样打印修复提示，不加错误码前缀。
+
+### 5.4 退出码
+
+| 退出码 | 含义 |
+|---|---|
+| `0` | 成功 |
+| `1` | 未预期错误（`INTERNAL`） |
+| `2` | 用法/配置/参数/未找到（`CONFIG_MISSING`、`INVALID_INPUT`、`NOT_FOUND`） |
+| `3` | 写入冲突（`CONFLICT`） |
+| `4` | 远端非法或加密（`REMOTE_INVALID`、`REMOTE_NOT_FOUND`、`ENCRYPTED_OR_INVALID_REMOTE`） |
+| `5` | 认证或网络错误（`AUTH_FAILED`、`NETWORK_ERROR`） |
+
+---
+
+## 6. MCP 指南
+
+MCP 服务器默认走 stdio，适合 Claude Code；`--http` 提供带 Bearer Token 的 Streamable HTTP，适合与桥接同机的云端 Agent。
+
+```bash
+node tools/todo-agent/dist/mcp.js --help
+```
+
+### 6.1 Claude Code（stdio）
+
+在仓库根目录创建/更新 `.mcp.json`（**不要提交真实密码**）：
+
+```json
+{
+  "mcpServers": {
+    "macrohard-todo": {
+      "command": "node",
+      "args": ["/absolute/path/to/MacroHardTodo/tools/todo-agent/dist/mcp.js"],
+      "env": {
+        "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
+        "TODO_WEBDAV_USER": "you@example.com",
+        "TODO_WEBDAV_PASSWORD": "<应用密码>",
+        "TODO_AGENT_ID": "agent:claude-code"
+      }
+    }
+  }
+}
+```
+
+或使用命令行注册：
+
+```bash
+claude mcp add macrohard-todo \
+  --env TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo' \
+  --env TODO_WEBDAV_USER='you@example.com' \
+  --env TODO_WEBDAV_PASSWORD='<应用密码>' \
+  --env TODO_AGENT_ID='agent:claude-code' \
+  -- node /absolute/path/to/MacroHardTodo/tools/todo-agent/dist/mcp.js
+```
+
+配置后用 `claude mcp list` 检查连接。每个工具返回的文本是统一的 JSON 信封；失败时 `isError: true` 且信封里带 `error.code`。
+
+### 6.2 MCP 工具
+
+| 工具 | 参数 |
+|---|---|
+| `todo_list_lists` | 无 |
+| `todo_list_groups` | 无 |
+| `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`（默认 `all`，仅未完成）、`listId?`、`search?` |
+| `todo_get_task` | `id` |
+| `todo_create_task` | `title`、`listId?`、`notes?`、`dueDate?`、`dueTime?`、`importance?: "normal" \| "high"`、`myDay?: boolean \| "YYYY-MM-DD"`、`steps?: string[]` |
+| `todo_update_task` | `id`，以及 `title?`、`notes?`（可为 `null`）、`dueDate?`（可为 `null`）、`dueTime?`（可为 `null`）、`importance?`、`myDay?: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` |
+| `todo_complete_task` | `id`、`completed?: boolean`（默认 `true`） |
+| `todo_set_my_day` | `id`、`date: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` |
+| `todo_add_step` | `taskId`、`title` |
+| `todo_toggle_step` | `taskId`、`stepId` |
+| `todo_delete_step` | `taskId`、`stepId` |
+| `todo_move_task` | `id`、`listId` |
+| `todo_delete_task` | `id`、`confirm: true`（必填） |
+
+`todo_delete_task` 必须显式传 `confirm: true`，否则返回 `INVALID_INPUT` 且不写入。
+
+### 6.3 HTTP 模式（云端 Agent）
+
+```bash
+export TODO_MCP_TOKEN='<随机长字符串>'
+export TODO_HTTP_PORT=8787
+node tools/todo-agent/dist/mcp.js --http
+```
+
+- 默认绑定 `127.0.0.1:8787`，只接受 `POST`。
+- 所有请求必须带 `Authorization: Bearer $TODO_MCP_TOKEN`，缺失或错误返回 `401`。
+- 无 TLS。远程访问请放在反向代理/VPN 之后，由代理负责 TLS 与额外鉴权；绑定回环地址时，代理必须与桥接在同一台机器。
+- 停服：`Ctrl+C`。
+
+MCP 客户端配置示例（HTTP）：
+
+```json
+{
+  "mcpServers": {
+    "macrohard-todo": {
+      "type": "http",
+      "url": "http://127.0.0.1:8787/mcp",
+      "headers": { "Authorization": "Bearer ${TODO_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+### 6.4 示例提示词
+
+- “整理今天逾期的任务，把它们加入「我的一天」。”
+- “为「搬家」这个任务拆成三步：联系物业、打包书籍、预约搬家公司。”
+- “明天下午三点提醒我交周报。”（创建带 `dueDate`/`dueTime` 的任务，并说明提醒需在 App 内设置，见第 8 节）
+
+---
+
+## 7. Hermes / OpenClaw（云端）
+
+云端 Agent 只要有 shell，就能直接使用 CLI：
+
+```bash
+export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
+export TODO_WEBDAV_USER='you@example.com'
+export TODO_WEBDAV_PASSWORD='<应用密码>'
+export TODO_AGENT_ID='agent:hermes'
+
+node /opt/macrohard-todo/tools/todo-agent/dist/cli.js tasks --overdue --json
+```
+
+建议：
+
+- 把构建后的 `dist/` 与 Node 20 一起部署到服务器；无需安装仓库其他依赖。
+- 用 `--json` 读取结果，用退出码判断成功/失败。
+- 如果 Agent 支持 MCP，优先注册 `tools/todo-agent/dist/mcp.js`（同机 stdio）或上述 HTTP 端点。
+- 凭据放进服务器的 secret manager，不要硬编码在 Agent 的提示词或脚本中。
+
+---
+
+## 8. Agent 规则
+
+这些规则同时写在 [AGENTS.md](../AGENTS.md) 和 [todo-maintenance 技能](../.claude/skills/todo-maintenance/SKILL.md) 中。
+
+1. **先读后写**：每次修改前先运行 `todo tasks --json`（或 MCP `todo_list_tasks`）确认任务 id、标题和当前字段；创建前先 `todo lists --json` 确认列表 id。
+2. **禁止直接编辑 JSON**：只能通过 CLI/MCP 写入。不要修改本地 `todo-data.json`，也不要手工改远端 `data.json`。
+3. **删除前必须确认**：先向用户说明将删除哪个任务，得到同意后再用 `--yes` 或 `confirm: true`。
+4. **不要碰用户正在编辑的任务**：合并是实体级 last-writer-wins，同一任务并发编辑可能丢失字段。Bulk 操作请拆小、按任务逐个提交。
+5. **不要修改设置**：桥接保证不改 `settings`、`deviceId`、`lastSyncAt`，Agent 也不要尝试修改它们。
+6. **提醒预留 20–30 分钟**：手机端要先同步才会调度本地通知。当前桥接不暴露 `reminderAt`；需要提醒时创建带 `--due`/`--time` 的任务，并提醒用户在 App 内设置提醒，且时间至少放在 20–30 分钟后。
+7. **遇到 `CONFIG_MISSING` 直接告诉用户**：把原文提示转述给用户，指引其在 **设置 → WebDAV 多端同步** 启用并配置。
+8. **回报变更摘要**：使用返回信封中的 `changes` 与 `message`，告诉用户改了哪些任务、是否已上传。
+
+---
+
+## 9. 安全
+
+- 使用**限定范围的 WebDAV 应用密码**（坚果云：账户信息 → 安全选项 → 添加应用密码），不要使用主密码。
+- 凭据只放在环境变量或服务器密钥管理器中；不要提交、不要写进提示词、不要放进仓库内脚本。
+- 错误信息会自动隐藏 URL 中的用户名/密码，但日志仍可能包含服务器地址，注意脱敏。
+- 当前版本**不支持端到端加密**：远端必须是明文 JSON。加密或非 JSON 文档会返回 `ENCRYPTED_OR_INVALID_REMOTE`。
+- HTTP MCP 用长随机 Token，仅绑定回环；远程部署必须套 TLS 反向代理/VPN。
+
+---
+
+## 10. 限制与同步延迟
+
+- **合并粒度**：实体级 last-writer-wins；同一任务/步骤的并发修改可能互相覆盖，没有字段级合并。
+- **时钟**：`updatedAt` 使用运行桥接的服务器时间；请开启 NTP。桥接写入采用 `max(now, previous.updatedAt + 1)`，但跨客户端仍依赖时钟。
+- **同步延迟**：
+  - 桌面端：每 60 秒检查，`lastSyncAt` 超过 5 分钟才同步（约 5 分钟）。
+  - 手机端前台：超过 60 秒会同步；后台任务约 15 分钟（由系统调度，不保证）。
+  - 没有即时推送；Agent 写入后，手机/PC 需要各自完成一次同步。
+- **不提供**：附件、列表/分组创建或重命名、主题、Microsoft Graph、端到端加密、字段级合并。
+- **任务操作仅限**：读取列表/分组/任务，创建/更新/完成/删除任务，设置「我的一天」，步骤增删改，移动任务。
+- 删除是墓碑，保留一段时间后由合并逻辑清理。
+- 完成重复任务会自动创建下一次实例（与 App 行为一致）。
+
+---
+
+## 11. 故障排查
+
+| 错误码 | 退出码 | 典型原因 | 处理 |
+|---|---|---|---|
+| `CONFIG_MISSING` | 2 | 未设置 WebDAV 环境变量，或 URL 非 http(s) | 在 App **设置 → WebDAV 多端同步** 启用并配置，然后设置三个 `TODO_WEBDAV_*` 环境变量 |
+| `AUTH_FAILED` | 5 | 用户名/密码错误，或用了主密码 | 使用 WebDAV **应用密码**；核对 `TODO_WEBDAV_USER` 与 `TODO_WEBDAV_PASSWORD` |
+| `NETWORK_ERROR` | 5 | 网络不通、DNS、超时（30s）、服务器返回非 2xx | 检查网络、代理、URL；确认服务器可访问 |
+| `REMOTE_NOT_FOUND` | 4 | 远端还没有 `data.json`，或文档为空 | 打开 App 同步一次创建文档，再重试 |
+| `REMOTE_INVALID` | 4 | URL 指向了错误文件，文档缺少 `lists`/`tasks` | 核对 `TODO_WEBDAV_URL` 是否为 Todo 文档 |
+| `ENCRYPTED_OR_INVALID_REMOTE` | 4 | 远端是旧的加密文档或损坏的 JSON | 当前版本不支持加密且 UI 不提供加密开关；让 App 重新同步一次明文文档，或核对 URL 是否指向正确的 `data.json` |
+| `CONFLICT` | 3 | 两次 412，其他客户端同时写入 | 重新读取后重试；拆小写入频率 |
+| `NOT_FOUND` | 2 | 任务/列表/步骤 id 不存在或已删除 | `todo tasks --json`、`todo lists --json` 重新获取 id |
+| `INVALID_INPUT` | 2 | 参数错误、缺标题、删除未确认、日期/时间格式错误 | 按提示修正；日期用 `today`/`tomorrow`/`YYYY-MM-DD`，时间用 `HH:mm` |
+| `INTERNAL` | 1 | 未预期错误 | 保留完整错误信息并检查桥接日志 |
+| `UNAUTHORIZED` | HTTP 401 | HTTP MCP 缺少/错误 Bearer Token | 设置 `TODO_MCP_TOKEN` 并在请求头带 `Authorization: Bearer <token>` |
+
+**手机看不到修改？** 先确认桥接返回 `uploaded: true`，再在手机上打开 App 等待前台同步（>60 秒）或后台任务（约 15 分钟）。桌面端同理（约 5 分钟）。
+
+**用 JSON 验证连通性**：
+
+```bash
+todo lists --json
+todo tasks --json
+```
+
+---
+
+## 12. 验证
+
+最小验证：
+
+```bash
+node tools/todo-agent/dist/cli.js tasks --json
+```
+
+预期（退出码 `0`，stdout 为单个 JSON 对象）：
+
+```json
+{
+  "ok": true,
+  "data": [
+    {
+      "id": "task_...",
+      "listId": "list_default",
+      "title": "交周报",
+      "completed": false,
+      "importance": "normal",
+      "myDay": null,
+      "steps": [],
+      "createdAt": 1764600000000,
+      "updatedAt": 1764600000000,
+      "updatedBy": "agent:hermes",
+      "order": 0
+    }
+  ],
+  "changes": [
+    {
+      "action": "task.list",
+      "taskIds": ["task_..."],
+      "details": { "filter": "all", "count": 1 }
+    }
+  ],
+  "uploaded": false,
+  "message": "Found 1 task."
+}
+```
+
+写入验证：
+
+```bash
+todo add "桥接验证" --due tomorrow --myday --json
+todo tasks --myday --json
+todo delete <新任务id> --yes --json
+```
+
+确认 `uploaded` 为 `true`，再在桌面/手机同步后核对任务出现与消失。
+
+未配置 WebDAV 时的预期：
+
+```bash
+node tools/todo-agent/dist/cli.js tasks --json; echo "exit=$?"
+# {"ok":false,"error":{"code":"CONFIG_MISSING","message":"AI todo maintenance requires WebDAV sync. ..."}}
+# exit=2
+```

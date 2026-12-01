@@ -1,0 +1,55 @@
+---
+name: todo-maintenance
+description: "Use when the user asks to add, update, complete, reschedule, plan, organize, or delete todos/tasks in MacroHard Todo, or to plan My Day. Drives the `todo` CLI or the macrohard-todo MCP tools against the WebDAV-backed remote document."
+---
+
+# Todo maintenance
+
+Maintain the user's MacroHard Todo tasks through the AI bridge. Never edit the JSON document directly.
+
+## Choose an entry point
+
+- If `macrohard-todo` MCP tools are configured (`todo_*`), use them.
+- Otherwise use the CLI:
+
+```bash
+node tools/todo-agent/dist/cli.js <command> [options]
+```
+
+If `dist/` is missing, build once with `npm --prefix tools/todo-agent run build` (Node 20+).
+
+## Workflow
+
+1. **Read first.** Run `todo tasks --json` (MCP: `todo_list_tasks`) and `todo lists --json` (MCP: `todo_list_lists`) before any write. Use the returned ids; never guess.
+2. **Plan the minimal change.** One task per write. Do not touch tasks the user is actively editing: merge is entity-level last-writer-wins and concurrent edits can lose fields.
+3. **Confirm destructive actions.** Before deleting, state the task title to the user and wait for approval. Then use `todo delete <id> --yes` or MCP `todo_delete_task` with `confirm: true`.
+4. **Write with the CLI/MCP only.** Never modify remote `data.json`, local `todo-data.json`, `settings`, `deviceId`, or `lastSyncAt`.
+5. **Report the result.** Summarize `changes` and `message` from the JSON envelope.
+
+## Commands
+
+```bash
+todo lists --json
+todo tasks --myday --json        # all | --myday | --today | --overdue | --completed
+todo task <id> --json
+todo add "Title" --due tomorrow --time 15:00 --importance high --myday --step "Step"
+todo update <id> --due 2026-12-03 --notes ""
+todo complete <id>
+todo uncomplete <id>
+todo myday <id> [--date today|tomorrow|YYYY-MM-DD] [--remove]
+todo step add <taskId> "Title"
+todo step toggle <taskId> <stepId>
+todo step delete <taskId> <stepId>
+todo move <id> --list <listId>
+todo delete <id> --yes
+```
+
+Global flags: `--json`, `--dry-run`, `--agent <name>`. Dates use `today`, `tomorrow`, or `YYYY-MM-DD` (local time); times use 24-hour `HH:mm`.
+
+## Rules
+
+- **WebDAV prerequisite:** if the tool returns `CONFIG_MISSING`, tell the user the exact message: "AI todo maintenance requires WebDAV sync. Enable WebDAV in the app's sync settings, then set TODO_WEBDAV_URL, TODO_WEBDAV_USER and TODO_WEBDAV_PASSWORD." Point them to **Settings → WebDAV Sync** in the app.
+- **Reminders:** the bridge does not expose `reminderAt`. Create the task with a due date/time and tell the user to set the reminder in the app; keep reminder times at least 20–30 minutes out so the phone can sync and schedule notifications.
+- **Recurring tasks:** completing one creates the next occurrence automatically; do not create it manually.
+- **Limits:** no attachments, no list/group creation, no settings changes.
+- **Failures:** read `error.code` (`NOT_FOUND`, `INVALID_INPUT`, `CONFLICT`, `AUTH_FAILED`, `NETWORK_ERROR`, `ENCRYPTED_OR_INVALID_REMOTE`, …) and follow the remediation in [`docs/ai-agent-bridge.md`](../../../docs/ai-agent-bridge.md). On `CONFLICT`, re-read and retry.
