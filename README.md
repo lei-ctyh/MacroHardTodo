@@ -1,7 +1,10 @@
 <div align="center">
   <img src="packages/assets/logo.png" alt="MacroHard Todo" width="84" height="84" />
   <h1>MacroHard Todo</h1>
-  <p><strong>A local-first, fast, and calm task manager across Desktop, Mobile, and AI Agents</strong> — familiar to Microsoft To Do users, with 100% of your data staying in your own hands.</p>
+  <p>
+    <strong>An open-source alternative to Microsoft To Do.</strong><br />
+    Keeps the familiar workflow with one-click migration — plus local-first storage, WebDAV cross-device sync, and AI agent integration.
+  </p>
 
   <p>
     <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>

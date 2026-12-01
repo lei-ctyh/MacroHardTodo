@@ -1,7 +1,10 @@
 <div align="center">
   <img src="packages/assets/logo.png" alt="MacroHard Todo" width="84" height="84" />
   <h1>MacroHard Todo</h1>
-  <p><strong>本地优先、轻快克制的跨端待办软件（桌面端 · 移动端 · AI Agent）</strong> — 贴近 Microsoft To Do 的使用习惯，但数据 100% 掌握在你自己手里。</p>
+  <p>
+    <strong>Microsoft To Do 的开源替代品</strong><br />
+    保留熟悉的经典体验并支持一键迁移，更带来本地优先、WebDAV 多端同步与 AI 接入等新特性。
+  </p>
 
   <p>
     <a href="README.md">English</a> · <strong>简体中文</strong>
