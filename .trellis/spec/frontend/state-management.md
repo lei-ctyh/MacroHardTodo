@@ -98,6 +98,8 @@ loadConfig(env?): BridgeConfig            // WebDAV env required
 readRemote(config, transport?): Promise<{ db: DB; etag: string | null }>
 mutateRemote<T>(config, mutator: (db: DB) => MutationOutcome<T>, options?): Promise<MutateRemoteOutcome<T>>
 completeTask(db, id, completed, agentId): MutationOutcome<Task>
+createList(db, { name, groupId? }, agentId): MutationOutcome<TaskList>  // MCP elicitation / CLI --confirm first
+createGroup(db, { name }, agentId): MutationOutcome<TaskGroup>        // MCP elicitation / CLI --confirm first
 ```
 
 `MutationOutcome<T> = { db: DB; result: T; summary: { action, taskIds, details? } }`.
@@ -108,7 +110,7 @@ completeTask(db, id, completed, agentId): MutationOutcome<Task>
 - Identity: `TODO_AGENT_ID` (default `agent:unknown`) becomes `updatedBy` on every touched entity.
 - Every touched entity: `updatedAt = max(now, previous + 1)`.
 - Writes start from the downloaded remote document, then go through core `doSyncWith` (ETag `If-Match`, single 412 re-merge + retry).
-- Never change `settings`, `deviceId`, or `lastSyncAt`; never hard-delete; never write list/group records.
+- Never change `settings`, `deviceId`, or `lastSyncAt`; never hard-delete. Lists/groups are add-only: `createList`/`createGroup` append one entity (trimmed, case-insensitively unique among active peers, `order = max(active order) + 1`) only after the user confirms; rename/delete stay out of scope.
 - Completing an incomplete recurring task appends `buildNextTask` unless an active task with the same `occurrenceKey` exists (same as `toggleComplete`).
 - Merge remains entity-level last-writer-wins; agents must read before write and avoid tasks the user is editing.
 
@@ -122,7 +124,11 @@ completeTask(db, id, completed, agentId): MutationOutcome<Task>
 | 401/403 | `AUTH_FAILED`; credentials redacted from messages |
 | 412 after one retry | `CONFLICT` |
 | Unknown task/list id | `NOT_FOUND` |
-| Invalid field/date/time | `INVALID_INPUT` |
+| Unknown/deleted group id on list creation | `NOT_FOUND` |
+| Duplicate list/group name (case-insensitive) | `INVALID_INPUT`; message names the existing id |
+| Invalid field/date/time, empty or >100-char structure name | `INVALID_INPUT` |
+| User declines/cancels, or CLI misses `--confirm` | `USER_DECLINED` before any fetch |
+| MCP client cannot elicit confirmation | `CONFIRMATION_UNSUPPORTED` before any fetch |
 
 ### 5. Good/Base/Bad Cases
 
@@ -133,6 +139,8 @@ completeTask(db, id, completed, agentId): MutationOutcome<Task>
 ### 6. Tests Required
 
 - Mutators: created/updated fields, tombstone behavior, order rules, recurring completion creates exactly one next occurrence, no duplicate on re-complete.
+- List/group creation: trimming, active-group validation, `max(active order) + 1`, attribution, case-insensitive duplicate rejection with the existing id.
+- Confirmation: MCP accept creates, decline/cancel/unsupported performs zero WebDAV calls; CLI `--confirm` guard and `--dry-run`.
 - Preservation: `settings` (byte-equal JSON), `deviceId`, `lastSyncAt` unchanged for every mutator and through `mutateRemote`.
 - Transport: ETag capture, `If-Match`, 412 re-merge + retry, second 412 → `CONFLICT`, 401 → `AUTH_FAILED`, timeout → `NETWORK_ERROR`, non-JSON → `ENCRYPTED_OR_INVALID_REMOTE`, missing config → zero fetches.
 - Integration: CLI/MCP write then desktop/mobile sync see the change.
@@ -167,4 +175,4 @@ await doSyncWith(outcome.db, cfg, transport);     // ETag + merge + retry
 - Storing derived data (counts, filtered lists) in the DB.
 - Persisting secrets or WebDAV config into `db.shared` (would sync credentials).
 - Calling `commit` inside an effect that depends on `db` → infinite save loop.
-- External agent writes: building a fresh DB instead of mutating the downloaded remote (resets `settings`/`deviceId`), editing `data.json` directly, touching `lastSyncAt` (disturbs client auto-sync), or completing a recurring task without `buildNextTask` (stalls the series).
+- External agent writes: building a fresh DB instead of mutating the downloaded remote (resets `settings`/`deviceId`), editing `data.json` directly, touching `lastSyncAt` (disturbs client auto-sync), completing a recurring task without `buildNextTask` (stalls the series), or creating a list/group without the user's confirmation (MCP elicitation or CLI `--confirm`).

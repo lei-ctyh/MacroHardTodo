@@ -81,6 +81,19 @@ export interface StepPatch {
   completed?: boolean;
 }
 
+export interface CreateListInput {
+  name: string;
+  /** Existing active group id to place the list in. */
+  groupId?: string;
+}
+
+export interface CreateGroupInput {
+  name: string;
+}
+
+/** Longest accepted list or group name. */
+const MAX_STRUCTURE_NAME_LENGTH = 100;
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -164,6 +177,33 @@ function requireActiveList(db: DB, id: string): TaskList {
     throw notFound(`List "${id}" was not found or has been deleted.`);
   }
   return list;
+}
+
+function requireStructureName(value: unknown, kind: "List" | "Group"): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw invalidInput(`${kind} name must be a non-empty string.`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_STRUCTURE_NAME_LENGTH) {
+    throw invalidInput(
+      `${kind} name must be ${MAX_STRUCTURE_NAME_LENGTH} characters or fewer.`,
+    );
+  }
+  return trimmed;
+}
+
+function duplicateStructure(
+  kind: "List" | "Group",
+  name: string,
+  existingId: string,
+): BridgeError {
+  return invalidInput(
+    `${kind} "${name}" already exists (${existingId}). Choose a different name.`,
+  );
+}
+
+function sameName(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 }
 
 /**
@@ -336,6 +376,97 @@ export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Ta
 export function getTask(db: DB, id: string): OperationResult<Task> {
   const task = requireTask(db, id);
   return { result: task, summary: { action: "task.get", taskIds: [task.id] } };
+}
+
+// ---------------------------------------------------------------------------
+// List and group creation
+//
+// Structural changes are additive only: this scope deliberately has no rename
+// or delete. Both mutators keep `settings`/`deviceId` untouched and append to
+// the existing arrays so merge/reconcile behaves like the app's store.
+// ---------------------------------------------------------------------------
+
+export function createList(
+  db: DB,
+  input: CreateListInput,
+  agentId: string,
+): MutationOutcome<TaskList> {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) {
+    throw invalidInput("createList input must be an object.");
+  }
+  const name = requireStructureName(input.name, "List");
+  const existing = activeLists(db).find((list) => sameName(list.name, name));
+  if (existing) throw duplicateStructure("List", name, existing.id);
+
+  let groupId: string | undefined;
+  if (input.groupId !== undefined) {
+    if (typeof input.groupId !== "string" || !input.groupId.trim()) {
+      throw invalidInput("groupId must be a non-empty string.");
+    }
+    const group = activeGroups(db).find((candidate) => candidate.id === input.groupId);
+    if (!group) {
+      throw notFound(`Group "${input.groupId}" was not found or has been deleted.`);
+    }
+    groupId = group.id;
+  }
+
+  const order = Math.max(-1, ...activeLists(db).map((list) => list.order)) + 1;
+  const now = Date.now();
+  const list: TaskList = {
+    id: uid("list"),
+    name,
+    order,
+    createdAt: now,
+    updatedAt: now,
+    updatedBy: agentId,
+    ...(groupId !== undefined ? { groupId } : {}),
+  };
+  const nextDb: DB = { ...db, lists: [...db.lists, list] };
+
+  return {
+    db: nextDb,
+    result: list,
+    summary: {
+      action: "list.create",
+      taskIds: [],
+      details: { listId: list.id, name: list.name, order, groupId },
+    },
+  };
+}
+
+export function createGroup(
+  db: DB,
+  input: CreateGroupInput,
+  agentId: string,
+): MutationOutcome<TaskGroup> {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) {
+    throw invalidInput("createGroup input must be an object.");
+  }
+  const name = requireStructureName(input.name, "Group");
+  const existing = activeGroups(db).find((group) => sameName(group.name, name));
+  if (existing) throw duplicateStructure("Group", name, existing.id);
+
+  const order = Math.max(-1, ...activeGroups(db).map((group) => group.order)) + 1;
+  const now = Date.now();
+  const group: TaskGroup = {
+    id: uid("group"),
+    name,
+    order,
+    createdAt: now,
+    updatedAt: now,
+    updatedBy: agentId,
+  };
+  const nextDb: DB = { ...db, groups: [...(db.groups ?? []), group] };
+
+  return {
+    db: nextDb,
+    result: group,
+    summary: {
+      action: "group.create",
+      taskIds: [],
+      details: { groupId: group.id, name: group.name, order },
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------

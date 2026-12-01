@@ -12,7 +12,7 @@
  * every tool returns `isError: true` with `CONFIG_MISSING` and the remediation
  * text, and no network call is attempted.
  */
-import { timingSafeEqual } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import {
   createServer,
   type IncomingMessage,
@@ -23,6 +23,7 @@ import type { SyncTransport } from "@macrohard-todo/core";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { BridgeError, isBridgeError } from "./errors";
 import { createToolSpecs, type McpDeps } from "./mcp-tools";
 
@@ -154,19 +155,75 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
 }
 
 /**
- * Create an MCP server with every todo tool registered. A new instance is used
- * per HTTP request in stateless mode, matching the SDK's recommended pattern.
+ * Create an MCP server with every todo tool registered.
+ *
+ * Structural creation requires a human confirmation. Unless the caller injects
+ * `requestConfirmation` (tests/embedding), the default sends an MCP
+ * `elicitation/create` form to the connected client and only proceeds when the
+ * user accepts and ticks `confirm`.
  */
 export function createTodoMcpServer(deps: McpDeps = {}): McpServer {
   const server = new McpServer(SERVER_INFO, { capabilities: { tools: {} } });
-  for (const spec of createToolSpecs(deps)) {
+  const effectiveDeps: McpDeps = {
+    ...deps,
+    requestConfirmation:
+      deps.requestConfirmation ??
+      (async (message, relatedRequestId) => {
+        const result = await server.server.elicitInput(
+          {
+            mode: "form",
+            message,
+            requestedSchema: {
+              type: "object",
+              properties: {
+                confirm: {
+                  type: "boolean",
+                  title: "Create",
+                  description: "Confirm creating this item in MacroHard Todo.",
+                },
+              },
+              required: ["confirm"],
+            },
+          },
+          relatedRequestId !== undefined ? { relatedRequestId } : undefined,
+        );
+        return result.action === "accept" && result.content?.confirm === true;
+      }),
+  };
+  for (const spec of createToolSpecs(effectiveDeps)) {
     server.registerTool(
       spec.name,
       { description: spec.description, inputSchema: spec.schema },
-      async (args) => spec.handler(args),
+      async (args, extra) => spec.handler(args, extra),
     );
   }
   return server;
+}
+
+/** One stateful Streamable HTTP client session. */
+interface HttpSession {
+  server: McpServer;
+  transport: StreamableHTTPServerTransport;
+}
+
+function headerSessionId(req: IncomingMessage): string | undefined {
+  const raw = req.headers["mcp-session-id"];
+  if (typeof raw === "string" && raw.trim()) return raw.trim();
+  if (Array.isArray(raw) && raw[0]?.trim()) return raw[0].trim();
+  return undefined;
+}
+
+function sendSessionError(
+  res: ServerResponse,
+  status: number,
+  code: number,
+  message: string,
+): void {
+  sendJson(res, status, {
+    jsonrpc: "2.0",
+    error: { code, message },
+    id: null,
+  });
 }
 
 async function handleHttpRequest(
@@ -174,6 +231,7 @@ async function handleHttpRequest(
   res: ServerResponse,
   token: string,
   deps: McpDeps,
+  sessions: Map<string, HttpSession>,
 ): Promise<void> {
   // Reject unauthenticated requests before any MCP handling or backend access.
   if (!isAuthorized(req.headers.authorization, token)) {
@@ -192,64 +250,121 @@ async function handleHttpRequest(
     return;
   }
 
-  if (req.method !== "POST") {
-    sendJson(
-      res,
-      405,
-      {
+  if (req.method === "POST") {
+    let parsedBody: unknown;
+    try {
+      parsedBody = await readJsonBody(req);
+    } catch {
+      sendJson(res, 400, {
         ok: false,
         error: {
           code: "INVALID_INPUT",
-          message: "The stateless MCP HTTP transport only supports POST.",
+          message: "Request body must be valid JSON.",
         },
+      });
+      return;
+    }
+
+    const sessionId = headerSessionId(req);
+    const existing = sessionId ? sessions.get(sessionId) : undefined;
+    if (existing) {
+      try {
+        await existing.transport.handleRequest(req, res, parsedBody);
+      } catch {
+        if (!res.headersSent) {
+          sendSessionError(res, 500, -32603, "The MCP HTTP transport failed.");
+        } else {
+          res.end();
+        }
+      }
+      return;
+    }
+    if (sessionId) {
+      // Expired/unknown session: the client must initialize again.
+      sendSessionError(res, 404, -32001, "Session not found");
+      return;
+    }
+    if (!isInitializeRequest(parsedBody)) {
+      sendSessionError(
+        res,
+        400,
+        -32000,
+        "Bad Request: No valid session ID provided",
+      );
+      return;
+    }
+
+    // Stateful mode: a session is created on initialize and reused for every
+    // later POST/GET/DELETE. Elicitation needs this bidirectional session, so
+    // JSON-only responses are not used.
+    const server = createTodoMcpServer(deps);
+    const transport = new StreamableHTTPServerTransport({
+      sessionIdGenerator: () => randomUUID(),
+      onsessioninitialized: (id) => {
+        sessions.set(id, { server, transport });
       },
-      { Allow: "POST" },
-    );
+    });
+    transport.onclose = () => {
+      const id = transport.sessionId;
+      if (id) sessions.delete(id);
+    };
+
+    try {
+      await server.connect(transport);
+      await transport.handleRequest(req, res, parsedBody);
+    } catch {
+      if (!res.headersSent) {
+        sendJson(res, 500, {
+          ok: false,
+          error: {
+            code: "INTERNAL",
+            message: "The MCP HTTP transport failed to handle the request.",
+          },
+        });
+      } else {
+        res.end();
+      }
+      void transport.close();
+      void server.close();
+    }
     return;
   }
 
-  let parsedBody: unknown;
-  try {
-    parsedBody = await readJsonBody(req);
-  } catch {
-    sendJson(res, 400, {
+  if (req.method === "GET" || req.method === "DELETE") {
+    const sessionId = headerSessionId(req);
+    if (!sessionId) {
+      sendSessionError(res, 400, -32000, "Missing MCP session id.");
+      return;
+    }
+    const existing = sessions.get(sessionId);
+    if (!existing) {
+      sendSessionError(res, 404, -32001, "Session not found");
+      return;
+    }
+    try {
+      await existing.transport.handleRequest(req, res);
+    } catch {
+      if (!res.headersSent) {
+        sendSessionError(res, 500, -32603, "The MCP HTTP transport failed.");
+      } else {
+        res.end();
+      }
+    }
+    return;
+  }
+
+  sendJson(
+    res,
+    405,
+    {
       ok: false,
       error: {
         code: "INVALID_INPUT",
-        message: "Request body must be valid JSON.",
+        message: "The MCP HTTP transport supports POST, GET and DELETE.",
       },
-    });
-    return;
-  }
-
-  const server = createTodoMcpServer(deps);
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
-  });
-  res.on("close", () => {
-    void transport.close();
-    void server.close();
-  });
-
-  try {
-    await server.connect(transport);
-    await transport.handleRequest(req, res, parsedBody);
-  } catch {
-    if (!res.headersSent) {
-      sendJson(res, 500, {
-        ok: false,
-        error: {
-          code: "INTERNAL",
-          message: "The MCP HTTP transport failed to handle the request.",
-        },
-      });
-    } else {
-      res.end();
-    }
-    void transport.close();
-    void server.close();
-  }
+    },
+    { Allow: "POST, GET, DELETE" },
+  );
 }
 
 /**
@@ -271,10 +386,15 @@ export async function startHttpServer(
   }
   const host = options.host ?? "127.0.0.1";
   const port = options.port ?? parsePort(env.TODO_HTTP_PORT);
-  const deps: McpDeps = { env, transport: options.transport };
+  const deps: McpDeps = {
+    env,
+    transport: options.transport,
+    requestConfirmation: options.requestConfirmation,
+  };
+  const sessions = new Map<string, HttpSession>();
 
   const server = createServer((req, res) => {
-    void handleHttpRequest(req, res, token, deps);
+    void handleHttpRequest(req, res, token, deps, sessions);
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -300,6 +420,11 @@ export async function startHttpServer(
     port: actualPort,
     close: () =>
       new Promise<void>((resolve, reject) => {
+        for (const session of sessions.values()) {
+          void session.transport.close();
+          void session.server.close();
+        }
+        sessions.clear();
         server.close((error) => {
           if (error) reject(error);
           else resolve();

@@ -30,6 +30,8 @@ import {
 import {
   addStep,
   completeTask,
+  createGroup,
+  createList,
   createTask,
   deleteStep,
   deleteTask,
@@ -55,6 +57,25 @@ export interface McpDeps {
   env?: Record<string, string | undefined>;
   /** Custom sync transport (tests, embedding). Defaults to the WebDAV transport. */
   transport?: SyncTransport;
+  /**
+   * Ask the user to approve a structural creation (a list or group).
+   *
+   * `createTodoMcpServer` wires the default to MCP `elicitation/create`. The
+   * optional `relatedRequestId` lets the HTTP transport route the prompt onto
+   * the response stream of the tool call. Tools invoked without a hook (bare
+   * `createToolSpecs`) fail with `CONFIRMATION_UNSUPPORTED` rather than
+   * creating silently.
+   */
+  requestConfirmation?: (
+    message: string,
+    relatedRequestId?: string | number,
+  ) => Promise<boolean>;
+}
+
+/** Per-call context the MCP SDK passes alongside the tool arguments. */
+export interface ToolCallContext {
+  /** JSON-RPC id of the `tools/call` request, used for related server requests. */
+  requestId?: string | number;
 }
 
 export interface ToolTextResult {
@@ -88,10 +109,13 @@ export interface ToolSpec {
   name: string;
   description: string;
   schema: z.ZodType;
-  handler: (args: unknown) => Promise<ToolTextResult>;
+  handler: (args: unknown, context?: ToolCallContext) => Promise<ToolTextResult>;
 }
 
-type ToolHandler = (args: unknown) => Promise<ToolTextResult>;
+type ToolHandler = (
+  args: unknown,
+  context?: ToolCallContext,
+) => Promise<ToolTextResult>;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -226,13 +250,59 @@ function attachWarnings<T>(
   return warnings.length > 0 ? { ...outcome, warnings } : outcome;
 }
 
+/**
+ * Ask the user to approve a structural creation before anything is downloaded,
+ * mutated or uploaded.
+ *
+ * - No confirmation hook (bare specs) -> `CONFIRMATION_UNSUPPORTED`.
+ * - Decline/cancel (the hook resolves `false`) -> `USER_DECLINED`.
+ * - The hook throwing (client without elicitation, transport error) ->
+ *   `CONFIRMATION_UNSUPPORTED`.
+ *
+ * None of these paths touch the transport, so a refused creation performs zero
+ * WebDAV requests.
+ */
+async function requireStructureConfirmation(
+  deps: McpDeps,
+  subject: string,
+  message: string,
+  relatedRequestId?: string | number,
+): Promise<void> {
+  if (!deps.requestConfirmation) {
+    throw new BridgeError(
+      "CONFIRMATION_UNSUPPORTED",
+      `The MCP client cannot ask the user for confirmation, so ${subject} was not created. Use a client with elicitation support or create it in the app.`,
+    );
+  }
+  let accepted: boolean;
+  try {
+    accepted = await deps.requestConfirmation(message, relatedRequestId);
+  } catch (error) {
+    if (isBridgeError(error) && error.code === "USER_DECLINED") throw error;
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new BridgeError(
+      "CONFIRMATION_UNSUPPORTED",
+      `The MCP client could not ask the user to confirm, so ${subject} was not created. Use a client with elicitation support or create it in the app. (${detail})`,
+    );
+  }
+  if (!accepted) {
+    throw new BridgeError(
+      "USER_DECLINED",
+      `The user declined to create ${subject}. Nothing was created.`,
+    );
+  }
+}
+
 function makeSpec<S extends z.ZodType>(
   name: string,
   description: string,
   schema: S,
-  handle: (args: z.infer<S>) => Promise<ToolTextResult>,
+  handle: (
+    args: z.infer<S>,
+    context?: ToolCallContext,
+  ) => Promise<ToolTextResult>,
 ): ToolSpec {
-  const handler: ToolHandler = async (raw) => {
+  const handler: ToolHandler = async (raw, context) => {
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {
       return toResult({
@@ -240,7 +310,7 @@ function makeSpec<S extends z.ZodType>(
         error: { code: "INVALID_INPUT", message: formatZodError(parsed.error) },
       });
     }
-    return handle(parsed.data);
+    return handle(parsed.data, context);
   };
   return { name, description, schema, handler };
 }
@@ -279,6 +349,71 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             message: `Found ${plural(result.length, "group")}.`,
           };
         }),
+    ),
+
+    makeSpec(
+      "todo_create_list",
+      "Create a new task list, optionally inside an existing group. The user is asked to confirm first; nothing is written unless they accept. Names are unique case-insensitively.",
+      z
+        .object({
+          name: z.string().min(1),
+          groupId: z.string().min(1).optional(),
+        })
+        .strict(),
+      async (args, context) => {
+        // Configuration and prompting come before any transport call.
+        try {
+          loadConfig(resolveEnv(deps));
+        } catch (error) {
+          return errorResult(error);
+        }
+        const target = args.groupId ? ` in group "${args.groupId}"` : "";
+        const message = `Create a new task list "${args.name.trim()}"${target}?`;
+        try {
+          await requireStructureConfirmation(
+            deps,
+            `list "${args.name.trim()}"`,
+            message,
+            context?.requestId,
+          );
+        } catch (error) {
+          return errorResult(error);
+        }
+        return withMutation(
+          deps,
+          (db, agentId) => createList(db, { name: args.name, groupId: args.groupId }, agentId),
+          (list) => `Created list "${list.name}" (${list.id}).`,
+        );
+      },
+    ),
+
+    makeSpec(
+      "todo_create_group",
+      "Create a new task group for organizing lists. The user is asked to confirm first; nothing is written unless they accept. Names are unique case-insensitively.",
+      z.object({ name: z.string().min(1) }).strict(),
+      async (args, context) => {
+        try {
+          loadConfig(resolveEnv(deps));
+        } catch (error) {
+          return errorResult(error);
+        }
+        const message = `Create a new task group "${args.name.trim()}"?`;
+        try {
+          await requireStructureConfirmation(
+            deps,
+            `group "${args.name.trim()}"`,
+            message,
+            context?.requestId,
+          );
+        } catch (error) {
+          return errorResult(error);
+        }
+        return withMutation(
+          deps,
+          (db, agentId) => createGroup(db, { name: args.name }, agentId),
+          (group) => `Created group "${group.name}" (${group.id}).`,
+        );
+      },
     ),
 
     makeSpec(

@@ -615,6 +615,8 @@ describe("safety", () => {
       ["move", "task_x", "--list", DEFAULT_LIST_ID],
       ["delete", "task_x", "--yes"],
       ["delete", "task_x"],
+      ["list", "add", "Work", "--confirm"],
+      ["group", "add", "Home", "--confirm"],
     ];
 
     for (const args of commands) {
@@ -689,6 +691,103 @@ describe("safety", () => {
     expect(server.gets).toBeGreaterThan(0);
     expect(server.puts).toBe(0);
     expect(server.db().tasks).toHaveLength(before);
+  });
+});
+
+describe("list and group creation", () => {
+  it("refuses to create without --confirm and performs no network call", async () => {
+    const server = serverWithTasks();
+
+    for (const args of [
+      ["list", "add", "Personal", "--json"],
+      ["group", "add", "Home", "--json"],
+    ]) {
+      const result = await run(args, server);
+      expect(result.code, args.join(" ")).toBe(2);
+      const error = parseJson(result).error as { code: string; message: string };
+      expect(error.code).toBe("USER_DECLINED");
+      expect(error.message).toContain("--confirm");
+    }
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+    expect(server.db().lists).toHaveLength(2);
+    expect(server.db().groups).toEqual([]);
+  });
+
+  it("creates one list with the next order when confirmed", async () => {
+    const server = serverWithTasks();
+
+    const result = await run(["list", "add", "Personal", "--confirm", "--json"], server);
+    expect(result.code).toBe(0);
+    const payload = parseJson(result);
+    expect(payload.uploaded).toBe(true);
+    expect(payload.data).toEqual(
+      expect.objectContaining({ name: "Personal", order: 2 }),
+    );
+    expect((payload.changes as Array<{ action: string }>)[0].action).toBe("list.create");
+
+    const lists = server.db().lists;
+    expect(lists.map((list) => list.name)).toEqual(["任务", "Work", "Personal"]);
+    expect(server.puts).toBe(1);
+  });
+
+  it("creates a group and a list inside it", async () => {
+    const db = seedDb();
+    db.groups = [
+      { id: "group_home", name: "Home", order: 0, createdAt: 1, updatedAt: 1 },
+    ];
+    const server = new FakeServer(db);
+
+    const group = parseJson(await run(["group", "add", "Errands", "--confirm", "--json"], server));
+    expect(group.data).toEqual(expect.objectContaining({ name: "Errands", order: 1 }));
+
+    const list = parseJson(
+      await run(
+        ["list", "add", "Chores", "--group", "group_home", "--confirm", "--json"],
+        server,
+      ),
+    );
+    expect(list.data).toEqual(expect.objectContaining({ groupId: "group_home" }));
+    expect(server.puts).toBe(2);
+  });
+
+  it("dry-run still requires confirmation and never uploads", async () => {
+    const server = serverWithTasks();
+
+    const refused = await run(["list", "add", "Preview", "--dry-run", "--json"], server);
+    expect(refused.code).toBe(2);
+    expect((parseJson(refused).error as { code: string }).code).toBe("USER_DECLINED");
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+
+    const preview = await run(
+      ["list", "add", "Preview", "--confirm", "--dry-run", "--json"],
+      server,
+    );
+    expect(preview.code).toBe(0);
+    const payload = parseJson(preview);
+    expect(payload.uploaded).toBe(false);
+    expect(server.gets).toBeGreaterThan(0);
+    expect(server.puts).toBe(0);
+    expect(server.db().lists.some((list) => list.name === "Preview")).toBe(false);
+  });
+
+  it("rejects duplicate names and unknown groups", async () => {
+    const server = serverWithTasks();
+
+    const duplicate = await run(["list", "add", "work", "--confirm", "--json"], server);
+    expect(duplicate.code).toBe(2);
+    const error = parseJson(duplicate).error as { code: string; message: string };
+    expect(error.code).toBe("INVALID_INPUT");
+    expect(error.message).toContain(WORK_LIST_ID);
+
+    const missingGroup = await run(
+      ["list", "add", "Projects", "--group", "group_missing", "--confirm", "--json"],
+      server,
+    );
+    expect(missingGroup.code).toBe(2);
+    expect((parseJson(missingGroup).error as { code: string }).code).toBe("NOT_FOUND");
+    expect(server.puts).toBe(0);
   });
 });
 

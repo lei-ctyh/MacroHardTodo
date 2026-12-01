@@ -12,6 +12,7 @@ import {
   TOOL_NAMES,
   invokeTool,
   parseToolResult,
+  type McpDeps,
   type ToolEnvelope,
 } from "../src/mcp-tools";
 import { seedDb, WORK_LIST_ID } from "./helpers";
@@ -121,10 +122,12 @@ async function call(
   args: unknown,
   server: FakeServer,
   env: Record<string, string | undefined> = ENV,
+  extra: Partial<McpDeps> = {},
 ): Promise<{ envelope: ToolEnvelope; isError: boolean }> {
   const result = await invokeTool(name, args, {
     env,
     transport: server.transport(),
+    ...extra,
   });
   return {
     envelope: parseToolResult(result),
@@ -175,6 +178,8 @@ describe("tool matrix", () => {
     expect(TOOL_NAMES).toEqual([
       "todo_list_lists",
       "todo_list_groups",
+      "todo_create_list",
+      "todo_create_group",
       "todo_list_tasks",
       "todo_get_task",
       "todo_create_task",
@@ -461,6 +466,164 @@ describe("write tools", () => {
   });
 });
 
+describe("list and group creation tools", () => {
+  it("creates a list after the user accepts the confirmation", async () => {
+    const server = serverWithTasks();
+    const before = server.db();
+    const prompts: string[] = [];
+
+    const result = await call(
+      "todo_create_list",
+      { name: "  Personal  " },
+      server,
+      ENV,
+      {
+        requestConfirmation: async (message) => {
+          prompts.push(message);
+          return true;
+        },
+      },
+    );
+    expectOk(result);
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("Personal");
+    expect(result.envelope.uploaded).toBe(true);
+    const list = result.envelope.data as {
+      id: string;
+      name: string;
+      order: number;
+      updatedBy: string;
+    };
+    expect(list.name).toBe("Personal");
+    expect(list.order).toBe(2);
+    expect(list.updatedBy).toBe("agent:test");
+    expect(result.envelope.changes[0].action).toBe("list.create");
+
+    const after = server.db();
+    expect(after.lists.some((entry) => entry.id === list.id)).toBe(true);
+    expect(after.settings).toEqual(before.settings);
+    expect(after.deviceId).toBe(before.deviceId);
+    expect(server.puts).toBe(1);
+  });
+
+  it("creates a group and a list inside it", async () => {
+    const server = serverWithTasks();
+    const group = await call("todo_create_group", { name: "Home" }, server, ENV, {
+      requestConfirmation: async () => true,
+    });
+    expectOk(group);
+    expect(group.envelope.changes[0].action).toBe("group.create");
+    const groupId = (group.envelope.data as { id: string }).id;
+
+    const list = await call(
+      "todo_create_list",
+      { name: "Chores", groupId },
+      server,
+      ENV,
+      { requestConfirmation: async (message) => message.includes(groupId) },
+    );
+    expectOk(list);
+    expect(list.envelope.data).toEqual(expect.objectContaining({ groupId }));
+  });
+
+  it("declines without any network call", async () => {
+    const server = serverWithTasks();
+    const before = server.db().lists.length;
+
+    const result = await call(
+      "todo_create_list",
+      { name: "Personal" },
+      server,
+      ENV,
+      { requestConfirmation: async () => false },
+    );
+    expectErrorCode(result, "USER_DECLINED");
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+    expect(server.db().lists).toHaveLength(before);
+  });
+
+  it("maps a cancellation to USER_DECLINED too", async () => {
+    const server = serverWithTasks();
+    const result = await call(
+      "todo_create_group",
+      { name: "Home" },
+      server,
+      ENV,
+      { requestConfirmation: async () => false },
+    );
+    expectErrorCode(result, "USER_DECLINED");
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+    expect(server.db().groups).toEqual([]);
+  });
+
+  it("maps elicitation failures to CONFIRMATION_UNSUPPORTED without writing", async () => {
+    const server = serverWithTasks();
+
+    const thrown = await call(
+      "todo_create_list",
+      { name: "Personal" },
+      server,
+      ENV,
+      {
+        requestConfirmation: async () => {
+          throw new Error("client does not support elicitation");
+        },
+      },
+    );
+    expectErrorCode(thrown, "CONFIRMATION_UNSUPPORTED");
+
+    const unsupported = await call("todo_create_group", { name: "Home" }, server);
+    expectErrorCode(unsupported, "CONFIRMATION_UNSUPPORTED");
+
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+  });
+
+  it("validates arguments before asking the user", async () => {
+    const server = serverWithTasks();
+    let asked = 0;
+    const result = await call(
+      "todo_create_list",
+      { name: "" },
+      server,
+      ENV,
+      {
+        requestConfirmation: async () => {
+          asked += 1;
+          return true;
+        },
+      },
+    );
+    expectErrorCode(result, "INVALID_INPUT");
+    expect(asked).toBe(0);
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+  });
+
+  it("rejects duplicate names and unknown groups without uploading", async () => {
+    const server = serverWithTasks();
+    const confirm = { requestConfirmation: async () => true };
+
+    const duplicate = await call("todo_create_list", { name: "work" }, server, ENV, confirm);
+    expectErrorCode(duplicate, "INVALID_INPUT");
+    expect(duplicate.envelope.ok === false && duplicate.envelope.error.message).toContain(
+      WORK_LIST_ID,
+    );
+
+    const missingGroup = await call(
+      "todo_create_list",
+      { name: "Projects", groupId: "group_missing" },
+      server,
+      ENV,
+      confirm,
+    );
+    expectErrorCode(missingGroup, "NOT_FOUND");
+    expect(server.puts).toBe(0);
+  });
+});
+
 describe("reminder tools", () => {
   const ASIA_SHANGHAI_9AM = Date.UTC(2030, 11, 2, 1, 0, 0);
 
@@ -566,6 +729,8 @@ describe("missing configuration", () => {
     const argsByName: Record<string, unknown> = {
       todo_list_lists: {},
       todo_list_groups: {},
+      todo_create_list: { name: "Work" },
+      todo_create_group: { name: "Home" },
       todo_list_tasks: {},
       todo_get_task: { id: "task_x" },
       todo_create_task: { title: "Hi" },

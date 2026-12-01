@@ -18,6 +18,8 @@ const OPTIONS = {
   overdue: { type: "boolean" },
   completed: { type: "boolean" },
   list: { type: "string" },
+  group: { type: "string" },
+  confirm: { type: "boolean" },
   search: { type: "string" },
   due: { type: "string" },
   time: { type: "string" },
@@ -44,6 +46,8 @@ export interface CliFlags {
   overdue: boolean;
   completed: boolean;
   list: string | undefined;
+  group: string | undefined;
+  confirm: boolean;
   search: string | undefined;
   due: string | undefined;
   time: string | undefined;
@@ -78,6 +82,8 @@ interface ParsedValues {
   overdue?: boolean;
   completed?: boolean;
   list?: string;
+  group?: string;
+  confirm?: boolean;
   search?: string;
   due?: string;
   time?: string;
@@ -128,6 +134,8 @@ export function parseCliArgs(argv: string[]): ParsedCli {
       overdue: values.overdue === true,
       completed: values.completed === true,
       list: values.list,
+      group: values.group,
+      confirm: values.confirm === true,
       search: values.search,
       due: values.due,
       time: values.time,

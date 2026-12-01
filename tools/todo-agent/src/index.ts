@@ -33,6 +33,8 @@ export { fetchRemote, type RemoteDocument } from "./remote";
 export {
   addStep,
   completeTask,
+  createGroup,
+  createList,
   createTask,
   deleteStep,
   deleteTask,
@@ -46,6 +48,8 @@ export {
   updateStep,
   updateTask,
   type ChangeSummary,
+  type CreateGroupInput,
+  type CreateListInput,
   type CreateTaskInput,
   type MutationOutcome,
   type OperationResult,

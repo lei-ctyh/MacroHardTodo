@@ -14,6 +14,8 @@ export type BridgeErrorCode =
   | "CONFLICT"
   | "NOT_FOUND"
   | "INVALID_INPUT"
+  | "USER_DECLINED"
+  | "CONFIRMATION_UNSUPPORTED"
   | "INTERNAL";
 
 /**
@@ -63,6 +65,8 @@ const EXIT_CODES: Record<BridgeErrorCode, number> = {
   CONFIG_MISSING: 2,
   INVALID_INPUT: 2,
   NOT_FOUND: 2,
+  USER_DECLINED: 2,
+  CONFIRMATION_UNSUPPORTED: 2,
   CONFLICT: 3,
   REMOTE_INVALID: 4,
   REMOTE_NOT_FOUND: 4,

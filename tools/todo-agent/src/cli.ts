@@ -33,6 +33,8 @@ import { BridgeError, isBridgeError, toBridgeError } from "./errors";
 import {
   addStep,
   completeTask,
+  createGroup,
+  createList,
   createTask,
   deleteStep,
   deleteTask,
@@ -100,6 +102,8 @@ const COMMANDS = new Set([
   "step",
   "move",
   "delete",
+  "list",
+  "group",
 ]);
 
 const HELP_TEXT = `todo — maintain MacroHard Todo tasks through WebDAV.
@@ -139,6 +143,8 @@ Write commands:
   todo step delete <taskId> <stepId>
   todo move <id> --list <id>
   todo delete <id> --yes
+  todo list add <name> [--group <id>] --confirm
+  todo group add <name> --confirm
 
 Examples:
   todo lists --json
@@ -155,6 +161,8 @@ Examples:
   todo step toggle task_abc step_xyz
   todo move task_abc --list list_work
   todo delete task_abc --yes
+  todo list add "Work" --confirm
+  todo group add "Home" --confirm
   todo add "Preview" --dry-run
 
 Notes:
@@ -164,6 +172,8 @@ Notes:
   - --remind-in accepts 30m, 2h or 1d; --no-remind clears a reminder.
   - Reminders under 20 minutes and disabled reminders return warnings.
   - Deleting is a tombstone and requires --yes.
+  - Creating a list or group requires --confirm. Ask the user first: this is a
+    policy gate, not proof that a human approved.
   - Use --json for machine-readable output; every error has a stable code.
 
 Exit codes: 0 ok, 1 unexpected, 2 usage/config/not-found, 3 conflict,
@@ -734,6 +744,70 @@ async function runDelete(
   );
 }
 
+async function runStructure(
+  ctx: CommandContext,
+  args: string[],
+  kind: "list" | "group",
+): Promise<CommandSuccess<TaskList | TaskGroup>> {
+  const sub = args[0];
+  if (sub !== "add") {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      sub
+        ? `Unknown ${kind} subcommand "${sub}". Use ${kind} add <name>.`
+        : `Missing ${kind} subcommand. Use todo ${kind} add <name>.`,
+    );
+  }
+
+  const name = args.slice(1).join(" ").trim();
+  if (!name) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      `Missing ${kind} name. Usage: todo ${kind} add <name> --confirm.`,
+    );
+  }
+
+  if (!ctx.flags.confirm) {
+    throw new BridgeError(
+      "USER_DECLINED",
+      `Refusing to create ${kind} "${name}" without --confirm. Ask the user to confirm first, then re-run with --confirm.`,
+    );
+  }
+
+  const groupId = kind === "list" ? ctx.flags.group : undefined;
+
+  if (kind === "group") {
+    return withMutation(
+      ctx,
+      (db) => createGroup(db, { name }, ctx.config.agentId),
+      (group) => ({
+        message: describeWrite(
+          ctx,
+          `Created group "${group.name}" (${group.id}).`,
+          `would create group "${group.name}" (${group.id})`,
+        ),
+        human: `${ctx.dryRun ? "Would create" : "Created"} group "${group.name}" (${group.id}).`,
+      }),
+    );
+  }
+
+  return withMutation(
+    ctx,
+    (db) => createList(db, { name, groupId }, ctx.config.agentId),
+    (list) => {
+      const where = list.groupId ? ` in group ${list.groupId}` : "";
+      return {
+        message: describeWrite(
+          ctx,
+          `Created list "${list.name}" (${list.id})${where}.`,
+          `would create list "${list.name}" (${list.id})${where}`,
+        ),
+        human: `${ctx.dryRun ? "Would create" : "Created"} list "${list.name}" (${list.id})${where}.`,
+      };
+    },
+  );
+}
+
 async function execute(
   command: string,
   parsed: ParsedCli,
@@ -772,6 +846,10 @@ async function execute(
       return runMove(ctx, parsed.args);
     case "delete":
       return runDelete(ctx, parsed.args);
+    case "list":
+      return runStructure(ctx, parsed.args, "list");
+    case "group":
+      return runStructure(ctx, parsed.args, "group");
     default:
       throw new BridgeError(
         "INVALID_INPUT",
@@ -795,7 +873,13 @@ function normaliseError(error: unknown): BridgeError {
  */
 function errorMessage(error: BridgeError): string {
   if (error.code !== "NOT_FOUND") return error.message;
-  if (/Run todo (tasks|lists) --json/.test(error.message)) return error.message;
+  if (/Run todo (tasks|lists|groups) --json/.test(error.message)) return error.message;
+  if (/Group "/.test(error.message)) {
+    return `${error.message} Run todo groups --json to find valid group ids.`;
+  }
+  if (/List "/.test(error.message)) {
+    return `${error.message} Run todo lists --json to find valid list ids.`;
+  }
   return `${error.message} Run todo tasks --json to find valid ids.`;
 }
 

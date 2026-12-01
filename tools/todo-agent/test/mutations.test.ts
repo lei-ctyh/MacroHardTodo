@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   addStep,
   completeTask,
+  createGroup,
+  createList,
   createTask,
   deleteStep,
   deleteTask,
@@ -364,6 +366,89 @@ describe("task mutations", () => {
       () => moveTask(created.db, created.result.id, "list_missing", AGENT_ID),
       "NOT_FOUND",
     );
+  });
+});
+
+describe("list and group creation", () => {
+  it("creates a list with the next order and agent attribution", () => {
+    const db = seedDb();
+    const created = createList(db, { name: "  Personal  " }, AGENT_ID);
+
+    expect(created.result.name).toBe("Personal");
+    expect(created.result.order).toBe(2);
+    expect(created.result.id).toMatch(/^list_/);
+    expect(created.result.updatedBy).toBe(AGENT_ID);
+    expect(created.result.createdAt).toBe(created.result.updatedAt);
+    expect(created.summary.action).toBe("list.create");
+    expect(listLists(created.db).result.map((list) => list.name)).toEqual([
+      "任务",
+      "Work",
+      "Personal",
+    ]);
+    expectPreserved(db, created.db);
+  });
+
+  it("creates a list inside an active group", () => {
+    const db = seedDb();
+    const group = createGroup(db, { name: "Home" }, AGENT_ID);
+    expect(group.result.name).toBe("Home");
+    expect(group.result.order).toBe(0);
+    expect(group.result.updatedBy).toBe(AGENT_ID);
+    expect(group.summary.action).toBe("group.create");
+
+    const list = createList(group.db, { name: "Chores", groupId: group.result.id }, AGENT_ID);
+    expect(list.result.groupId).toBe(group.result.id);
+    expect(listGroups(list.db).result.map((entry) => entry.id)).toEqual([group.result.id]);
+    expectPreserved(db, list.db);
+  });
+
+  it("rejects duplicates case-insensitively with the existing id", () => {
+    const db = seedDb();
+    const error = expectCode(() => createList(db, { name: " work " }, AGENT_ID), "INVALID_INPUT");
+    expect(error.message).toContain(WORK_LIST_ID);
+
+    const group = createGroup(db, { name: "Home" }, AGENT_ID);
+    const groupError = expectCode(
+      () => createGroup(group.db, { name: "HOME" }, AGENT_ID),
+      "INVALID_INPUT",
+    );
+    expect(groupError.message).toContain(group.result.id);
+  });
+
+  it("rejects empty, too-long and unknown-group input", () => {
+    const db = seedDb();
+    expectCode(() => createList(db, { name: "   " }, AGENT_ID), "INVALID_INPUT");
+    expectCode(() => createGroup(db, { name: "" }, AGENT_ID), "INVALID_INPUT");
+    expectCode(
+      () => createList(db, { name: "x".repeat(101) }, AGENT_ID),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () => createGroup(db, { name: "y".repeat(101) }, AGENT_ID),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () => createList(db, { name: "Projects", groupId: "group_missing" }, AGENT_ID),
+      "NOT_FOUND",
+    );
+    expectCode(
+      () => createList(db, { name: "Projects", groupId: "  " }, AGENT_ID),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("does not count tombstoned entities as duplicates and ignores their order", () => {
+    const db = seedDb();
+    const tombstoned: DB = {
+      ...db,
+      lists: db.lists.map((list) =>
+        list.id === WORK_LIST_ID ? { ...list, order: 99, deletedAt: 1 } : list,
+      ),
+    };
+    const created = createList(tombstoned, { name: "Work" }, AGENT_ID);
+    expect(created.result.name).toBe("Work");
+    expect(created.result.order).toBe(1);
+    expect(created.db.lists).toHaveLength(3);
   });
 });
 

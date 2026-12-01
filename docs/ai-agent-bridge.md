@@ -246,6 +246,22 @@ todo delete <taskId> --yes      # 写入 deletedAt 墓碑
 
 删除是软删除（墓碑），会参与合并；不会硬删除远端记录。
 
+**创建列表与分组**
+
+```bash
+todo list add "工作" --confirm
+todo list add "家务" --group group_home --confirm
+todo group add "家庭" --confirm
+todo list add "预览" --confirm --dry-run --json   # 只预览，不上传
+```
+
+- 名称会被 trim，不能为空，最长 100 个字符。
+- 列表/分组名称在未删除的同类实体中必须唯一（不区分大小写）；重复会返回 `INVALID_INPUT`，消息中包含已存在实体的 id。
+- `--group <id>` 必须指向一个未删除的分组，否则返回 `NOT_FOUND`。
+- 新实体的 `order` 为当前最大 `order + 1`，`updatedBy` 写入 Agent 标识。
+- **必须先征得用户同意**：没有 `--confirm` 时命令以退出码 `2` 失败（`USER_DECLINED`），不会发起任何网络请求。`--confirm` 只是策略门槛，CLI 无法证明是人类批准；Agent 必须先向用户说明要创建什么并等待同意。`--dry-run` 同样需要 `--confirm`。
+- 本版本不支持列表/分组重命名或删除，也不支持把已有列表移动到分组。
+
 ### 5.3 全局参数
 
 | 参数 | 作用 |
@@ -293,7 +309,7 @@ todo add "预览任务" --due tomorrow --dry-run --json
 |---|---|
 | `0` | 成功 |
 | `1` | 未预期错误（`INTERNAL`） |
-| `2` | 用法/配置/参数/未找到（`CONFIG_MISSING`、`INVALID_INPUT`、`NOT_FOUND`） |
+| `2` | 用法/配置/参数/未找到（`CONFIG_MISSING`、`INVALID_INPUT`、`NOT_FOUND`、`USER_DECLINED`、`CONFIRMATION_UNSUPPORTED`） |
 | `3` | 写入冲突（`CONFLICT`） |
 | `4` | 远端非法或加密（`REMOTE_INVALID`、`REMOTE_NOT_FOUND`、`ENCRYPTED_OR_INVALID_REMOTE`） |
 | `5` | 认证或网络错误（`AUTH_FAILED`、`NETWORK_ERROR`） |
@@ -348,6 +364,8 @@ claude mcp add macrohard-todo \
 |---|---|
 | `todo_list_lists` | 无 |
 | `todo_list_groups` | 无 |
+| `todo_create_list` | `name`、`groupId?`（创建前通过 elicitation 让用户确认） |
+| `todo_create_group` | `name`（创建前通过 elicitation 让用户确认） |
 | `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`（默认 `all`，仅未完成）、`listId?`、`search?` |
 | `todo_get_task` | `id` |
 | `todo_create_task` | `title`、`listId?`、`notes?`、`dueDate?`、`dueTime?`、`importance?: "normal" \| "high"`、`myDay?: boolean \| "YYYY-MM-DD"`、`steps?: string[]`、`reminderAt?: string \| number`、`reminderInMinutes?: number`、`timeZone?: string` |
@@ -362,6 +380,14 @@ claude mcp add macrohard-todo \
 
 `todo_delete_task` 必须显式传 `confirm: true`，否则返回 `INVALID_INPUT` 且不写入。
 
+`todo_create_list` / `todo_create_group` 在读取远端之前先调用 MCP `elicitation/create` 表单，要求用户在客户端里确认。只有用户选择接受并勾选 `confirm` 时才创建：
+
+- 用户拒绝或取消 → `USER_DECLINED`，不会发起任何 WebDAV 请求。
+- 客户端不支持 elicitation 或调用失败 → `CONFIRMATION_UNSUPPORTED`，同样不会创建或请求远端。
+- 名称规则与 CLI 相同：trim、非空、≤100 字符、未删除实体中不区分大小写唯一；未知 `groupId` 返回 `NOT_FOUND`。错误消息会带上已存在实体的 id。
+
+因此 Claude Code（stdio）和支持 elicitation 的 HTTP 客户端会自动弹出确认；不支持 elicitation 的客户端无法通过 MCP 创建列表/分组，只能在 App 中创建，桥接不会退回“静默创建”。
+
 提醒字段与 CLI 相同：`reminderAt` 接受带偏移的 ISO、epoch 毫秒或 `YYYY-MM-DD HH:mm`（墙钟时间需要 `timeZone` 或 `TODO_TIMEZONE`）；`reminderInMinutes` 为相对分钟数；`clearReminder: true` 清除提醒。成功信封在需要时带 `warnings: string[]`。
 
 ### 6.3 HTTP 模式（云端 Agent）
@@ -372,8 +398,9 @@ export TODO_HTTP_PORT=8787
 node tools/todo-agent/dist/mcp.js --http
 ```
 
-- 默认绑定 `127.0.0.1:8787`，只接受 `POST`。
+- 默认绑定 `127.0.0.1:8787`，支持 `POST`、`GET`、`DELETE`。
 - 所有请求必须带 `Authorization: Bearer $TODO_MCP_TOKEN`，缺失或错误返回 `401`。
+- **有状态会话**：初始化请求（`initialize`，无 `Mcp-Session-Id`）会创建会话，响应头返回 `Mcp-Session-Id`；后续请求必须带上该头，未知/过期会话返回 `404`。这里保留双向 SSE，因此服务端可以在工具调用中途发送 `elicitation/create`，HTTP 客户端也能确认创建列表/分组。
 - 无 TLS。远程访问请放在反向代理/VPN 之后，由代理负责 TLS 与额外鉴权；绑定回环地址时，代理必须与桥接在同一台机器。
 - 停服：`Ctrl+C`。
 
@@ -428,11 +455,12 @@ node /opt/macrohard-todo/tools/todo-agent/dist/cli.js tasks --overdue --json
 1. **先读后写**：每次修改前先运行 `todo tasks --json`（或 MCP `todo_list_tasks`）确认任务 id、标题和当前字段；创建前先 `todo lists --json` 确认列表 id。
 2. **禁止直接编辑 JSON**：只能通过 CLI/MCP 写入。不要修改本地 `todo-data.json`，也不要手工改远端 `data.json`。
 3. **删除前必须确认**：先向用户说明将删除哪个任务，得到同意后再用 `--yes` 或 `confirm: true`。
-4. **不要碰用户正在编辑的任务**：合并是实体级 last-writer-wins，同一任务并发编辑可能丢失字段。Bulk 操作请拆小、按任务逐个提交。
-5. **不要修改设置**：桥接保证不改 `settings`、`deviceId`、`lastSyncAt`，Agent 也不要尝试修改它们。
-6. **提醒要带时区并预留 20–30 分钟**：可以设置 `reminderAt`。墙钟时间（`YYYY-MM-DD HH:mm`）必须带 `--timezone` 或 `TODO_TIMEZONE`；ISO 带偏移和相对时长无需时区。手机端要先同步才会调度本地通知；提醒距离现在**不足 20 分钟**时会收到 `warnings`（建议预留 20–30 分钟），请把这些警告如实转告用户。
-7. **遇到 `CONFIG_MISSING` 直接告诉用户**：把原文提示转述给用户，指引其在 **设置 → WebDAV 多端同步** 启用并配置。
-8. **回报变更摘要**：使用返回信封中的 `changes` 与 `message`，告诉用户改了哪些任务、是否已上传。
+4. **创建列表/分组前必须确认**：MCP 会通过 elicitation 自动询问；CLI 必须先向用户说明要创建的名称（以及所属分组），得到同意后才能加 `--confirm`。没有 `--confirm` 会被拒绝且不发起网络请求。
+5. **不要碰用户正在编辑的任务**：合并是实体级 last-writer-wins，同一任务并发编辑可能丢失字段。Bulk 操作请拆小、按任务逐个提交。
+6. **不要修改设置**：桥接保证不改 `settings`、`deviceId`、`lastSyncAt`，Agent 也不要尝试修改它们。
+7. **提醒要带时区并预留 20–30 分钟**：可以设置 `reminderAt`。墙钟时间（`YYYY-MM-DD HH:mm`）必须带 `--timezone` 或 `TODO_TIMEZONE`；ISO 带偏移和相对时长无需时区。手机端要先同步才会调度本地通知；提醒距离现在**不足 20 分钟**时会收到 `warnings`（建议预留 20–30 分钟），请把这些警告如实转告用户。
+8. **遇到 `CONFIG_MISSING` 直接告诉用户**：把原文提示转述给用户，指引其在 **设置 → WebDAV 多端同步** 启用并配置。
+9. **回报变更摘要**：使用返回信封中的 `changes` 与 `message`，告诉用户改了哪些任务、是否已上传。
 
 ---
 
@@ -454,8 +482,8 @@ node /opt/macrohard-todo/tools/todo-agent/dist/cli.js tasks --overdue --json
   - 桌面端：每 60 秒检查，`lastSyncAt` 超过 5 分钟才同步（约 5 分钟）。
   - 手机端前台：超过 60 秒会同步；后台任务约 15 分钟（由系统调度，不保证）。
   - 没有即时推送；Agent 写入后，手机/PC 需要各自完成一次同步。
-- **不提供**：附件、列表/分组创建或重命名、主题、Microsoft Graph、端到端加密、字段级合并。
-- **任务操作仅限**：读取列表/分组/任务，创建/更新/完成/删除任务，设置「我的一天」，设置/清除提醒，步骤增删改，移动任务。
+- **不提供**：附件、列表/分组重命名或删除、列表在分组间移动、主题、Microsoft Graph、端到端加密、字段级合并。
+- **任务与结构操作**：读取列表/分组/任务，创建/更新/完成/删除任务，创建列表（可放入分组）/分组（需确认），设置「我的一天」，设置/清除提醒，步骤增删改，移动任务。
 - **提醒调度依赖同步**：桥接只写入 `reminderAt`；桌面/手机同步后由 App 按本机通知设置调度。提醒距离现在不足 20 分钟或 App 关闭提醒时会返回 `warnings`，不保证准时。
 - 删除是墓碑，保留一段时间后由合并逻辑清理。
 - 完成重复任务会自动创建下一次实例（与 App 行为一致）。
@@ -474,7 +502,9 @@ node /opt/macrohard-todo/tools/todo-agent/dist/cli.js tasks --overdue --json
 | `ENCRYPTED_OR_INVALID_REMOTE` | 4 | 远端是旧的加密文档或损坏的 JSON | 当前版本不支持加密且 UI 不提供加密开关；让 App 重新同步一次明文文档，或核对 URL 是否指向正确的 `data.json` |
 | `CONFLICT` | 3 | 两次 412，其他客户端同时写入 | 重新读取后重试；拆小写入频率 |
 | `NOT_FOUND` | 2 | 任务/列表/步骤 id 不存在或已删除 | `todo tasks --json`、`todo lists --json` 重新获取 id |
-| `INVALID_INPUT` | 2 | 参数错误、缺标题、删除未确认、日期/时间/提醒格式错误、提醒已过去、墙钟提醒缺少时区 | 按提示修正；日期用 `today`/`tomorrow`/`YYYY-MM-DD`，时间用 `HH:mm`；提醒用 ISO 带偏移、epoch 毫秒、`YYYY-MM-DD HH:mm` + `--timezone`，或 `--remind-in 30m` |
+| `INVALID_INPUT` | 2 | 参数错误、缺标题、删除未确认、日期/时间/提醒格式错误、提醒已过去、墙钟提醒缺少时区、列表/分组重名或名称非法 | 按提示修正；日期用 `today`/`tomorrow`/`YYYY-MM-DD`，时间用 `HH:mm`；提醒用 ISO 带偏移、epoch 毫秒、`YYYY-MM-DD HH:mm` + `--timezone`，或 `--remind-in 30m` |
+| `USER_DECLINED` | 2 | 用户拒绝/取消了创建，或 CLI 缺少 `--confirm` | 先询问用户；MCP 会弹 elicitation，CLI 经用户同意后加 `--confirm`。不会发起或写入任何数据 |
+| `CONFIRMATION_UNSUPPORTED` | 2 | MCP 客户端不支持 elicitation，无法获得用户确认 | 换用支持 elicitation 的客户端（Claude Code stdio），或在 App 中手动创建列表/分组 |
 | `INTERNAL` | 1 | 未预期错误 | 保留完整错误信息并检查桥接日志 |
 | `UNAUTHORIZED` | HTTP 401 | HTTP MCP 缺少/错误 Bearer Token | 设置 `TODO_MCP_TOKEN` 并在请求头带 `Authorization: Bearer <token>` |
 
