@@ -46,3 +46,4 @@
 | [Internationalization (i18n)](./i18n.md) | EN/ZH dictionary contract, OS locale detection, tray & mobile rules | Filled |
 | [Notifications & App Badge](./notifications.md) | Reminder scheduling, badge modes, dev-mode toast limits, taskbar overlay rendering | Filled |
 | [Background Assets Pipeline](./backgrounds.md) | SVG preset sources, mobile WebP exports, tone-based contrast rules | Filled |
+| [Mobile Builds](./mobile-builds.md) | Dev client/release builds, HTTPS tunnel, icons, free iOS signing | Filled |
