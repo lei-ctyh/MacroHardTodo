@@ -26,6 +26,7 @@ const jsonTargets = [
   "apps/desktop/package.json",
   "apps/desktop/src-tauri/tauri.conf.json",
   "apps/mobile/package.json",
+  "apps/agent-bridge/package.json",
 ];
 
 for (const rel of jsonTargets) {

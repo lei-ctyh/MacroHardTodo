@@ -42,7 +42,10 @@ describe("background presets", () => {
 
   it("ships a landscape SVG source for desktop", () => {
     for (const preset of THEME_PRESETS) {
-      expectVectorSource(assetPath(`${preset.id}.svg`), "0 0 1920 1200");
+      expectVectorSource(
+        assetPath("desktop", `${preset.id}.svg`),
+        "0 0 1920 1200",
+      );
     }
   });
 
