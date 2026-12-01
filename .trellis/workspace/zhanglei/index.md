@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 16
-- **Last Active**: 2026-11-30
+- **Total Sessions**: 17
+- **Last Active**: 2026-12-01
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~432 | Active |
+| `journal-1.md` | ~462 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 17 | 2026-12-01 | Mobile Development Build migration (Phase 3.1) | `6ebb7f2`, `abc6b73`, `f98a19d`, `6526b0c`, `3c48359`, `c54e829`, `375aaaf`, `3bfcd87`, `b768acb` | `master` |
 | 16 | 2026-11-30 | Group drag sorting on desktop and mobile | `f448427`, `0b39690`, `4180ba8` | `master` |
 | 15 | 2026-11-30 | Portrait background presets for mobile | `fad8f51`, `dd1a65c` | `master` |
 | 14 | 2026-11-30 | Background presets switched from photos to vector SVG artwork | `265ca9f`, `7e0543c` | `master` |

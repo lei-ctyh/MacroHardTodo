@@ -430,3 +430,33 @@ Added drag-to-reorder for task groups. Core gained moveGroupId plus a reorderGro
 ### Status
 
 [OK] **Completed**
+
+
+## Session 17: Mobile Development Build migration (Phase 3.1)
+<!-- trellis-session: v=2 fp=c3ed99a8546bd2a6 -->
+
+**Date**: 2026-12-01
+**Task**: Mobile Development Build migration (Phase 3.1)
+**Branch**: `master`
+
+### Summary
+
+Moved the Expo app to a Development Build pipeline without a paid Apple account or Mac. Added expo-dev-client, CNG prebuild, and manual GitHub Actions workflows for Android debug/release APKs and unsigned iOS dev/release IPAs; documented free-account signing (SideStore/Sideloadly, 7 days). Verified the iOS dev client on device through Expo's HTTPS tunnel, then removed the FRP helper and the temporary ATS override. Added generated app icon/adaptive/splash assets (opaque 1024 icon, blue check) and a mobile-builds spec. 117 tests pass; mobile typecheck clean.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6ebb7f2` | feat(mobile): add dev client and native build workflow |
+| `abc6b73` | fix(ci): pick the app scheme and allow platform-scoped mobile builds |
+| `f98a19d` | docs(mobile): add dev client build and free-signing guide |
+| `6526b0c` | feat(mobile): dev-client Metro over FRP and dev HTTP exceptions |
+| `3c48359` | fix(mobile): cover web content in the dev ATS exception |
+| `c54e829` | feat(mobile): add standalone release build workflow |
+| `375aaaf` | feat(mobile): add app icon and splash assets |
+| `3bfcd87` | refactor(mobile): drop FRP helper and dev ATS exception |
+| `b768acb` | docs(spec): document mobile dev and release builds |
+
+### Status
+
+[OK] **Completed**
