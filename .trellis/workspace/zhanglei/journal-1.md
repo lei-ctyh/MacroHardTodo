@@ -460,3 +460,31 @@ Moved the Expo app to a Development Build pipeline without a paid Apple account 
 ### Status
 
 [OK] **Completed**
+
+
+## Session 18: Mobile background sync (Phase 3.2)
+<!-- trellis-session: v=2 fp=6ce63ff712200b1e -->
+
+**Date**: 2026-12-01
+**Task**: Mobile background sync (Phase 3.2)
+**Branch**: `master`
+
+### Summary
+
+Added automatic WebDAV background sync via expo-background-task. The headless task initializes the store, skips when WebDAV is missing or a sync is running, and calls syncNow; registration follows the WebDAV settings. Fixed headless cold-start definition with an apps/mobile/index.js entry and made syncNow re-entrancy safe. iOS registration was verified on device (status available, registered true); iOS execution is opportunistic, Android uses WorkManager (~15 min). Removed the unreliable dev-only test trigger. Rebuilt the iOS dev client and release IPAs with UIBackgroundModes/processing and the background task identifier; 118 tests and mobile typecheck pass.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ecf6e98` | feat(mobile): sync in the background via expo-background-task |
+| `a8a218f` | fix(mobile): define the background task at bundle load and guard syncNow |
+| `5b56af0` | test(mobile): add a dev-only background sync trigger |
+| `bc9839d` | test(mobile): report background task status in the dev trigger |
+| `5beacbe` | docs(mobile): clarify the iOS background test trigger limitation |
+| `dd79624` | chore(mobile): remove the dev-only background sync trigger |
+| `07e35cc` | docs(spec): document the background sync contract |
+
+### Status
+
+[OK] **Completed**
