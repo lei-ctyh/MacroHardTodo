@@ -1,7 +1,7 @@
 <div align="center">
   <img src="packages/assets/logo.png" alt="MacroHard Todo" width="84" height="84" />
   <h1>MacroHard Todo</h1>
-  <p><strong>本地优先、轻快克制的桌面待办软件</strong> — 贴近 Microsoft To Do 的使用习惯，但数据 100% 掌握在你自己手里。</p>
+  <p><strong>本地优先、轻快克制的跨端待办软件（桌面端 · 移动端 · AI Agent）</strong> — 贴近 Microsoft To Do 的使用习惯，但数据 100% 掌握在你自己手里。</p>
 
   <p>
     <a href="README.md">English</a> · <strong>简体中文</strong>
@@ -12,12 +12,39 @@
     <a href="https://github.com/lei-ctyh/MacroHardTodo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/lei-ctyh/MacroHardTodo/ci.yml?branch=master&style=flat-square&label=CI" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square" alt="Tauri v2" />
-    <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square" alt="React 18" />
+    <img src="https://img.shields.io/badge/Expo-SDK_58-000020?style=flat-square" alt="Expo SDK 58" />
+    <img src="https://img.shields.io/badge/AI_Bridge-CLI_%26_MCP-7c3aed?style=flat-square" alt="AI Bridge CLI & MCP" />
     <a href="https://linux.do/"><img src="https://img.shields.io/badge/Community-LINUX_DO-1c1c1e?style=flat-square" alt="LINUX DO" /></a>
   </p>
 </div>
 
-> 本项目为独立开源实现，与 Microsoft 无任何关联，不包含任何微软图标、图片或商标。应用图标与界面图标采用开源图标库 [Lucide](https://lucide.dev/)（ISC 许可），内置 14 张高清实景壁纸均源自 Openverse / Wikimedia Commons **CC0** 公共领域素材。
+> 本项目为独立开源实现，与 Microsoft 无任何关联，不包含任何微软图标、图片或商标。应用 Logo 与 14 套内置壁纸均为原创矢量 SVG 作品，界面线性图标采用开源图标库 [Lucide](https://lucide.dev/)（ISC 许可）。
+
+---
+
+## 演示截图
+
+### 桌面端（Windows · macOS · Linux）
+
+**「我的一天」与任务详情面板（浅色模式）**
+
+![桌面端我的一天与任务详情](docs/screenshots/desktop-myday-light.png)
+
+**「计划内」时间分组视图（深色模式）**
+
+![桌面端计划内深色模式](docs/screenshots/desktop-planned-dark.png)
+
+**软件内 AI Agent 接入引导（MCP & CLI）**
+
+![桌面端 AI Agent 接入弹窗](docs/screenshots/desktop-agent-bridge.png)
+
+<!--
+### 移动端（Android · iOS）
+<p align="center">
+  <img src="docs/screenshots/mobile-myday.png" alt="移动端我的一天" width="260" />
+  <img src="docs/screenshots/mobile-detail.png" alt="移动端任务详情" width="260" />
+</p>
+-->
 
 ---
 
@@ -25,58 +52,60 @@
 
 Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早已习惯了它清爽的「我的一天 / 计划内 / 列表分组 / 右侧详情」交互。
 
-但用得越久，越有种它被微软逐渐「边缘化」的感觉：更新节奏极其缓慢，大家呼声很高的日历视图等功能迟迟不见踪影，甚至连非微软邮箱下完全用不上的「标记的电子邮件」智能列表都删不掉、关不掉；再加上近期传出的关停与迁移变动，与其被动等待、提心吊胆，不如**求人不如求己——干脆自己手搓一个**。
+但用得越久，更新越缓慢，呼声很高的能力迟迟不见踪影，甚至连非微软邮箱下完全用不上的「标记的电子邮件」都关不掉；再加上服务变动的不确定性，与其被动等待，不如**自己手搓一个真正可控的版本**。
 
-**MacroHard Todo** 基于 **Tauri v2 + React + Rust** 构建，目标很纯粹：保留原版最顺手的日常体验，把长期痛点一个个补齐，并让数据彻底回到你自己手里：
+**MacroHard Todo** 采用 Monorepo 架构，基于 **Tauri v2 + React + Rust**（桌面端）、**Expo / React Native**（移动端）与 **Node CLI + MCP Server**（AI Agent 桥接）构建：
 
-- **本地优先**：所有任务、附件、头像与背景图默认保存在本机磁盘，断网秒开、无账号门槛，谁停服都不受影响。
-- **把控制权还给用户**：智能列表（重要 / 计划内 / 全部 / 已完成）想留就留、想藏就藏，没有删不掉的鸡肋入口；日历视图、专注计时、自然语言日期等呼声很高的能力也会持续迭代。
+- **本地优先**：任务、附件、头像与自定义壁纸全部存在本地，断网秒开、无账号门槛，不受任何云服务停服影响。
+- **桌面 + 手机 + AI 协同**：全端共享同一套纯 TypeScript 领域内核（`@macrohard-todo/core`），覆盖 Windows、macOS、Linux、Android、iOS，以及 Claude Code、Cursor、云端 Agent 等外部 AI 助手。
+- **自主可控同步**：支持任意 WebDAV 网盘（坚果云 / Nextcloud / 群晖等）实体级 LWW 合并同步与移动端后台定时同步。
 - **零门槛迁移**：内置 Microsoft Graph 设备码迁移向导，一键把原有微软 To Do 清单与任务迁到本地。
-- **自主可控同步**：支持任意 WebDAV 网盘（坚果云 / Nextcloud / 群晖等）多端合并同步，可选 **AES-256-GCM 端到端加密**。
 
 ---
 
 ## 下载与安装
 
-前往 [**GitHub Releases**](https://github.com/lei-ctyh/MacroHardTodo/releases) 下载对应平台产物：
+前往 [**GitHub Releases**](https://github.com/lei-ctyh/MacroHardTodo/releases) 直接下载桌面端与移动端安装包：
 
-| 平台 | 推荐安装包 | 备选产物 |
+| 平台 | 推荐安装包 | 备选产物 / 说明 |
 | --- | --- | --- |
 | **Windows (x64)** | `*_x64-setup.exe`（NSIS 中文安装向导，无需管理员权限） | `*_windows_x64_portable.zip`（免安装压缩包） |
 | **macOS (Apple Silicon)** | `*_aarch64.dmg` | — |
 | **macOS (Intel)** | `*_x64.dmg` | — |
 | **Linux (x64)** | `*.AppImage`（通用） | `*.deb`（Debian / Ubuntu） |
+| **Android** | `*_android.apk`（独立正式包） | 下载后直接安装（允许安装未知来源应用） |
+| **iOS** | `*_ios_unsigned.ipa`（未签名 IPA） | 使用 Sideloadly / AltStore 免费 Apple ID 7 天签名侧载 |
 
-> **系统安全拦截提示**：开源项目暂未购买商业代码签名证书。
+> **系统安全拦截与签名提示**：开源项目暂未购买商业代码签名证书。
 > - **Windows**：首次运行若弹出 SmartScreen「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。
 > - **macOS**：若提示「无法验证开发者」，请前往 **「系统设置 → 隐私与安全性」** 点击 **「仍要打开」**。
+> - **iOS / 移动端调试包**：Sideloadly 免费签名详细步骤、后台同步机制与 dev client 手动构建说明见 [**docs/mobile-dev-build.md**](docs/mobile-dev-build.md)。
 > - 所有正式版产物均由 GitHub Actions 公开源码自动构建，可在 Release 附件中查看 `SHA256SUMS.txt` 校验文件完整性。
 
 ---
 
 ## 核心功能
 
-### 任务与清单管理
-- **固定与自定义列表**：内置固定「任务」默认清单；支持无限自定义列表、列表分组（折叠/展开、拖拽跨组排序）、开头 emoji 自动作为图标展示。
+### 任务、清单与分组
+- **固定与自定义列表**：内置固定「任务」默认清单；支持无限自定义列表、可折叠列表分组（**桌面端与移动端均支持分组及列表拖拽排序**）、开头 emoji 自动作为图标展示。
 - **智能视图**：我的一天、重要、计划内（按已逾期 / 今天 / 明天 / 接下来 5 天 / 以后分组）、全部（按列表分组）、已完成（独立归档，可随时恢复）；支持在设置中逐项开关与空列表自动隐藏。
-- **任务完整属性**：标题、子步骤（勾选进度、支持将步骤「提升为任务」）、截止日期与时间、定时提醒（系统通知）、重要星标、重复规则（每天 / 工作日 / 每周 / 每月 / 每年 / 自定义间隔与截止日，逾期重复任务支持一键「跳转到当前任务」）、标签、本地附件与备注。
-- **高频交互**：完整任务右键菜单（添加到我的一天、重要、完成、快捷改期、移动到列表子菜单、删除）、列表拖拽排序、实时全局搜索（覆盖标题/备注/标签/步骤）、底部常驻快速添加栏。
-- **「我的一天」专属体验**：居中欢迎卡片 + 右侧可开合「建议」面板（按已逾期 / 今天 / 稍后 / 最近添加分组），从建议进入详情后关闭可无缝返回建议。
+- **任务完整属性**：子步骤（勾选进度、支持将步骤「提升为任务」）、截止日期与时间、本地通知提醒、应用图标角标模式（我的一天 / 今天及已逾期 / 关闭）、重要星标、重复规则（每天 / 工作日 / 每周 / 每月 / 每年 / 自定义间隔与截止日，逾期重复任务支持一键「跳转到当前任务」）、标签、本地附件与备注。
+- **高频交互**：完整任务右键菜单、拖拽排序、实时全局搜索、底部常驻快速添加栏、以及「我的一天」建议侧边面板；移动端配备滑动任务卡片与滚轮日期/时间/提醒/重复选择器。
 
-### 视觉与个性化
-- **浅色 / 深色 / 跟随系统**：暗色模式深度适配——纯色主题自动切换为沉稳深灰底 + 主题前景强调色；壁纸主题搭配深灰半透明磨砂胶囊与中性强调色。
-- **丰富主题背景**：每个列表与智能视图均支持独立配置 **14 套 CC0 高清实景壁纸** + **14 套渐变纯色主题** + 任意本地自定义图片（随 WebDAV 同步）。
-- **个人资料与偏好设置**：独立全屏设置页，支持自定义昵称/副标题/头像、任务添加位置与星标置顶、完成提示音、删除二次确认、每周起始日、自动清理旧已完成任务、开机自启与关闭最小化到托盘。
+### 主题、原创矢量壁纸与双语国际化
+- **浅色 / 深色 / 跟随系统**：桌面端与移动端均深度适配暗色模式。
+- **14 套原创矢量壁纸 + 14 套纯色主题**：每个列表与智能视图均支持独立配置 14 套双源原创矢量壁纸（桌面横屏矢量 SVG + 移动端竖屏 1800×3200 WebP）、14 套渐变纯色主题，或任意本地自定义图片（随 WebDAV 同步）。
+- **简体中文 / English 双语**：跨桌面端（含系统托盘与 Rust 提示）与移动端自动识别操作系统语言，支持在设置页实时无缝切换。
 
-### 数据安全与多端同步
-- **自动保存与本地备份**：自动保留最近 21 天每日快照，支持 JSON / CSV 导入导出。
-- **WebDAV 同步**：原生支持坚果云、Nextcloud、群晖等，按任务最后修改时间（`updatedAt` + 设备 ID 决胜）与删除墓碑合并，支持 `If-Match` 冲突重试、附件按需同步及可选 **AES-256-GCM + Argon2** 端到端加密。
-- **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码登录，支持多清单勾选预览、按 `sourceId` 去重重复运行，自动迁移列表、任务、步骤、日期、提醒、重要、重复与备注。
-- **AI Agent 桥接（CLI / MCP）**：通过独立桥接工具 `apps/agent-bridge`（`todo` CLI 与 `todo-mcp` MCP 服务器）经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；可在桌面端或移动端 **设置 → AI Agent 接入** 查看就绪状态并复制配置，完整指南见 [docs/ai-agent-bridge.md](docs/ai-agent-bridge.md)。
+### 数据主权、多端同步与 AI Agent 桥接
+- **自动保存与本地备份**：桌面端自动保留最近 21 天每日快照，支持 JSON / CSV 导入导出。
+- **WebDAV 多端同步**：原生支持坚果云、Nextcloud 与自定义 WebDAV，采用实体级时间戳合并（`updatedAt` + 设备 ID 决胜）、删除墓碑、`If-Match` 冲突重试、附件按需同步及移动端后台定时同步（`expo-background-task`）。
+- **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码登录，支持多清单勾选预览与 `sourceId` 去重重复运行。
+- **AI Agent 桥接（CLI / MCP）**：通过独立桥接工具 `apps/agent-bridge`（`todo` CLI 与 `todo-mcp` MCP 服务器）经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；可在桌面端或移动端 **设置 → AI Agent 接入** 一键检查 WebDAV 就绪状态并复制/分享脱敏配置，完整指南见 [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md)。
 
 ---
 
-## 快捷键速查
+## 快捷键速查（桌面端）
 
 | 快捷键 | 作用域 | 功能 |
 | --- | --- | --- |
@@ -89,7 +118,7 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 
 ---
 
-## 数据存储位置
+## 数据存储位置（桌面端）
 
 应用完全使用本地文件存储（卸载或覆盖升级不会删除你的数据）：
 
@@ -110,13 +139,11 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 
 1. 在坚果云中新建同步目录（例如 `MyTasks`）。
 2. 登录坚果云网页版 → **账户信息 → 安全选项 → 添加应用密码**。
-3. 在应用内打开 **设置 → 同步**，选择「坚果云」预设：
+3. 在应用内打开 **设置 → WebDAV 多端同步**，选择「坚果云」预设：
    - **地址**：`https://dav.jianguoyun.com/dav/MyTasks`
    - **用户名**：坚果云登录邮箱
    - **密码**：上一步生成的应用密码
 4. 点击 **「测试连接」** 通过后点击 **「保存并同步」**（同步时会自动创建 `MacroHardTodo/data.json`）。
-
-> 若启用了端到端加密，网盘中仅保存密文；**请务必妥善保管加密口令，遗忘后无法找回**。
 
 ---
 
@@ -127,7 +154,7 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 3. 复制生成的 **应用程序（客户端）ID**。
 4. 进入左侧 **身份验证** → 开启 **允许公共客户端流** → 保存。
 5. 进入左侧 **API 权限** → 添加权限 → **Microsoft Graph → 委托的权限** → 勾选 `Tasks.Read` → 添加。
-6. 回到应用内 **设置 → 从微软 To Do 迁移**，粘贴客户端 ID，按引导完成设备码登录与勾选导入。
+6. 回到桌面端 **设置 → 从微软 To Do 迁移**，粘贴客户端 ID，按引导完成设备码登录与勾选导入。
 
 > 受限于 Microsoft Graph 接口能力，「我的一天」历史安排与「已标记的电子邮件」暂不支持导入。
 
@@ -138,7 +165,7 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 ### 环境要求
 
 - **Node.js** 20+
-- **Rust** stable 工具链
+- **Rust** stable 工具链（桌面端 Tauri 构建需要）
 - **Windows**：Visual Studio Build Tools（C++ 桌面开发工作负载 + Windows SDK）与 WebView2（Windows 11 已自带）
 - **macOS**：Xcode Command Line Tools
 - **Linux (Ubuntu/Debian)**：`libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev`
@@ -146,39 +173,58 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 ### 常用命令
 
 ```bash
-# 安装依赖
+# 安装根工作区依赖（core / desktop / agent-bridge）
 npm install
 
-# 启动本地开发（Vite HMR + Tauri 窗口）
+# 启动桌面端本地开发（Vite HMR + Tauri 窗口）
 npm run tauri dev
 
-# 类型检查与单元测试
-npx tsc --noEmit
+# 一次性运行全仓单测（Vitest projects：core / desktop / assets / agent-bridge）
 npm test
 
-# 构建桌面安装包（产物位于 apps/desktop/src-tauri/target/release/bundle/）
-npm run tauri build
+# 全端类型检查（core 隔离 / 桌面端 / agent-bridge / 移动端）
+npx tsc --noEmit -p packages/core/tsconfig.json
+npx tsc --noEmit
+npm run agent:typecheck
+npm run mobile:typecheck
 
-# 启动移动端开发服务（Expo Android / iOS）
+# 构建桌面安装包 / AI Agent 桥接产物
+npm run tauri build
+npm run agent:build
+
+# 安装并启动移动端开发服务（独立 node_modules）
+npm --prefix apps/mobile install
 npm run mobile:start
 
-# 统一升级版本号（同步桌面端 / 移动端 / core / tauri.conf.json / Cargo.toml）
+# 统一升级版本号（同步所有 package.json / tauri.conf.json / Cargo.toml / app.config.ts）
 npm run bump 0.2.0
 ```
 
 ### 目录结构
 
 ```text
-packages/
-  core/              跨端共享 TS 内核（数据模型、重复/合并、视图分组、同步与 Zustand 工厂）
-  assets/            共享应用图标与 14 套内置 CC0 实景壁纸
-apps/
-  desktop/
-    src/             桌面前端（React 18 + TypeScript + Vite）
-    src-tauri/       Rust 后端（本地存储、系统钥匙串、WebDAV、Graph、AES-GCM 加密、托盘）
-  mobile/            移动端客户端（Expo SDK 58 + React Native，Android & iOS）
-tests/               Vitest 单元测试
-scripts/             版本同步、图标与背景生成等工程脚本
+MacroHardTodo/
+├── tsconfig.base.json           跨包共享 TypeScript 严格基线配置
+├── vitest.config.ts             Vitest projects 统一编排 core / desktop / assets / agent-bridge
+├── packages/
+│   ├── core/                    @macrohard-todo/core — 跨端纯 TS 领域内核
+│   │   ├── src/{domain,store,sync,theme,i18n}/
+│   │   └── tests/               核心单元测试
+│   └── assets/                  矢量主 Logo（logo.svg/logo.png）与双源壁纸 backgrounds/{desktop,mobile,exports}
+├── apps/
+│   ├── desktop/                 @macrohard-todo/desktop — Tauri v2 + React 18 + Vite
+│   │   ├── src/{adapter,hooks,store,sync,theme,utils,components/{layout,task,dialogs,settings,ui}}/
+│   │   ├── tests/               桌面端 Store 单元测试
+│   │   └── src-tauri/           Rust 后端（本地存储、系统钥匙串、WebDAV、Graph、托盘、角标）
+│   ├── mobile/                  @macrohard-todo/mobile — Expo SDK 58 + React 19（Android & iOS）
+│   │   ├── app/                 Expo Router 文件路由页面
+│   │   └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
+│   └── agent-bridge/            @macrohard-todo/agent-bridge — CLI（todo）与 MCP 服务器（todo-mcp）
+│       ├── src/                 WebDAV 传输、任务变更、提醒调度、CLI 与 MCP 实现
+│       └── tests/               Agent Bridge 单元测试
+├── tests/                       跨包背景资产管道测试
+├── docs/                        专题文档（ai-agent-bridge.md、mobile-dev-build.md）与演示截图
+└── scripts/                     版本同步、移动图标与壁纸生成脚本
 ```
 
 ---
@@ -193,4 +239,4 @@ scripts/             版本同步、图标与背景生成等工程脚本
 
 - 代码遵循 [MIT License](LICENSE) 开源。
 - 界面图标：[Lucide](https://lucide.dev/)（ISC License）。
-- 内置 14 张实景壁纸：精选自 Openverse 与 Wikimedia Commons **CC0** 公共领域摄影作品。
+- 应用 Logo 与 14 套内置预设壁纸均为 MacroHard Todo 原创矢量 SVG 作品。
