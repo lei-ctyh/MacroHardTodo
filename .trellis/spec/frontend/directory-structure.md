@@ -22,6 +22,7 @@ MacroHardTodo/
 │   │   │   └── i18n/                       index, locale, types, en, zh-CN
 │   │   └── tests/                          11 pure core unit tests (Vitest project: core)
 │   └── assets/                             Shared static assets (not an npm workspace package)
+│       ├── logo.svg                        Master vector logo source (not bundled into desktop dist)
 │       ├── logo.png                        Shared by README, desktop (/logo.png) and mobile
 │       └── backgrounds/
 │           ├── desktop/*.svg               14 landscape SVGs (1920x1200) — desktop only
