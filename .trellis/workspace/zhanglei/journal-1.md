@@ -513,3 +513,25 @@ Completed full monorepo structure optimization (Option C): cleaned mobile stray 
 ### Status
 
 [OK] **Completed**
+
+
+## Session 20: Replace app logo and icons with final SVG artwork
+<!-- trellis-session: v=2 fp=c684207ed78f24bc -->
+
+**Date**: 2026-12-01
+**Task**: Replace app logo and icons with final SVG artwork
+**Branch**: `master`
+
+### Summary
+
+Saved master vector logo to packages/assets/logo.svg and regenerated packages/assets/logo.png (256x256), desktop Tauri icon set (1024x1024 master, removed android/ios folders), and mobile Expo icon/adaptive-icon/splash-icon using the exact original SVG and reference optical placement; synced directory-structure.md and verified tests, Vite build, and Rust check.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `658bf9c` | chore(assets): replace app logo and desktop/mobile icons with final SVG artwork |
+
+### Status
+
+[OK] **Completed**
