@@ -461,6 +461,105 @@ describe("write tools", () => {
   });
 });
 
+describe("reminder tools", () => {
+  const ASIA_SHANGHAI_9AM = Date.UTC(2030, 11, 2, 1, 0, 0);
+
+  it("creates with reminderInMinutes and returns the sync warning", async () => {
+    const server = serverWithTasks();
+    const result = await call(
+      "todo_create_task",
+      { title: "Soon", reminderInMinutes: 15 },
+      server,
+    );
+    expectOk(result);
+
+    const task = result.envelope.data as Task;
+    expect(task.reminderAt).toBeTypeOf("number");
+    expect(
+      result.envelope.warnings?.some((warning) => warning.includes("20 minutes")),
+    ).toBe(true);
+    expect(server.puts).toBe(1);
+  });
+
+  it("accepts ISO with an offset and a wall clock with timeZone", async () => {
+    const server = serverWithTasks();
+
+    const iso = await call(
+      "todo_create_task",
+      { title: "ISO", reminderAt: "2030-12-02T09:00:00+08:00" },
+      server,
+    );
+    expectOk(iso);
+    expect((iso.envelope.data as Task).reminderAt).toBe(ASIA_SHANGHAI_9AM);
+
+    const wall = await call(
+      "todo_create_task",
+      { title: "Wall", reminderAt: "2030-12-02 09:00", timeZone: "Asia/Shanghai" },
+      server,
+    );
+    expectOk(wall);
+    expect((wall.envelope.data as Task).reminderAt).toBe(ASIA_SHANGHAI_9AM);
+  });
+
+  it("rejects a wall clock without a timezone and writes nothing", async () => {
+    const server = serverWithTasks();
+    const before = server.db().tasks.length;
+
+    const result = await call(
+      "todo_create_task",
+      { title: "Wall", reminderAt: "2030-12-02 09:00" },
+      server,
+    );
+    expectErrorCode(result, "INVALID_INPUT");
+    expect(server.puts).toBe(0);
+    expect(server.db().tasks).toHaveLength(before);
+  });
+
+  it("clears a reminder with clearReminder", async () => {
+    const server = serverWithTasks();
+    const created = await call(
+      "todo_create_task",
+      { title: "Later", reminderAt: "2030-12-02T09:00:00+08:00" },
+      server,
+    );
+    expectOk(created);
+    const id = (created.envelope.data as Task).id;
+
+    const cleared = await call("todo_update_task", { id, clearReminder: true }, server);
+    expectOk(cleared);
+    expect((cleared.envelope.data as Task).reminderAt).toBeUndefined();
+  });
+
+  it("warns but still saves when reminders are disabled", async () => {
+    const server = serverWithTasks();
+    const db = server.db();
+    db.settings.reminderEnabled = false;
+    server.body = JSON.stringify(db);
+
+    const result = await call(
+      "todo_create_task",
+      { title: "Disabled", reminderAt: "2030-12-02T09:00:00+08:00" },
+      server,
+    );
+    expectOk(result);
+    expect(
+      result.envelope.warnings?.some((warning) => warning.includes("disabled")),
+    ).toBe(true);
+    expect(server.db().settings.reminderEnabled).toBe(false);
+  });
+
+  it("rejects a past reminder without writing", async () => {
+    const server = serverWithTasks();
+    const result = await call(
+      "todo_update_task",
+      { id: "task_today", reminderAt: "2000-01-01T00:00:00Z" },
+      server,
+    );
+    expectErrorCode(result, "INVALID_INPUT");
+    expect(server.puts).toBe(0);
+  });
+});
+
 describe("missing configuration", () => {
   it("returns CONFIG_MISSING with remediation and never touches the network", async () => {
     const guard = forbiddenTransport();

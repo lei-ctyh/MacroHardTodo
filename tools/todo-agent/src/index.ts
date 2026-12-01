@@ -60,3 +60,14 @@ export {
   type MutateOptions,
   type MutateRemoteOutcome,
 } from "./agent";
+export {
+  REMINDER_DISABLED_WARNING,
+  REMINDER_LEAD_TIME_MS,
+  REMINDER_SYNC_WARNING,
+  isValidTimeZone,
+  parseDurationToMinutes,
+  resolveReminder,
+  type ReminderInput,
+  type ResolveReminderOptions,
+  type ResolvedReminder,
+} from "./reminder";

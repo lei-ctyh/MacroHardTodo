@@ -28,6 +28,10 @@ const OPTIONS = {
   date: { type: "string" },
   remove: { type: "boolean" },
   yes: { type: "boolean" },
+  remind: { type: "string" },
+  "remind-in": { type: "string" },
+  "no-remind": { type: "boolean" },
+  timezone: { type: "string" },
 } as const;
 
 export interface CliFlags {
@@ -50,6 +54,10 @@ export interface CliFlags {
   date: string | undefined;
   remove: boolean;
   yes: boolean;
+  remind: string | undefined;
+  remindIn: string | undefined;
+  noRemind: boolean;
+  timezone: string | undefined;
 }
 
 export interface ParsedCli {
@@ -80,6 +88,10 @@ interface ParsedValues {
   date?: string;
   remove?: boolean;
   yes?: boolean;
+  remind?: string;
+  "remind-in"?: string;
+  "no-remind"?: boolean;
+  timezone?: string;
 }
 
 /**
@@ -126,6 +138,10 @@ export function parseCliArgs(argv: string[]): ParsedCli {
       date: values.date,
       remove: values.remove === true,
       yes: values.yes === true,
+      remind: values.remind,
+      remindIn: values["remind-in"],
+      noRemind: values["no-remind"] === true,
+      timezone: values.timezone,
     },
   };
 }

@@ -33,7 +33,10 @@ todo lists --json
 todo tasks --myday --json        # all | --myday | --today | --overdue | --completed
 todo task <id> --json
 todo add "Title" --due tomorrow --time 15:00 --importance high --myday --step "Step"
+todo add "Title" --remind-in 30m            # or --remind <ISO|epoch|YYYY-MM-DD HH:mm> --timezone <IANA>
 todo update <id> --due 2026-12-03 --notes ""
+todo update <id> --remind 2026-12-05T09:00:00+08:00
+todo update <id> --no-remind                # clear the reminder
 todo complete <id>
 todo uncomplete <id>
 todo myday <id> [--date today|tomorrow|YYYY-MM-DD] [--remove]
@@ -44,12 +47,12 @@ todo move <id> --list <listId>
 todo delete <id> --yes
 ```
 
-Global flags: `--json`, `--dry-run`, `--agent <name>`. Dates use `today`, `tomorrow`, or `YYYY-MM-DD` (local time); times use 24-hour `HH:mm`.
+Global flags: `--json`, `--dry-run`, `--agent <name>`. Dates use `today`, `tomorrow`, or `YYYY-MM-DD` (local time); times use 24-hour `HH:mm`. Reminder flags: `--remind <value>`, `--remind-in 30m|2h|1d`, `--no-remind`, `--timezone <IANA>`.
 
 ## Rules
 
 - **WebDAV prerequisite:** if the tool returns `CONFIG_MISSING`, tell the user the exact message: "AI todo maintenance requires WebDAV sync. Enable WebDAV in the app's sync settings, then set TODO_WEBDAV_URL, TODO_WEBDAV_USER and TODO_WEBDAV_PASSWORD." Point them to **Settings → WebDAV Sync** in the app.
-- **Reminders:** the bridge does not expose `reminderAt`. Create the task with a due date/time and tell the user to set the reminder in the app; keep reminder times at least 20–30 minutes out so the phone can sync and schedule notifications.
-- **Recurring tasks:** completing one creates the next occurrence automatically; do not create it manually.
+- **Reminders:** set `reminderAt` with `--remind`/`--remind-in` or MCP `reminderAt`/`reminderInMinutes`; clear with `--no-remind` or `clearReminder: true`. A wall-clock `YYYY-MM-DD HH:mm` requires `--timezone <IANA>` or `TODO_TIMEZONE`; ISO with an offset and relative durations need no timezone. Past reminders are rejected. Relay any `warnings` in the envelope: a reminder under 20 minutes may miss the phone's sync, and a disabled `reminderEnabled` means the app will not schedule it.
+- **Recurring tasks:** completing one creates the next occurrence automatically (keeping the reminder's due-date offset); do not create it manually.
 - **Limits:** no attachments, no list/group creation, no settings changes.
 - **Failures:** read `error.code` (`NOT_FOUND`, `INVALID_INPUT`, `CONFLICT`, `AUTH_FAILED`, `NETWORK_ERROR`, `ENCRYPTED_OR_INVALID_REMOTE`, …) and follow the remediation in [`docs/ai-agent-bridge.md`](../../../docs/ai-agent-bridge.md). On `CONFLICT`, re-read and retry.

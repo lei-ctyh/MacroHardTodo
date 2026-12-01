@@ -439,6 +439,164 @@ describe("write commands", () => {
   });
 });
 
+describe("reminders", () => {
+  const ASIA_SHANGHAI_9AM = Date.UTC(2030, 11, 2, 1, 0, 0);
+
+  it("sets a relative reminder and reports the epoch", async () => {
+    const server = serverWithTasks();
+    const before = Date.now();
+
+    const result = await run(["add", "Call mom", "--remind-in", "30m", "--json"], server);
+    expect(result.code).toBe(0);
+
+    const task = parseJson(result).data as Task;
+    expect(task.reminderAt).toBeTypeOf("number");
+    expect(Math.abs(task.reminderAt! - (before + 30 * 60_000))).toBeLessThan(5000);
+    expect(server.puts).toBe(1);
+  });
+
+  it("accepts ISO with an offset without any timezone configuration", async () => {
+    const server = serverWithTasks();
+    const result = await run(
+      ["add", "Flight", "--remind", "2030-12-02T09:00:00+08:00", "--json"],
+      server,
+    );
+
+    expect(result.code).toBe(0);
+    expect((parseJson(result).data as Task).reminderAt).toBe(ASIA_SHANGHAI_9AM);
+    expect(parseJson(result).warnings).toBeUndefined();
+  });
+
+  it("converts a wall clock when --timezone is given", async () => {
+    const server = serverWithTasks();
+    const result = await run(
+      [
+        "add",
+        "Flight",
+        "--remind",
+        "2030-12-02 09:00",
+        "--timezone",
+        "Asia/Shanghai",
+        "--json",
+      ],
+      server,
+    );
+
+    expect(result.code).toBe(0);
+    expect((parseJson(result).data as Task).reminderAt).toBe(ASIA_SHANGHAI_9AM);
+    expect(server.puts).toBe(1);
+  });
+
+  it("uses TODO_TIMEZONE for a wall clock", async () => {
+    const server = serverWithTasks();
+    const result = await run(
+      ["add", "Flight", "--remind", "2030-12-02 09:00", "--json"],
+      server,
+      { ...ENV, TODO_TIMEZONE: "Asia/Shanghai" },
+    );
+
+    expect(result.code).toBe(0);
+    expect((parseJson(result).data as Task).reminderAt).toBe(ASIA_SHANGHAI_9AM);
+  });
+
+  it("fails with INVALID_INPUT and no PUT for a wall clock without a timezone", async () => {
+    const server = serverWithTasks();
+    const result = await run(
+      ["add", "Flight", "--remind", "2030-12-02 09:00", "--json"],
+      server,
+    );
+
+    expect(result.code).toBe(2);
+    const error = parseJson(result).error as { code: string; message: string };
+    expect(error.code).toBe("INVALID_INPUT");
+    expect(error.message).toContain("timezone");
+    expect(server.puts).toBe(0);
+  });
+
+  it("rejects past reminders and malformed durations without a PUT", async () => {
+    const server = serverWithTasks();
+
+    const past = await run(
+      ["add", "Old", "--remind", "2000-01-01T00:00:00Z", "--json"],
+      server,
+    );
+    expect(past.code).toBe(2);
+    expect((parseJson(past).error as { code: string }).code).toBe("INVALID_INPUT");
+
+    const badDuration = await run(
+      ["add", "Bad", "--remind-in", "0m", "--json"],
+      server,
+    );
+    expect(badDuration.code).toBe(2);
+    expect(server.puts).toBe(0);
+  });
+
+  it("warns when the lead time is under 20 minutes", async () => {
+    const server = serverWithTasks();
+    const result = await run(
+      ["add", "Soon", "--remind-in", "15m", "--json"],
+      server,
+    );
+
+    expect(result.code).toBe(0);
+    const warnings = parseJson(result).warnings as string[];
+    expect(warnings.some((warning) => warning.includes("20 minutes"))).toBe(true);
+  });
+
+  it("surfaces warnings in human-readable output too", async () => {
+    const server = serverWithTasks();
+    const result = await run(["add", "Soon", "--remind-in", "15m"], server);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("Warning:");
+    expect(result.stdout).toContain("20 minutes");
+    expect(server.puts).toBe(1);
+  });
+
+  it("warns but still saves when reminders are disabled", async () => {
+    const server = serverWithTasks();
+    const db = server.db();
+    db.settings.reminderEnabled = false;
+    server.body = JSON.stringify(db);
+
+    const result = await run(
+      ["add", "Disabled", "--remind", "2030-12-02T09:00:00+08:00", "--json"],
+      server,
+    );
+
+    expect(result.code).toBe(0);
+    expect(parseJson(result).uploaded).toBe(true);
+    const warnings = parseJson(result).warnings as string[];
+    expect(warnings.some((warning) => warning.includes("disabled"))).toBe(true);
+    expect(server.db().settings.reminderEnabled).toBe(false);
+  });
+
+  it("clears a reminder with --no-remind", async () => {
+    const server = serverWithTasks();
+    const added = parseJson(
+      await run(["add", "Temp", "--remind", "2030-12-02T09:00:00+08:00", "--json"], server),
+    ).data as Task;
+
+    const cleared = await run(["update", added.id, "--no-remind", "--json"], server);
+    expect(cleared.code).toBe(0);
+    expect((parseJson(cleared).data as Task).reminderAt).toBeUndefined();
+    expect(server.puts).toBe(2);
+  });
+
+  it("rejects conflicting reminder flags before any network call", async () => {
+    const server = serverWithTasks();
+    const result = await run(
+      ["add", "Conflict", "--remind-in", "30m", "--no-remind", "--json"],
+      server,
+    );
+
+    expect(result.code).toBe(2);
+    expect((parseJson(result).error as { code: string }).code).toBe("INVALID_INPUT");
+    expect(server.gets).toBe(0);
+    expect(server.puts).toBe(0);
+  });
+});
+
 describe("safety", () => {
   it("reports CONFIG_MISSING for every command without touching the network", async () => {
     const commands: string[][] = [

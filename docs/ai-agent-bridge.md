@@ -80,6 +80,7 @@ npm --prefix tools/todo-agent run build
 | `TODO_WEBDAV_USER` | 是 | WebDAV 用户名 |
 | `TODO_WEBDAV_PASSWORD` | 是 | WebDAV 应用密码（按原样使用，不会 trim） |
 | `TODO_AGENT_ID` | 否 | 写入 `updatedBy` 的 Agent 标识，默认 `agent:unknown` |
+| `TODO_TIMEZONE` | 否 | 墙钟时间（`YYYY-MM-DD HH:mm`）提醒使用的 IANA 时区，例如 `Asia/Shanghai`；ISO 带偏移和相对时间不需要它 |
 | `TODO_MCP_TOKEN` | HTTP MCP | HTTP 模式的 Bearer Token，必须非空 |
 | `TODO_HTTP_PORT` | HTTP MCP | HTTP 端口，默认 `8787` |
 
@@ -161,12 +162,16 @@ todo task <taskId> --json               # 单个任务详情（含步骤）
 todo add "交周报" --due tomorrow --time 15:00 --importance high --myday
 todo add "买菜" --list list_default --step "牛奶" --step "鸡蛋"
 todo add "整理搬家" --due 2026-12-03 --notes "先联系物业" --json
+todo add "给妈妈打电话" --remind-in 30m
+todo add "赶飞机" --remind "2026-12-02 09:00" --timezone Asia/Shanghai
+todo add "开会" --remind 2026-12-02T09:00:00+08:00
 ```
 
 - 标题是位置参数，含空格时加引号。
 - 省略 `--list` 时使用默认列表 `list_default`；若不存在则回退到第一个可用列表。
 - `--step` 可重复，用于创建初始步骤。
 - `--due` 接受 `today`、`tomorrow`、`YYYY-MM-DD`（本地时区）；`--time` 使用 24 小时制 `HH:mm`。
+- `--remind` / `--remind-in` / `--timezone` 用于设置提醒，见下方“提醒”。
 
 **更新**
 
@@ -175,11 +180,39 @@ todo update <taskId> --due 2026-12-03
 todo update <taskId> --title "新的标题" --importance high
 todo update <taskId> --due "" --time ""       # 清空截止日期与时间
 todo update <taskId> --notes ""               # 清空备注
+todo update <taskId> --remind 2026-12-05T09:00:00+08:00
+todo update <taskId> --remind-in 2h
+todo update <taskId> --no-remind              # 清除提醒
 todo complete <taskId>
 todo uncomplete <taskId>
 ```
 
-`update` 只处理 `--title`、`--due`、`--time`、`--importance`、`--notes`。设置/取消「我的一天」请用 `myday`。
+`update` 处理 `--title`、`--due`、`--time`、`--importance`、`--notes` 以及提醒参数。设置/取消「我的一天」请用 `myday`。
+
+**提醒**
+
+提醒写入任务的 `reminderAt`（epoch 毫秒），由 App 在同步后按本机通知设置调度。
+
+```bash
+todo add "水开了" --remind-in 15m                         # 相对时间，无需时区
+todo add "赶飞机" --remind "2026-12-02 09:00" --timezone Asia/Shanghai
+todo add "会议" --remind 2026-12-02T09:00:00+08:00        # ISO 带偏移，无需时区
+todo add "旧历" --remind 1796115600000                    # epoch 毫秒
+todo update <taskId> --no-remind                          # 清除
+```
+
+| 输入 | 示例 | 需要时区 |
+|---|---|---|
+| ISO 8601（带偏移或 `Z`） | `2026-12-02T09:00:00+08:00` | 否 |
+| epoch 毫秒（数字或数字字符串） | `1796115600000` | 否 |
+| 墙钟时间 | `2026-12-02 09:00` 或 `2026-12-02T09:00` | 是（`--timezone` 或 `TODO_TIMEZONE`） |
+| 相对时长 | `--remind-in 30m` / `2h` / `1d` | 否 |
+
+- 墙钟时间没有时区会返回 `INVALID_INPUT`，不会写入；请显式传 `--timezone <IANA>` 或设置 `TODO_TIMEZONE`。
+- 过去的时间会被拒绝（`INVALID_INPUT`）。
+- 提醒距离现在**不足 20 分钟**时会返回 `warnings`：手机可能来不及同步和调度通知。
+- `settings.reminderEnabled` 为 `false` 时也会返回 `warnings`：App 不会调度该提醒，但写入仍会成功。
+- 只有 `--json` 成功信封会包含 `warnings` 字段（没有警告时省略）。警告不会阻止写入。
 
 **我的一天**
 
@@ -240,6 +273,8 @@ todo add "预览任务" --due tomorrow --dry-run --json
   "message": "Created task \"交周报\" (task_...)."
 }
 ```
+
+提醒相关的成功写入可能额外带有 `warnings: string[]`（例如距离提醒不足 20 分钟，或 App 中提醒已关闭）。没有警告时该字段省略；警告不会阻止写入。
 
 **错误信封**（`--json` 时写到 stdout，保证流可解析）
 
@@ -315,8 +350,8 @@ claude mcp add macrohard-todo \
 | `todo_list_groups` | 无 |
 | `todo_list_tasks` | `filter?: "all" \| "myDay" \| "today" \| "overdue" \| "completed"`（默认 `all`，仅未完成）、`listId?`、`search?` |
 | `todo_get_task` | `id` |
-| `todo_create_task` | `title`、`listId?`、`notes?`、`dueDate?`、`dueTime?`、`importance?: "normal" \| "high"`、`myDay?: boolean \| "YYYY-MM-DD"`、`steps?: string[]` |
-| `todo_update_task` | `id`，以及 `title?`、`notes?`（可为 `null`）、`dueDate?`（可为 `null`）、`dueTime?`（可为 `null`）、`importance?`、`myDay?: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` |
+| `todo_create_task` | `title`、`listId?`、`notes?`、`dueDate?`、`dueTime?`、`importance?: "normal" \| "high"`、`myDay?: boolean \| "YYYY-MM-DD"`、`steps?: string[]`、`reminderAt?: string \| number`、`reminderInMinutes?: number`、`timeZone?: string` |
+| `todo_update_task` | `id`，以及 `title?`、`notes?`（可为 `null`）、`dueDate?`（可为 `null`）、`dueTime?`（可为 `null`）、`importance?`、`myDay?: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null`、`reminderAt?: string \| number`、`reminderInMinutes?: number`、`clearReminder?: boolean`、`timeZone?: string` |
 | `todo_complete_task` | `id`、`completed?: boolean`（默认 `true`） |
 | `todo_set_my_day` | `id`、`date: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` |
 | `todo_add_step` | `taskId`、`title` |
@@ -326,6 +361,8 @@ claude mcp add macrohard-todo \
 | `todo_delete_task` | `id`、`confirm: true`（必填） |
 
 `todo_delete_task` 必须显式传 `confirm: true`，否则返回 `INVALID_INPUT` 且不写入。
+
+提醒字段与 CLI 相同：`reminderAt` 接受带偏移的 ISO、epoch 毫秒或 `YYYY-MM-DD HH:mm`（墙钟时间需要 `timeZone` 或 `TODO_TIMEZONE`）；`reminderInMinutes` 为相对分钟数；`clearReminder: true` 清除提醒。成功信封在需要时带 `warnings: string[]`。
 
 ### 6.3 HTTP 模式（云端 Agent）
 
@@ -358,7 +395,7 @@ MCP 客户端配置示例（HTTP）：
 
 - “整理今天逾期的任务，把它们加入「我的一天」。”
 - “为「搬家」这个任务拆成三步：联系物业、打包书籍、预约搬家公司。”
-- “明天下午三点提醒我交周报。”（创建带 `dueDate`/`dueTime` 的任务，并说明提醒需在 App 内设置，见第 8 节）
+- “明天下午三点提醒我交周报。”（用 `reminderAt`/`reminderInMinutes` 设置提醒；若设的是墙钟时间，先确认用户时区，例如 `Asia/Shanghai`）
 
 ---
 
@@ -393,7 +430,7 @@ node /opt/macrohard-todo/tools/todo-agent/dist/cli.js tasks --overdue --json
 3. **删除前必须确认**：先向用户说明将删除哪个任务，得到同意后再用 `--yes` 或 `confirm: true`。
 4. **不要碰用户正在编辑的任务**：合并是实体级 last-writer-wins，同一任务并发编辑可能丢失字段。Bulk 操作请拆小、按任务逐个提交。
 5. **不要修改设置**：桥接保证不改 `settings`、`deviceId`、`lastSyncAt`，Agent 也不要尝试修改它们。
-6. **提醒预留 20–30 分钟**：手机端要先同步才会调度本地通知。当前桥接不暴露 `reminderAt`；需要提醒时创建带 `--due`/`--time` 的任务，并提醒用户在 App 内设置提醒，且时间至少放在 20–30 分钟后。
+6. **提醒要带时区并预留 20–30 分钟**：可以设置 `reminderAt`。墙钟时间（`YYYY-MM-DD HH:mm`）必须带 `--timezone` 或 `TODO_TIMEZONE`；ISO 带偏移和相对时长无需时区。手机端要先同步才会调度本地通知；提醒距离现在**不足 20 分钟**时会收到 `warnings`（建议预留 20–30 分钟），请把这些警告如实转告用户。
 7. **遇到 `CONFIG_MISSING` 直接告诉用户**：把原文提示转述给用户，指引其在 **设置 → WebDAV 多端同步** 启用并配置。
 8. **回报变更摘要**：使用返回信封中的 `changes` 与 `message`，告诉用户改了哪些任务、是否已上传。
 
@@ -418,7 +455,8 @@ node /opt/macrohard-todo/tools/todo-agent/dist/cli.js tasks --overdue --json
   - 手机端前台：超过 60 秒会同步；后台任务约 15 分钟（由系统调度，不保证）。
   - 没有即时推送；Agent 写入后，手机/PC 需要各自完成一次同步。
 - **不提供**：附件、列表/分组创建或重命名、主题、Microsoft Graph、端到端加密、字段级合并。
-- **任务操作仅限**：读取列表/分组/任务，创建/更新/完成/删除任务，设置「我的一天」，步骤增删改，移动任务。
+- **任务操作仅限**：读取列表/分组/任务，创建/更新/完成/删除任务，设置「我的一天」，设置/清除提醒，步骤增删改，移动任务。
+- **提醒调度依赖同步**：桥接只写入 `reminderAt`；桌面/手机同步后由 App 按本机通知设置调度。提醒距离现在不足 20 分钟或 App 关闭提醒时会返回 `warnings`，不保证准时。
 - 删除是墓碑，保留一段时间后由合并逻辑清理。
 - 完成重复任务会自动创建下一次实例（与 App 行为一致）。
 
@@ -436,7 +474,7 @@ node /opt/macrohard-todo/tools/todo-agent/dist/cli.js tasks --overdue --json
 | `ENCRYPTED_OR_INVALID_REMOTE` | 4 | 远端是旧的加密文档或损坏的 JSON | 当前版本不支持加密且 UI 不提供加密开关；让 App 重新同步一次明文文档，或核对 URL 是否指向正确的 `data.json` |
 | `CONFLICT` | 3 | 两次 412，其他客户端同时写入 | 重新读取后重试；拆小写入频率 |
 | `NOT_FOUND` | 2 | 任务/列表/步骤 id 不存在或已删除 | `todo tasks --json`、`todo lists --json` 重新获取 id |
-| `INVALID_INPUT` | 2 | 参数错误、缺标题、删除未确认、日期/时间格式错误 | 按提示修正；日期用 `today`/`tomorrow`/`YYYY-MM-DD`，时间用 `HH:mm` |
+| `INVALID_INPUT` | 2 | 参数错误、缺标题、删除未确认、日期/时间/提醒格式错误、提醒已过去、墙钟提醒缺少时区 | 按提示修正；日期用 `today`/`tomorrow`/`YYYY-MM-DD`，时间用 `HH:mm`；提醒用 ISO 带偏移、epoch 毫秒、`YYYY-MM-DD HH:mm` + `--timezone`，或 `--remind-in 30m` |
 | `INTERNAL` | 1 | 未预期错误 | 保留完整错误信息并检查桥接日志 |
 | `UNAUTHORIZED` | HTTP 401 | HTTP MCP 缺少/错误 Bearer Token | 设置 `TODO_MCP_TOKEN` 并在请求头带 `Authorization: Bearer <token>` |
 

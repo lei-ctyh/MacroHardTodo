@@ -38,6 +38,8 @@ export interface MutateRemoteOutcome<T> {
   syncMessage: string;
   /** The merged document after the sync (mutated document in dry-run). */
   db: DB;
+  /** Non-blocking advisories produced by the mutator (e.g. reminder latency). */
+  warnings?: string[];
 }
 
 function matchesMessage(message: string, key: MessageKey): boolean {
@@ -139,6 +141,7 @@ export async function mutateRemote<T>(
       uploaded: false,
       syncMessage: "Dry run: no changes were uploaded.",
       db: outcome.db,
+      warnings: outcome.warnings,
     };
   }
 
@@ -149,6 +152,7 @@ export async function mutateRemote<T>(
       uploaded: false,
       syncMessage: "No changes to upload.",
       db: outcome.db,
+      warnings: outcome.warnings,
     };
   }
 
@@ -160,6 +164,7 @@ export async function mutateRemote<T>(
       uploaded: sync.uploaded,
       syncMessage: sync.message,
       db: sync.db,
+      warnings: outcome.warnings,
     };
   } catch (error) {
     throw mapSyncError(error, url);

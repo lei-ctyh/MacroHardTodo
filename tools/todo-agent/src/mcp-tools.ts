@@ -47,6 +47,7 @@ import {
   type TaskPatch,
 } from "./mutations";
 import { createWebdavTransport } from "./transport";
+import { resolveReminder } from "./reminder";
 
 /** Injectable dependencies shared by every tool. */
 export interface McpDeps {
@@ -69,6 +70,8 @@ export interface ToolSuccessEnvelope<T> {
   changes: ChangeSummary[];
   uploaded: boolean;
   message: string;
+  /** Non-blocking advisories, e.g. reminder sync latency or disabled reminders. */
+  warnings?: string[];
 }
 
 export interface ToolErrorEnvelope {
@@ -99,6 +102,10 @@ const dateSchema = (label: string) =>
 const timeSchema = z
   .string()
   .regex(TIME_RE, "dueTime must be a HH:mm time string");
+
+const reminderAtSchema = z.union([z.string().min(1), z.number()]);
+const reminderInMinutesSchema = z.number().positive();
+const timeZoneSchema = z.string().min(1);
 
 const importanceSchema = z.enum(["normal", "high"]);
 
@@ -187,14 +194,14 @@ async function withRead<T>(
 /** Apply a pure mutator and upload the result through the backend sync path. */
 async function withMutation<T>(
   deps: McpDeps,
-  mutate: (db: DB, agentId: string) => MutationOutcome<T>,
+  mutate: (db: DB, agentId: string, config: BridgeConfig) => MutationOutcome<T>,
   describe: (result: T) => string,
 ): Promise<ToolTextResult> {
   try {
     const config = loadConfig(resolveEnv(deps));
     const outcome = await mutateRemote(
       config,
-      (db) => mutate(db, config.agentId),
+      (db) => mutate(db, config.agentId, config),
       { transport: deps.transport },
     );
     return toResult({
@@ -203,10 +210,20 @@ async function withMutation<T>(
       changes: [outcome.summary],
       uploaded: outcome.uploaded,
       message: describe(outcome.result),
+      ...(outcome.warnings && outcome.warnings.length > 0
+        ? { warnings: outcome.warnings }
+        : {}),
     });
   } catch (error) {
     return errorResult(error);
   }
+}
+
+function attachWarnings<T>(
+  outcome: MutationOutcome<T>,
+  warnings: string[],
+): MutationOutcome<T> {
+  return warnings.length > 0 ? { ...outcome, warnings } : outcome;
 }
 
 function makeSpec<S extends z.ZodType>(
@@ -318,7 +335,7 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_create_task",
-      "Create a task. Defaults to the app's default list when listId is omitted. myDay true adds it to today's My Day; a YYYY-MM-DD string pins a specific day.",
+      "Create a task. Defaults to the app's default list when listId is omitted. myDay true adds it to today's My Day; a YYYY-MM-DD string pins a specific day. Set a reminder with reminderAt (ISO with offset, epoch ms, or YYYY-MM-DD HH:mm plus timeZone) or reminderInMinutes; warnings are returned when the reminder is under 20 minutes or reminders are disabled.",
       z
         .object({
           title: z.string().min(1),
@@ -331,12 +348,15 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             .union([z.boolean(), dateSchema("myDay")])
             .optional(),
           steps: z.array(z.string().min(1)).optional(),
+          reminderAt: reminderAtSchema.optional(),
+          reminderInMinutes: reminderInMinutesSchema.optional(),
+          timeZone: timeZoneSchema.optional(),
         })
         .strict(),
       async (args) =>
         withMutation(
           deps,
-          (db, agentId) => {
+          (db, agentId, config) => {
             const active = listLists(db).result;
             const fallback = active.some((list) => list.id === DEFAULT_LIST_ID)
               ? DEFAULT_LIST_ID
@@ -348,7 +368,30 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
                 "No task list exists in the todo document. Create one in the app first.",
               );
             }
-            return createTask(
+
+            const warnings: string[] = [];
+            let reminderAt: number | undefined;
+            if (
+              args.reminderAt !== undefined ||
+              args.reminderInMinutes !== undefined
+            ) {
+              const resolved = resolveReminder(
+                {
+                  reminderAt: args.reminderAt,
+                  reminderInMinutes: args.reminderInMinutes,
+                  timeZone: args.timeZone,
+                },
+                {
+                  now: Date.now(),
+                  timeZone: config.timeZone,
+                  reminderEnabled: db.settings.reminderEnabled,
+                },
+              );
+              reminderAt = resolved.reminderAt ?? undefined;
+              warnings.push(...resolved.warnings);
+            }
+
+            const outcome = createTask(
               db,
               {
                 listId,
@@ -356,12 +399,14 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
                 notes: args.notes,
                 dueDate: args.dueDate,
                 dueTime: args.dueTime,
+                reminderAt,
                 importance: args.importance,
                 myDay: args.myDay,
                 steps: args.steps,
               },
               agentId,
             );
+            return attachWarnings(outcome, warnings);
           },
           (task) => `Created task "${task.title}" (${task.id}).`,
         ),
@@ -369,7 +414,7 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
 
     makeSpec(
       "todo_update_task",
-      "Update fields on an existing task. Omit fields to leave them unchanged; pass null (or an empty string for notes) to clear notes, dueDate, dueTime or myDay.",
+      "Update fields on an existing task. Omit fields to leave them unchanged; pass null (or an empty string for notes) to clear notes, dueDate, dueTime or myDay. Set reminderAt/reminderInMinutes to schedule a reminder, or clearReminder: true to remove it.",
       z
         .object({
           id: z.string().min(1),
@@ -379,12 +424,16 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
           dueTime: timeSchema.nullable().optional(),
           importance: importanceSchema.optional(),
           myDay: myDayDateSchema.optional(),
+          reminderAt: reminderAtSchema.optional(),
+          reminderInMinutes: reminderInMinutesSchema.optional(),
+          clearReminder: z.boolean().optional(),
+          timeZone: timeZoneSchema.optional(),
         })
         .strict(),
       async (args) =>
         withMutation(
           deps,
-          (db, agentId) => {
+          (db, agentId, config) => {
             const patch: TaskPatch = {};
             if (args.title !== undefined) patch.title = args.title;
             if (args.notes !== undefined) patch.notes = args.notes;
@@ -394,13 +443,38 @@ export function createToolSpecs(deps: McpDeps = {}): ToolSpec[] {
             if (args.myDay !== undefined) {
               patch.myDay = resolveMyDayDate(args.myDay);
             }
+
+            const hasReminder =
+              args.reminderAt !== undefined ||
+              args.reminderInMinutes !== undefined ||
+              args.clearReminder === true;
+            const warnings: string[] = [];
+            if (hasReminder) {
+              const resolved = resolveReminder(
+                {
+                  reminderAt: args.reminderAt,
+                  reminderInMinutes: args.reminderInMinutes,
+                  clearReminder: args.clearReminder === true,
+                  timeZone: args.timeZone,
+                },
+                {
+                  now: Date.now(),
+                  timeZone: config.timeZone,
+                  reminderEnabled: db.settings.reminderEnabled,
+                },
+              );
+              patch.reminderAt = resolved.reminderAt;
+              warnings.push(...resolved.warnings);
+            }
+
             if (Object.keys(patch).length === 0) {
               throw new BridgeError(
                 "INVALID_INPUT",
-                "Nothing to update. Provide at least one of title, notes, dueDate, dueTime, importance or myDay.",
+                "Nothing to update. Provide at least one of title, notes, dueDate, dueTime, importance, myDay, reminderAt, reminderInMinutes or clearReminder.",
               );
             }
-            return updateTask(db, args.id, patch, agentId);
+            const outcome = updateTask(db, args.id, patch, agentId);
+            return attachWarnings(outcome, warnings);
           },
           (task) => `Updated task "${task.title}".`,
         ),

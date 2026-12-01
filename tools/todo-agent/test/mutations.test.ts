@@ -283,6 +283,40 @@ describe("task mutations", () => {
     expect(undone.db.tasks).toHaveLength(done.db.tasks.length);
   });
 
+  it("shifts the reminder onto the next recurring occurrence", () => {
+    const db = seedDb();
+    const reminder = new Date(2026, 11, 1, 9, 0, 0, 0);
+    const created = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "daily reminder",
+        dueDate: "2026-12-01",
+        reminderAt: reminder.getTime(),
+      },
+      AGENT_ID,
+    );
+    expect(created.result.reminderAt).toBe(reminder.getTime());
+
+    const withRule: DB = {
+      ...created.db,
+      tasks: created.db.tasks.map((task) =>
+        task.id === created.result.id
+          ? { ...task, recurrence: { freq: "daily", interval: 1, occurrenceIndex: 1 } }
+          : task,
+      ),
+    };
+
+    const done = completeTask(withRule, created.result.id, true, AGENT_ID);
+    const nextId = done.summary.taskIds.find((id) => id !== created.result.id);
+    const next = nextId ? taskIn(done.db, nextId) : undefined;
+
+    expect(next?.dueDate).toBe("2026-12-02");
+    // The reminder keeps its offset from the due date: 09:00 on the next day.
+    expect(next?.reminderAt).toBe(new Date(2026, 11, 2, 9, 0, 0, 0).getTime());
+    expectPreserved(db, done.db);
+  });
+
   it("deletes with a tombstone and excludes the task from active queries", () => {
     const db = seedDb();
     const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);

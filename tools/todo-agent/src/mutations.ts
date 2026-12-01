@@ -27,6 +27,8 @@ export interface OperationResult<T> {
 /** Result of a mutator: the new document plus the operation summary. */
 export interface MutationOutcome<T> extends OperationResult<T> {
   db: DB;
+  /** Non-blocking advisories (e.g. reminder sync latency) for the caller. */
+  warnings?: string[];
 }
 
 export interface ChangeSummary {
@@ -53,6 +55,8 @@ export interface CreateTaskInput {
   notes?: string;
   dueDate?: string;
   dueTime?: string;
+  /** Epoch milliseconds. Reminder scheduling itself follows the app's settings. */
+  reminderAt?: number;
   importance?: "normal" | "high";
   /**
    * `true` adds the task to My Day for today, a `YYYY-MM-DD` string pins a
@@ -352,6 +356,10 @@ export function createTask(
     input.dueDate !== undefined ? requireDate(input.dueDate, "dueDate") : undefined;
   const dueTime =
     input.dueTime !== undefined ? requireTime(input.dueTime, "dueTime") : undefined;
+  const reminderAt =
+    input.reminderAt !== undefined
+      ? requireTimestamp(input.reminderAt, "reminderAt")
+      : undefined;
   const importance = requireImportance(input.importance ?? "normal");
   const myDay = resolveMyDay(input.myDay);
 
@@ -373,6 +381,7 @@ export function createTask(
     notes: input.notes,
     dueDate,
     dueTime,
+    reminderAt,
     importance,
     myDay,
     order,

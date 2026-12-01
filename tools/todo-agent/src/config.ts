@@ -1,5 +1,6 @@
 import type { SyncConfig } from "@macrohard-todo/core";
 import { BridgeError, CONFIG_MISSING_MESSAGE } from "./errors";
+import { isValidTimeZone } from "./reminder";
 
 /** Default agent identity written to `updatedBy` when `TODO_AGENT_ID` is unset. */
 export const DEFAULT_AGENT_ID = "agent:unknown";
@@ -11,6 +12,8 @@ export interface BridgeConfig {
   webdavPassword: string;
   /** Identity stamped on every entity the agent touches. */
   agentId: string;
+  /** Optional default IANA timezone for wall-clock reminders (`TODO_TIMEZONE`). */
+  timeZone?: string;
   /** Fixed for this scope: the bridge only supports plain JSON documents. */
   encrypt: false;
 }
@@ -60,11 +63,20 @@ export function loadConfig(env: Env = process.env): BridgeConfig {
     throw missingConfig("TODO_WEBDAV_URL must use http or https");
   }
 
+  const timeZone = read(env, "TODO_TIMEZONE") || undefined;
+  if (timeZone !== undefined && !isValidTimeZone(timeZone)) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      `TODO_TIMEZONE is not a valid IANA time zone: "${timeZone}".`,
+    );
+  }
+
   return {
     webdavUrl,
     webdavUser,
     webdavPassword,
     agentId: read(env, "TODO_AGENT_ID") || DEFAULT_AGENT_ID,
+    timeZone,
     encrypt: false,
   };
 }

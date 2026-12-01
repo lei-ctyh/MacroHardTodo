@@ -51,6 +51,11 @@ import {
   type TaskPatch,
 } from "./mutations";
 import { createWebdavTransport } from "./transport";
+import {
+  parseDurationToMinutes,
+  resolveReminder,
+  type ReminderInput,
+} from "./reminder";
 
 export type OutputSink = (text: string) => void;
 
@@ -72,6 +77,7 @@ interface CommandSuccess<T> {
   uploaded: boolean;
   message: string;
   human: string;
+  warnings?: string[];
 }
 
 interface CommandContext {
@@ -111,6 +117,7 @@ Environment (required):
   TODO_WEBDAV_USER        WebDAV username
   TODO_WEBDAV_PASSWORD    WebDAV app password
   TODO_AGENT_ID           Optional attribution, defaults to agent:unknown
+  TODO_TIMEZONE           Optional IANA zone for wall-clock reminders
 
 Read commands:
   todo lists [--json]
@@ -120,8 +127,10 @@ Read commands:
 
 Write commands:
   todo add <title> [--list <id>] [--due today|tomorrow|YYYY-MM-DD] [--time HH:mm]
+                   [--remind <value>] [--remind-in <30m|2h|1d>] [--timezone <IANA>]
                    [--importance normal|high] [--myday] [--notes <text>] [--step <title>]...
   todo update <id> [--title <text>] [--due <date>] [--time <time>] [--importance <level>] [--notes <text>]
+                   [--remind <value>] [--remind-in <duration>] [--no-remind] [--timezone <IANA>]
   todo complete <id>
   todo uncomplete <id>
   todo myday <id> [--date today|tomorrow|YYYY-MM-DD] [--remove]
@@ -136,6 +145,10 @@ Examples:
   todo tasks --overdue --json
   todo add "Submit weekly report" --due tomorrow --time 15:00 --importance high --myday
   todo add "Groceries" --list list_default --step "Milk" --step "Eggs"
+  todo add "Call mom" --remind-in 30m --json
+  todo add "Flight" --remind "2026-12-02 09:00" --timezone Asia/Shanghai --json
+  todo update task_abc --remind 2026-12-02T09:00:00+08:00
+  todo update task_abc --no-remind
   todo update task_abc --due 2026-12-03 --notes ""
   todo complete task_abc
   todo myday task_abc --remove
@@ -146,6 +159,10 @@ Examples:
 
 Notes:
   - Dates accept today, tomorrow and YYYY-MM-DD (local time).
+  - --remind accepts an ISO timestamp with offset, epoch milliseconds, or
+    YYYY-MM-DD HH:mm (which needs --timezone or TODO_TIMEZONE).
+  - --remind-in accepts 30m, 2h or 1d; --no-remind clears a reminder.
+  - Reminders under 20 minutes and disabled reminders return warnings.
   - Deleting is a tombstone and requires --yes.
   - Use --json for machine-readable output; every error has a stable code.
 
@@ -205,6 +222,9 @@ function formatTaskDetail(task: Task): string {
   if (task.dueDate) {
     lines.push(`  due: ${task.dueDate}${task.dueTime ? ` ${task.dueTime}` : ""}`);
   }
+  if (task.reminderAt) {
+    lines.push(`  reminder: ${new Date(task.reminderAt).toISOString()}`);
+  }
   lines.push(`  importance: ${task.importance}`);
   if (task.myDay !== undefined) lines.push(`  my day: ${task.myDay ?? "no"}`);
   if (task.notes) lines.push(`  notes: ${task.notes}`);
@@ -222,6 +242,46 @@ function describeWrite(
 ): string {
   if (ctx.dryRun) return `Dry run: ${preview}. No changes uploaded.`;
   return done;
+}
+
+/**
+ * Translate reminder flags into a `ReminderInput`, or `null` when the command
+ * does not touch the reminder. Conflicting flags fail before any write.
+ */
+function reminderInputFromFlags(flags: CliFlags): ReminderInput | null {
+  const hasRemind = flags.remind !== undefined;
+  const hasRelative = flags.remindIn !== undefined;
+  if (!hasRemind && !hasRelative && !flags.noRemind) return null;
+
+  if (flags.noRemind) {
+    if (hasRemind || hasRelative) {
+      throw new BridgeError(
+        "INVALID_INPUT",
+        "Use either --no-remind or --remind/--remind-in, not both.",
+      );
+    }
+    return { clearReminder: true, timeZone: flags.timezone };
+  }
+  if (hasRemind && hasRelative) {
+    throw new BridgeError(
+      "INVALID_INPUT",
+      "Use either --remind or --remind-in, not both.",
+    );
+  }
+  return {
+    reminderAt: flags.remind,
+    reminderInMinutes: hasRelative
+      ? parseDurationToMinutes(flags.remindIn as string)
+      : undefined,
+    timeZone: flags.timezone,
+  };
+}
+
+function attachWarnings<T>(
+  outcome: MutationOutcome<T>,
+  warnings: string[],
+): MutationOutcome<T> {
+  return warnings.length > 0 ? { ...outcome, warnings } : outcome;
 }
 
 // ---------------------------------------------------------------------------
@@ -252,6 +312,7 @@ async function withMutation<T>(
     uploaded: outcome.uploaded,
     message,
     human,
+    warnings: outcome.warnings?.length ? outcome.warnings : undefined,
   };
 }
 
@@ -365,6 +426,7 @@ async function runAdd(
   }
 
   const flags = ctx.flags;
+  const reminderInput = reminderInputFromFlags(flags);
   const input = {
     title,
     notes: flags.notes,
@@ -392,7 +454,27 @@ async function runAdd(
           "No task list exists in the todo document. Create one in the app first.",
         );
       }
-      return createTask(db, { listId, ...input }, ctx.config.agentId);
+
+      // Reminder warnings depend on the downloaded document's settings, so
+      // resolution runs inside the mutator and never mutates settings.
+      const warnings: string[] = [];
+      let reminderAt: number | undefined;
+      if (reminderInput) {
+        const resolved = resolveReminder(reminderInput, {
+          now: Date.now(),
+          timeZone: ctx.config.timeZone,
+          reminderEnabled: db.settings.reminderEnabled,
+        });
+        reminderAt = resolved.reminderAt ?? undefined;
+        warnings.push(...resolved.warnings);
+      }
+
+      const outcome = createTask(
+        db,
+        { listId, ...input, reminderAt },
+        ctx.config.agentId,
+      );
+      return attachWarnings(outcome, warnings);
     },
     (task) => ({
       message: describeWrite(
@@ -411,6 +493,7 @@ async function runUpdate(
 ): Promise<CommandSuccess<Task>> {
   const id = requireArg(args[0], "task id");
   const flags = ctx.flags;
+  const reminderInput = reminderInputFromFlags(flags);
 
   const patch: TaskPatch = {};
   if (flags.title !== undefined) patch.title = flags.title;
@@ -423,16 +506,30 @@ async function runUpdate(
   if (flags.importance !== undefined) patch.importance = parseImportance(flags.importance);
   if (flags.notes !== undefined) patch.notes = flags.notes === "" ? null : flags.notes;
 
-  if (Object.keys(patch).length === 0) {
+  if (Object.keys(patch).length === 0 && !reminderInput) {
     throw new BridgeError(
       "INVALID_INPUT",
-      "Nothing to update. Provide at least one of --title, --due, --time, --importance or --notes.",
+      "Nothing to update. Provide at least one of --title, --due, --time, --importance, --notes, --remind, --remind-in or --no-remind.",
     );
   }
 
   return withMutation(
     ctx,
-    (db) => updateTask(db, id, patch, ctx.config.agentId),
+    (db) => {
+      const nextPatch: TaskPatch = { ...patch };
+      const warnings: string[] = [];
+      if (reminderInput) {
+        const resolved = resolveReminder(reminderInput, {
+          now: Date.now(),
+          timeZone: ctx.config.timeZone,
+          reminderEnabled: db.settings.reminderEnabled,
+        });
+        nextPatch.reminderAt = resolved.reminderAt;
+        warnings.push(...resolved.warnings);
+      }
+      const outcome = updateTask(db, id, nextPatch, ctx.config.agentId);
+      return attachWarnings(outcome, warnings);
+    },
     (task) => ({
       message: describeWrite(
         ctx,
@@ -797,15 +894,22 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<number
   }
 
   if (parsed.flags.json) {
-    emitJson(stdout, {
+    const envelope: Record<string, unknown> = {
       ok: true,
       data: result.data,
       changes: [result.summary],
       uploaded: result.uploaded,
       message: result.message,
-    });
+    };
+    if (result.warnings && result.warnings.length > 0) {
+      envelope.warnings = result.warnings;
+    }
+    emitJson(stdout, envelope);
   } else {
     emit(stdout, result.human);
+    for (const warning of result.warnings ?? []) {
+      emit(stdout, `Warning: ${warning}`);
+    }
   }
   return 0;
 }
