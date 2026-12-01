@@ -7,7 +7,7 @@
   "workspaces": [
     "packages/*",
     "apps/desktop",
-    "tools/*"
+    "apps/agent-bridge"
   ],
   "scripts": {
     "dev": "npm --workspace @macrohard-todo/desktop run dev",
@@ -21,7 +21,10 @@
     "mobile:dev": "npm --prefix apps/mobile run start -- --dev-client --tunnel",
     "mobile:android": "npm --prefix apps/mobile run android",
     "mobile:ios": "npm --prefix apps/mobile run ios",
-    "mobile:typecheck": "npm --prefix apps/mobile run typecheck"
+    "mobile:typecheck": "npm --prefix apps/mobile run typecheck",
+    "agent:build": "npm --prefix apps/agent-bridge run build",
+    "agent:test": "npm --prefix apps/agent-bridge test",
+    "agent:typecheck": "npm --prefix apps/agent-bridge run typecheck"
   },
   "devDependencies": {
     "sharp": "^0.35.6",

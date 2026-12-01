@@ -4,7 +4,7 @@
 
 桥接是一个**独立的第三方同步客户端**：它读写远端 `data.json`，手机和桌面端不需要任何改动，按原有节奏同步后即可看到 Agent 的修改。
 
-- 工具目录：[tools/todo-agent](../tools/todo-agent)
+- 工具目录：[apps/agent-bridge](../apps/agent-bridge)
 - Agent 规则（仓库级）：[AGENTS.md](../AGENTS.md#ai-todo-maintenance)
 - Claude Code 技能：[.claude/skills/todo-maintenance/SKILL.md](../.claude/skills/todo-maintenance/SKILL.md)
 
@@ -33,7 +33,7 @@ App 本身不依赖 WebDAV，但没有 WebDAV 时桥接无法工作。
 Hermes / OpenClaw（云端）        Claude Code（本地）
           │  shell 或 MCP              │  MCP (stdio / http)
           ▼                            ▼
-                 tools/todo-agent
+                 apps/agent-bridge
         ┌────────────────────────────────┐
         │ CLI (`todo`)    MCP (`todo-mcp`)│
         │       共享的纯 DB 变更逻辑       │
@@ -62,13 +62,13 @@ Hermes / OpenClaw（云端）        Claude Code（本地）
 npm install
 
 # 构建桥接（输出 dist/cli.js 与 dist/mcp.js）
-npm --prefix tools/todo-agent run build
+npm --prefix apps/agent-bridge run build
 ```
 
 构建产物：
 
-- `tools/todo-agent/dist/cli.js` —— `todo` CLI
-- `tools/todo-agent/dist/mcp.js` —— `todo-mcp` MCP 服务器
+- `apps/agent-bridge/dist/cli.js` —— `todo` CLI
+- `apps/agent-bridge/dist/mcp.js` —— `todo-mcp` MCP 服务器
 
 ---
 
@@ -118,7 +118,7 @@ $env:TODO_AGENT_ID='agent:hermes'
 CLI 的完整命令以 `--help` 为准：
 
 ```bash
-node tools/todo-agent/dist/cli.js --help
+node apps/agent-bridge/dist/cli.js --help
 ```
 
 ### 5.1 设置别名
@@ -126,7 +126,7 @@ node tools/todo-agent/dist/cli.js --help
 Bash：
 
 ```bash
-alias todo='node /path/to/MacroHardTodo/tools/todo-agent/dist/cli.js'
+alias todo='node /path/to/MacroHardTodo/apps/agent-bridge/dist/cli.js'
 ```
 
 PowerShell：
@@ -321,7 +321,7 @@ todo add "预览任务" --due tomorrow --dry-run --json
 MCP 服务器默认走 stdio，适合 Claude Code；`--http` 提供带 Bearer Token 的 Streamable HTTP，适合与桥接同机的云端 Agent。
 
 ```bash
-node tools/todo-agent/dist/mcp.js --help
+node apps/agent-bridge/dist/mcp.js --help
 ```
 
 ### 6.1 Claude Code（stdio）
@@ -333,7 +333,7 @@ node tools/todo-agent/dist/mcp.js --help
   "mcpServers": {
     "macrohard-todo": {
       "command": "node",
-      "args": ["/absolute/path/to/MacroHardTodo/tools/todo-agent/dist/mcp.js"],
+      "args": ["/absolute/path/to/MacroHardTodo/apps/agent-bridge/dist/mcp.js"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -353,7 +353,7 @@ claude mcp add macrohard-todo \
   --env TODO_WEBDAV_USER='you@example.com' \
   --env TODO_WEBDAV_PASSWORD='<应用密码>' \
   --env TODO_AGENT_ID='agent:claude-code' \
-  -- node /absolute/path/to/MacroHardTodo/tools/todo-agent/dist/mcp.js
+  -- node /absolute/path/to/MacroHardTodo/apps/agent-bridge/dist/mcp.js
 ```
 
 配置后用 `claude mcp list` 检查连接。每个工具返回的文本是统一的 JSON 信封；失败时 `isError: true` 且信封里带 `error.code`。
@@ -395,7 +395,7 @@ claude mcp add macrohard-todo \
 ```bash
 export TODO_MCP_TOKEN='<随机长字符串>'
 export TODO_HTTP_PORT=8787
-node tools/todo-agent/dist/mcp.js --http
+node apps/agent-bridge/dist/mcp.js --http
 ```
 
 - 默认绑定 `127.0.0.1:8787`，支持 `POST`、`GET`、`DELETE`。
@@ -436,14 +436,14 @@ export TODO_WEBDAV_USER='you@example.com'
 export TODO_WEBDAV_PASSWORD='<应用密码>'
 export TODO_AGENT_ID='agent:hermes'
 
-node /opt/macrohard-todo/tools/todo-agent/dist/cli.js tasks --overdue --json
+node /opt/macrohard-todo/apps/agent-bridge/dist/cli.js tasks --overdue --json
 ```
 
 建议：
 
 - 把构建后的 `dist/` 与 Node 20 一起部署到服务器；无需安装仓库其他依赖。
 - 用 `--json` 读取结果，用退出码判断成功/失败。
-- 如果 Agent 支持 MCP，优先注册 `tools/todo-agent/dist/mcp.js`（同机 stdio）或上述 HTTP 端点。
+- 如果 Agent 支持 MCP，优先注册 `apps/agent-bridge/dist/mcp.js`（同机 stdio）或上述 HTTP 端点。
 - 凭据放进服务器的 secret manager，不要硬编码在 Agent 的提示词或脚本中。
 
 ---
@@ -524,7 +524,7 @@ todo tasks --json
 最小验证：
 
 ```bash
-node tools/todo-agent/dist/cli.js tasks --json
+node apps/agent-bridge/dist/cli.js tasks --json
 ```
 
 预期（退出码 `0`，stdout 为单个 JSON 对象）：
@@ -572,7 +572,7 @@ todo delete <新任务id> --yes --json
 未配置 WebDAV 时的预期：
 
 ```bash
-node tools/todo-agent/dist/cli.js tasks --json; echo "exit=$?"
+node apps/agent-bridge/dist/cli.js tasks --json; echo "exit=$?"
 # {"ok":false,"error":{"code":"CONFIG_MISSING","message":"AI todo maintenance requires WebDAV sync. ..."}}
 # exit=2
 ```

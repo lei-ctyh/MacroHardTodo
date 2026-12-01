@@ -13,10 +13,10 @@ Maintain the user's MacroHard Todo tasks through the AI bridge. Never edit the J
 - Otherwise use the CLI:
 
 ```bash
-node tools/todo-agent/dist/cli.js <command> [options]
+node apps/agent-bridge/dist/cli.js <command> [options]
 ```
 
-If `dist/` is missing, build once with `npm --prefix tools/todo-agent run build` (Node 20+).
+If `dist/` is missing, build once with `npm --prefix apps/agent-bridge run build` (Node 20+).
 
 ## Workflow
 

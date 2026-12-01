@@ -88,12 +88,12 @@ Components call these inside `useMemo` keyed by `db` and the relevant view.
 
 ### 1. Scope / Trigger
 
-External agents (Hermes/OpenClaw on a cloud server, Claude Code on a PC) maintain todos through `tools/todo-agent`, exposed as the `todo` CLI and a `todo-mcp` MCP server. The bridge is not part of the apps; it is another WebDAV sync client. Any change to this contract affects desktop, mobile and every agent.
+External agents (Hermes/OpenClaw on a cloud server, Claude Code on a PC) maintain todos through `apps/agent-bridge`, exposed as the `todo` CLI and a `todo-mcp` MCP server. The bridge is not part of the apps; it is another WebDAV sync client. Any change to this contract affects desktop, mobile and every agent.
 
 ### 2. Signatures
 
 ```ts
-// tools/todo-agent public surface
+// apps/agent-bridge public surface
 loadConfig(env?): BridgeConfig            // WebDAV env required
 readRemote(config, transport?): Promise<{ db: DB; etag: string | null }>
 mutateRemote<T>(config, mutator: (db: DB) => MutationOutcome<T>, options?): Promise<MutateRemoteOutcome<T>>
