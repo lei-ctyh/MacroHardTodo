@@ -6,8 +6,11 @@ const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(scriptsDir, "..");
 
 await build({
-  entryPoints: [path.join(packageRoot, "src", "bin.ts")],
-  outfile: path.join(packageRoot, "dist", "cli.js"),
+  entryPoints: {
+    cli: path.join(packageRoot, "src", "bin.ts"),
+    mcp: path.join(packageRoot, "src", "mcp-bin.ts"),
+  },
+  outdir: path.join(packageRoot, "dist"),
   bundle: true,
   platform: "node",
   format: "esm",
