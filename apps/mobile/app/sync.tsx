@@ -531,11 +531,16 @@ export default function SyncScreen() {
             ]}
             onPress={() => {
               void triggerBackgroundSyncForTesting().then(({ ok, detail }) => {
+                const registered =
+                  detail.includes("registered=true") &&
+                  detail.includes("status=available");
                 Alert.alert(
                   "后台同步测试",
                   ok
                     ? `已请求系统执行后台任务（${detail}）。按 Home 切到后台，稍后回到 App 查看数据是否更新。`
-                    : `触发失败：${detail}`,
+                    : registered
+                      ? `任务已注册（${detail}）。iOS 的测试触发依赖系统私有 API，可能不生效；请按 Home 切到后台，等待系统调度（同步成功后「上次同步」时间会更新）。`
+                      : `触发失败：${detail}`,
                 );
               });
             }}
