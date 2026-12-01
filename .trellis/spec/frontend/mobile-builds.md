@@ -60,6 +60,18 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 
 ---
 
+## Background sync
+
+- `apps/mobile/src/sync/backgroundSync.ts` defines and registers the headless task.
+- Registered only when `webdavUrl` + `webdavUser` are set; unregistered when cleared.
+- Task flow: `init()` → skip if no WebDAV config or `sync.running` → `syncNow()`.
+- `syncNow()` is re-entrancy safe (returns immediately when already running).
+- Android uses WorkManager (~15 min minimum); iOS uses BGTaskScheduler opportunistically.
+  Force-quitting the app disables iOS background execution until relaunch.
+- The task must be imported from `apps/mobile/index.js` at bundle load; headless
+  launches do not mount routes.
+- Changing this native module requires rebuilding the dev client and release artifacts.
+
 ## Artifacts
 
 - `mobile-build.yml`: `app-debug.apk`, `MacroHardTodo-unsigned.ipa`
