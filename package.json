@@ -6,7 +6,8 @@
   "license": "MIT",
   "workspaces": [
     "packages/*",
-    "apps/desktop"
+    "apps/desktop",
+    "tools/*"
   ],
   "scripts": {
     "dev": "npm --workspace @macrohard-todo/desktop run dev",

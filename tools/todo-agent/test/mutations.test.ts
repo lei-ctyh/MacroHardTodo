@@ -1,0 +1,379 @@
+import { DEFAULT_LIST_ID, todayISO, type DB } from "@macrohard-todo/core";
+import { describe, expect, it } from "vitest";
+import {
+  addStep,
+  completeTask,
+  createTask,
+  deleteStep,
+  deleteTask,
+  getTask,
+  listGroups,
+  listLists,
+  listTasks,
+  moveTask,
+  setMyDay,
+  toggleStep,
+  updateStep,
+  updateTask,
+  type CreateTaskInput,
+  type TaskPatch,
+} from "../src/mutations";
+import {
+  AGENT_ID,
+  WORK_LIST_ID,
+  expectCode,
+  expectPreserved,
+  seedDb,
+} from "./helpers";
+
+function taskIn(db: DB, id: string) {
+  const task = db.tasks.find((candidate) => candidate.id === id);
+  if (!task) throw new Error(`task ${id} missing`);
+  return task;
+}
+
+describe("read operations", () => {
+  it("lists active lists and groups", () => {
+    const db = seedDb();
+    const lists = listLists(db);
+    expect(lists.result.map((list) => list.id)).toEqual([DEFAULT_LIST_ID, WORK_LIST_ID]);
+    expect(lists.summary.action).toBe("list.lists");
+
+    const groups = listGroups(db);
+    expect(groups.result).toEqual([]);
+    expect(groups.summary.action).toBe("list.groups");
+  });
+
+  it("filters tasks by mode, list and search text", () => {
+    const db = seedDb();
+    const today = todayISO();
+    const alpha = createTask(
+      db,
+      { listId: DEFAULT_LIST_ID, title: "Alpha report", dueDate: today, myDay: true },
+      AGENT_ID,
+    );
+    const beta = createTask(
+      alpha.db,
+      { listId: DEFAULT_LIST_ID, title: "Beta", dueDate: "2000-01-01" },
+      AGENT_ID,
+    );
+
+    expect(listTasks(beta.db, { filter: "today" }).result.map((task) => task.id)).toEqual([
+      alpha.result.id,
+    ]);
+    expect(listTasks(beta.db, { filter: "overdue" }).result.map((task) => task.id)).toEqual([
+      beta.result.id,
+    ]);
+    expect(
+      listTasks(beta.db, { filter: "myDay" }).result.map((task) => task.id),
+    ).toContain(alpha.result.id);
+    expect(listTasks(beta.db, { search: "alpha" }).result.map((task) => task.id)).toEqual([
+      alpha.result.id,
+    ]);
+    expect(listTasks(beta.db, { listId: WORK_LIST_ID }).result).toEqual([]);
+  });
+
+  it("returns a single task or NOT_FOUND", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "Read me" }, AGENT_ID);
+    expect(getTask(created.db, created.result.id).result.title).toBe("Read me");
+    expectCode(() => getTask(created.db, "task_missing"), "NOT_FOUND");
+  });
+});
+
+describe("task mutations", () => {
+  it("creates a task with app-compatible ordering (newest on top)", () => {
+    const db = seedDb();
+    const first = createTask(db, { listId: DEFAULT_LIST_ID, title: "  First  " }, AGENT_ID);
+    expect(first.result.title).toBe("First");
+    expect(first.result.listId).toBe(DEFAULT_LIST_ID);
+    expect(first.result.updatedBy).toBe(AGENT_ID);
+    expect(first.result.completed).toBe(false);
+    expect(first.result.importance).toBe("normal");
+    expect(first.result.myDay).toBeNull();
+    expect(first.result.order).toBe(0);
+
+    const second = createTask(first.db, { listId: DEFAULT_LIST_ID, title: "Second" }, AGENT_ID);
+    expect(second.result.order).toBe(-1);
+
+    const third = createTask(second.db, { listId: DEFAULT_LIST_ID, title: "Third" }, AGENT_ID);
+    expect(third.result.order).toBe(-2);
+    expectPreserved(db, third.db);
+  });
+
+  it("appends tasks when addTasksOnTop is disabled", () => {
+    const db = seedDb();
+    const base: DB = { ...db, settings: { ...db.settings, addTasksOnTop: false } };
+    const first = createTask(base, { listId: DEFAULT_LIST_ID, title: "First" }, AGENT_ID);
+    const second = createTask(first.db, { listId: DEFAULT_LIST_ID, title: "Second" }, AGENT_ID);
+    expect(first.result.order).toBe(0);
+    expect(second.result.order).toBe(1);
+  });
+
+  it("supports due date, time, importance, my day, notes and initial steps", () => {
+    const db = seedDb();
+    const created = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "Plan",
+        notes: "keep it short",
+        dueDate: "2026-12-25",
+        dueTime: "09:30",
+        importance: "high",
+        myDay: true,
+        steps: ["draft", { title: "review", completed: true }],
+      },
+      AGENT_ID,
+    );
+    expect(created.result.dueDate).toBe("2026-12-25");
+    expect(created.result.dueTime).toBe("09:30");
+    expect(created.result.importance).toBe("high");
+    expect(created.result.myDay).toBe(todayISO());
+    expect(created.result.notes).toBe("keep it short");
+    expect(created.result.steps.map((step) => step.title)).toEqual(["draft", "review"]);
+    expect(created.result.steps[1]?.completed).toBe(true);
+    expect(created.result.steps.every((step) => step.updatedBy === AGENT_ID)).toBe(true);
+  });
+
+  it("rejects invalid create input", () => {
+    const db = seedDb();
+    expectCode(
+      () => createTask(db, { listId: "list_missing", title: "x" }, AGENT_ID),
+      "NOT_FOUND",
+    );
+    expectCode(() => createTask(db, { listId: DEFAULT_LIST_ID, title: "   " }, AGENT_ID), "INVALID_INPUT");
+    expectCode(
+      () =>
+        createTask(
+          db,
+          { listId: DEFAULT_LIST_ID, title: "x", dueDate: "2026-02-30" },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () =>
+        createTask(
+          db,
+          { listId: DEFAULT_LIST_ID, title: "x", dueTime: "25:00" },
+          AGENT_ID,
+        ),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("rejects malformed runtime input with INVALID_INPUT", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+
+    const nullStep = {
+      listId: DEFAULT_LIST_ID,
+      title: "x",
+      steps: [null],
+    } as unknown as CreateTaskInput;
+    expectCode(() => createTask(db, nullStep, AGENT_ID), "INVALID_INPUT");
+
+    const nonArraySteps = {
+      listId: DEFAULT_LIST_ID,
+      title: "x",
+      steps: "draft",
+    } as unknown as CreateTaskInput;
+    expectCode(() => createTask(db, nonArraySteps, AGENT_ID), "INVALID_INPUT");
+
+    expectCode(
+      () => updateTask(created.db, created.result.id, null as unknown as TaskPatch, AGENT_ID),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("updates mutable fields with monotonic timestamps", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+
+    const first = updateTask(
+      created.db,
+      created.result.id,
+      { title: "B", importance: "high" },
+      AGENT_ID,
+    );
+    expect(first.result.title).toBe("B");
+    expect(first.result.importance).toBe("high");
+    expect(first.result.updatedAt).toBeGreaterThan(created.result.updatedAt);
+
+    const second = updateTask(first.db, created.result.id, { notes: "hi" }, AGENT_ID);
+    expect(second.result.updatedAt).toBeGreaterThan(first.result.updatedAt);
+    expect(second.result.updatedBy).toBe(AGENT_ID);
+    expectPreserved(db, second.db);
+  });
+
+  it("rejects unknown ids and unknown fields", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+    expectCode(() => updateTask(created.db, "task_missing", { title: "x" }, AGENT_ID), "NOT_FOUND");
+
+    const patch = { listId: WORK_LIST_ID } as unknown as TaskPatch;
+    expectCode(
+      () => updateTask(created.db, created.result.id, patch, AGENT_ID),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("completes and uncompletes a task", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+
+    const done = completeTask(created.db, created.result.id, true, AGENT_ID);
+    expect(done.result.completed).toBe(true);
+    expect(done.result.completedAt).toBeTypeOf("number");
+    expect(listTasks(done.db, { filter: "completed" }).result).toHaveLength(1);
+    expect(listTasks(done.db, { filter: "all" }).result).toHaveLength(0);
+
+    const undone = completeTask(done.db, created.result.id, false, AGENT_ID);
+    expect(undone.result.completed).toBe(false);
+    expect(undone.result.completedAt).toBeUndefined();
+    expect(done.result.updatedBy).toBe(AGENT_ID);
+    expectPreserved(db, done.db);
+    expectPreserved(db, undone.db);
+  });
+
+  it("creates the next occurrence when completing a recurring task", () => {
+    const db = seedDb();
+    const created = createTask(
+      db,
+      {
+        listId: DEFAULT_LIST_ID,
+        title: "daily",
+        dueDate: "2026-12-01",
+        steps: ["one"],
+        myDay: true,
+      },
+      AGENT_ID,
+    );
+    const withRule: DB = {
+      ...created.db,
+      tasks: created.db.tasks.map((task) =>
+        task.id === created.result.id
+          ? { ...task, recurrence: { freq: "daily", interval: 1, occurrenceIndex: 1 } }
+          : task,
+      ),
+    };
+
+    const done = completeTask(withRule, created.result.id, true, AGENT_ID);
+    expect(done.summary.taskIds).toHaveLength(2);
+    const nextId = done.summary.taskIds.find((id) => id !== created.result.id);
+    const next = nextId ? taskIn(done.db, nextId) : undefined;
+    expect(next).toBeDefined();
+    expect(next?.completed).toBe(false);
+    expect(next?.dueDate).toBe("2026-12-02");
+    expect(next?.myDay).toBeNull();
+    expect(next?.occurrenceKey).toBe(`${created.result.id}:2026-12-02`);
+    expect(next?.steps).toHaveLength(1);
+    expect(next?.steps[0]?.id).not.toBe(created.result.steps[0]?.id);
+    expect(next?.updatedBy).toBe(AGENT_ID);
+    expect(next?.updatedAt).toBeGreaterThanOrEqual(created.result.updatedAt);
+    expectPreserved(db, done.db);
+
+    // Completing again must not spawn a duplicate of the same occurrence.
+    const again = completeTask(done.db, created.result.id, true, AGENT_ID);
+    expect(again.summary.taskIds).toHaveLength(1);
+    expect(again.db.tasks).toHaveLength(done.db.tasks.length);
+
+    const undone = completeTask(done.db, created.result.id, false, AGENT_ID);
+    expect(undone.db.tasks).toHaveLength(done.db.tasks.length);
+  });
+
+  it("deletes with a tombstone and excludes the task from active queries", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+
+    const deleted = deleteTask(created.db, created.result.id, AGENT_ID);
+    expect(deleted.result.deletedAt).toBeTypeOf("number");
+    expect(deleted.db.tasks).toHaveLength(1);
+    expect(taskIn(deleted.db, created.result.id).deletedAt).toBeTypeOf("number");
+    expect(listTasks(deleted.db).result).toHaveLength(0);
+    expectCode(() => getTask(deleted.db, created.result.id), "NOT_FOUND");
+    expectPreserved(db, deleted.db);
+  });
+
+  it("sets and clears my day", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+
+    const set = setMyDay(created.db, created.result.id, "2026-12-01", AGENT_ID);
+    expect(set.result.myDay).toBe("2026-12-01");
+
+    const cleared = setMyDay(set.db, created.result.id, null, AGENT_ID);
+    expect(cleared.result.myDay).toBeNull();
+    expect(cleared.result.updatedBy).toBe(AGENT_ID);
+    expectPreserved(db, set.db);
+    expectPreserved(db, cleared.db);
+    expectCode(
+      () => setMyDay(created.db, created.result.id, "01-12-2026", AGENT_ID),
+      "INVALID_INPUT",
+    );
+  });
+
+  it("moves a task to another list", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+
+    const moved = moveTask(created.db, created.result.id, WORK_LIST_ID, AGENT_ID);
+    expect(moved.result.listId).toBe(WORK_LIST_ID);
+    expect(moved.result.order).toBe(0);
+    expect(moved.result.updatedBy).toBe(AGENT_ID);
+    expect(listTasks(moved.db, { listId: WORK_LIST_ID }).result).toHaveLength(1);
+    expect(listTasks(moved.db, { listId: DEFAULT_LIST_ID }).result).toHaveLength(0);
+    expectPreserved(db, moved.db);
+
+    expectCode(
+      () => moveTask(created.db, created.result.id, "list_missing", AGENT_ID),
+      "NOT_FOUND",
+    );
+  });
+});
+
+describe("step mutations", () => {
+  it("adds, updates, toggles and tombstones a step while touching the parent task", () => {
+    const db = seedDb();
+    const created = createTask(db, { listId: DEFAULT_LIST_ID, title: "A" }, AGENT_ID);
+    const taskId = created.result.id;
+
+    const added = addStep(created.db, taskId, " step 1 ", AGENT_ID);
+    expect(added.result.title).toBe("step 1");
+    expect(added.result.completed).toBe(false);
+    expect(added.result.updatedBy).toBe(AGENT_ID);
+    expect(taskIn(added.db, taskId).updatedAt).toBeGreaterThan(created.result.updatedAt);
+
+    const updated = updateStep(
+      added.db,
+      taskId,
+      added.result.id,
+      { title: "renamed", completed: true },
+      AGENT_ID,
+    );
+    expect(updated.result.title).toBe("renamed");
+    expect(updated.result.completed).toBe(true);
+    expect(updated.result.updatedAt).toBeGreaterThan(added.result.updatedAt);
+
+    const toggled = toggleStep(updated.db, taskId, added.result.id, AGENT_ID);
+    expect(toggled.result.completed).toBe(false);
+
+    const removed = deleteStep(toggled.db, taskId, added.result.id, AGENT_ID);
+    expect(removed.result.deletedAt).toBeTypeOf("number");
+    expect(taskIn(removed.db, taskId).steps).toHaveLength(1);
+    expect(taskIn(removed.db, taskId).updatedAt).toBeGreaterThan(
+      taskIn(toggled.db, taskId).updatedAt,
+    );
+
+    expectCode(
+      () => addStep(created.db, taskId, "   ", AGENT_ID),
+      "INVALID_INPUT",
+    );
+    expectCode(
+      () => updateStep(created.db, taskId, "step_missing", { title: "x" }, AGENT_ID),
+      "NOT_FOUND",
+    );
+    expectPreserved(db, removed.db);
+  });
+});

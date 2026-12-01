@@ -1,0 +1,667 @@
+import {
+  activeGroups,
+  activeLists,
+  activeTasks,
+  buildNextTask,
+  createTask as coreCreateTask,
+  isOverdue,
+  matchesQuery,
+  nextDateForTask,
+  taskById,
+  todayISO,
+  uid,
+  type DB,
+  type Step,
+  type Task,
+  type TaskGroup,
+  type TaskList,
+} from "@macrohard-todo/core";
+import { BridgeError } from "./errors";
+
+/** Result of an operation, independent of the mutated document. */
+export interface OperationResult<T> {
+  result: T;
+  summary: ChangeSummary;
+}
+
+/** Result of a mutator: the new document plus the operation summary. */
+export interface MutationOutcome<T> extends OperationResult<T> {
+  db: DB;
+}
+
+export interface ChangeSummary {
+  /** Stable action identifier, e.g. `task.create`. */
+  action: string;
+  /** Tasks affected by the operation. */
+  taskIds: string[];
+  details?: Record<string, unknown>;
+}
+
+export type TaskFilterMode = "all" | "myDay" | "today" | "overdue" | "completed";
+
+export interface TaskFilters {
+  /** Defaults to `all` (active, incomplete tasks). */
+  filter?: TaskFilterMode;
+  listId?: string;
+  /** Case-insensitive full-text search over title, notes, tags and steps. */
+  search?: string;
+}
+
+export interface CreateTaskInput {
+  listId: string;
+  title: string;
+  notes?: string;
+  dueDate?: string;
+  dueTime?: string;
+  importance?: "normal" | "high";
+  /**
+   * `true` adds the task to My Day for today, a `YYYY-MM-DD` string pins a
+   * specific day, and `null`/`false`/omitted leaves it out of My Day.
+   */
+  myDay?: string | boolean | null;
+  steps?: Array<string | { title: string; completed?: boolean }>;
+}
+
+export interface TaskPatch {
+  title?: string;
+  notes?: string | null;
+  dueDate?: string | null;
+  dueTime?: string | null;
+  reminderAt?: number | null;
+  importance?: "normal" | "high";
+  myDay?: string | null;
+}
+
+export interface StepPatch {
+  title?: string;
+  completed?: boolean;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const MUTABLE_TASK_FIELDS = [
+  "title",
+  "notes",
+  "dueDate",
+  "dueTime",
+  "reminderAt",
+  "importance",
+  "myDay",
+] as const;
+
+function isMutableTaskField(key: string): boolean {
+  return (MUTABLE_TASK_FIELDS as readonly string[]).includes(key);
+}
+
+function invalidInput(message: string): BridgeError {
+  return new BridgeError("INVALID_INPUT", message);
+}
+
+function notFound(message: string): BridgeError {
+  return new BridgeError("NOT_FOUND", message);
+}
+
+function requireTitle(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw invalidInput("Task and step titles must be non-empty strings.");
+  }
+  return value.trim();
+}
+
+function requireDate(value: string, field: string): string {
+  if (!DATE_RE.test(value)) {
+    throw invalidInput(`${field} must be a YYYY-MM-DD date string.`);
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    throw invalidInput(`${field} is not a real calendar date: ${value}.`);
+  }
+  return value;
+}
+
+function requireTime(value: string, field: string): string {
+  if (!TIME_RE.test(value)) {
+    throw invalidInput(`${field} must be a HH:mm time string.`);
+  }
+  return value;
+}
+
+function requireTimestamp(value: number, field: string): number {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw invalidInput(`${field} must be a positive epoch millisecond value.`);
+  }
+  return value;
+}
+
+function requireImportance(value: string): "normal" | "high" {
+  if (value !== "normal" && value !== "high") {
+    throw invalidInput('importance must be either "normal" or "high".');
+  }
+  return value;
+}
+
+function requireTask(db: DB, id: string): Task {
+  const task = taskById(db, id);
+  if (!task || task.deletedAt) {
+    throw notFound(`Task "${id}" was not found.`);
+  }
+  return task;
+}
+
+function requireActiveList(db: DB, id: string): TaskList {
+  const list = activeLists(db).find((candidate) => candidate.id === id);
+  if (!list) {
+    throw notFound(`List "${id}" was not found or has been deleted.`);
+  }
+  return list;
+}
+
+/**
+ * Touch an entity with a monotonic timestamp.
+ *
+ * `Math.max(Date.now(), previous.updatedAt + 1)` guarantees two consecutive
+ * writes to the same entity always produce increasing `updatedAt` values even
+ * when the system clock is coarse or moves backwards.
+ */
+function touch<T extends { updatedAt: number; updatedBy?: string }>(
+  entity: T,
+  agentId: string,
+  now = Date.now(),
+): T {
+  return {
+    ...entity,
+    updatedAt: Math.max(now, entity.updatedAt + 1),
+    updatedBy: agentId,
+  };
+}
+
+function replaceTask(db: DB, next: Task): DB {
+  return {
+    ...db,
+    tasks: db.tasks.map((task) => (task.id === next.id ? next : task)),
+  };
+}
+
+function resolveMyDay(value: CreateTaskInput["myDay"]): string | null {
+  if (value === true) return todayISO();
+  if (typeof value === "string") return requireDate(value, "myDay");
+  return null;
+}
+
+function buildSteps(
+  input: CreateTaskInput["steps"],
+  agentId: string,
+  now: number,
+): Step[] {
+  if (input === undefined) return [];
+  if (!Array.isArray(input)) {
+    throw invalidInput("steps must be an array of titles or step objects.");
+  }
+  return input.map((entry, index) => {
+    let title: unknown;
+    let completed: unknown;
+    if (typeof entry === "string") {
+      title = entry;
+      completed = false;
+    } else if (typeof entry === "object" && entry !== null) {
+      title = entry.title;
+      completed = entry.completed ?? false;
+    } else {
+      throw invalidInput(
+        `steps[${index}] must be a non-empty title string or an object with a title.`,
+      );
+    }
+    if (typeof completed !== "boolean") {
+      throw invalidInput(`steps[${index}].completed must be a boolean.`);
+    }
+    return {
+      id: uid("step"),
+      title: requireTitle(title),
+      completed,
+      order: index,
+      updatedAt: now,
+      updatedBy: agentId,
+    };
+  });
+}
+
+function applyTaskPatch(task: Task, patch: TaskPatch): Task {
+  const next: Task = { ...task };
+  if (patch.title !== undefined) next.title = requireTitle(patch.title);
+  if (patch.notes !== undefined) next.notes = patch.notes === null ? undefined : patch.notes;
+  if (patch.dueDate !== undefined) {
+    next.dueDate = patch.dueDate === null ? undefined : requireDate(patch.dueDate, "dueDate");
+  }
+  if (patch.dueTime !== undefined) {
+    next.dueTime = patch.dueTime === null ? undefined : requireTime(patch.dueTime, "dueTime");
+  }
+  if (patch.reminderAt !== undefined) {
+    next.reminderAt =
+      patch.reminderAt === null ? undefined : requireTimestamp(patch.reminderAt, "reminderAt");
+  }
+  if (patch.importance !== undefined) next.importance = requireImportance(patch.importance);
+  if (patch.myDay !== undefined) {
+    next.myDay = patch.myDay === null ? null : requireDate(patch.myDay, "myDay");
+  }
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Read operations
+// ---------------------------------------------------------------------------
+
+export function listLists(db: DB): OperationResult<TaskList[]> {
+  const result = activeLists(db);
+  return {
+    result,
+    summary: { action: "list.lists", taskIds: [], details: { count: result.length } },
+  };
+}
+
+export function listGroups(db: DB): OperationResult<TaskGroup[]> {
+  const result = activeGroups(db);
+  return {
+    result,
+    summary: { action: "list.groups", taskIds: [], details: { count: result.length } },
+  };
+}
+
+export function listTasks(db: DB, filters: TaskFilters = {}): OperationResult<Task[]> {
+  const today = todayISO();
+  const includeDueToday = db.settings.showDueTodayInMyDay !== false;
+  const mode = filters.filter ?? "all";
+
+  let result = db.tasks.filter((task) => !task.deletedAt);
+
+  if (filters.listId) {
+    const listId = filters.listId;
+    result = result.filter((task) => task.listId === listId);
+  }
+
+  switch (mode) {
+    case "completed":
+      result = result
+        .filter((task) => task.completed)
+        .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+      break;
+    case "myDay":
+      result = result
+        .filter(
+          (task) =>
+            !task.completed &&
+            (task.myDay === today || (includeDueToday && task.dueDate === today)),
+        )
+        .sort((a, b) => a.order - b.order);
+      break;
+    case "today":
+      result = result
+        .filter((task) => !task.completed && task.dueDate === today)
+        .sort((a, b) => a.order - b.order);
+      break;
+    case "overdue":
+      result = result
+        .filter((task) => !task.completed && isOverdue(task.dueDate, task.dueTime))
+        .sort((a, b) => a.order - b.order);
+      break;
+    case "all":
+      result = result.filter((task) => !task.completed).sort((a, b) => a.order - b.order);
+      break;
+  }
+
+  const search = filters.search?.trim();
+  if (search) {
+    result = result.filter((task) => matchesQuery(task, search));
+  }
+
+  return {
+    result,
+    summary: {
+      action: "task.list",
+      taskIds: result.map((task) => task.id),
+      details: { filter: mode, count: result.length },
+    },
+  };
+}
+
+export function getTask(db: DB, id: string): OperationResult<Task> {
+  const task = requireTask(db, id);
+  return { result: task, summary: { action: "task.get", taskIds: [task.id] } };
+}
+
+// ---------------------------------------------------------------------------
+// Task mutations
+// ---------------------------------------------------------------------------
+
+export function createTask(
+  db: DB,
+  input: CreateTaskInput,
+  agentId: string,
+): MutationOutcome<Task> {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) {
+    throw invalidInput("createTask input must be an object.");
+  }
+  const title = requireTitle(input.title);
+  const list = requireActiveList(db, input.listId);
+  const dueDate =
+    input.dueDate !== undefined ? requireDate(input.dueDate, "dueDate") : undefined;
+  const dueTime =
+    input.dueTime !== undefined ? requireTime(input.dueTime, "dueTime") : undefined;
+  const importance = requireImportance(input.importance ?? "normal");
+  const myDay = resolveMyDay(input.myDay);
+
+  const siblingOrders = activeTasks(db)
+    .filter((task) => task.listId === list.id)
+    .map((task) => task.order);
+  const order =
+    siblingOrders.length === 0
+      ? 0
+      : db.settings.addTasksOnTop
+        ? Math.min(...siblingOrders) - 1
+        : Math.max(...siblingOrders) + 1;
+
+  const now = Date.now();
+  const steps = buildSteps(input.steps, agentId, now);
+  const base = coreCreateTask(db.deviceId, {
+    listId: list.id,
+    title,
+    notes: input.notes,
+    dueDate,
+    dueTime,
+    importance,
+    myDay,
+    order,
+    steps,
+  });
+  const task: Task = { ...base, updatedBy: agentId };
+  const nextDb: DB = { ...db, tasks: [...db.tasks, task] };
+
+  return {
+    db: nextDb,
+    result: task,
+    summary: {
+      action: "task.create",
+      taskIds: [task.id],
+      details: { listId: list.id, order, stepCount: steps.length },
+    },
+  };
+}
+
+export function updateTask(
+  db: DB,
+  id: string,
+  patch: TaskPatch,
+  agentId: string,
+): MutationOutcome<Task> {
+  if (patch === null || typeof patch !== "object" || Array.isArray(patch)) {
+    throw invalidInput("updateTask patch must be an object.");
+  }
+  const task = requireTask(db, id);
+  for (const key of Object.keys(patch)) {
+    if (!isMutableTaskField(key)) {
+      throw invalidInput(
+        `Field "${key}" cannot be changed through updateTask. Use completeTask, moveTask or the step operations instead.`,
+      );
+    }
+  }
+  const updated = touch(applyTaskPatch(task, patch), agentId);
+  return {
+    db: replaceTask(db, updated),
+    result: updated,
+    summary: {
+      action: "task.update",
+      taskIds: [updated.id],
+      details: { fields: Object.keys(patch) },
+    },
+  };
+}
+
+export function completeTask(
+  db: DB,
+  id: string,
+  completed: boolean,
+  agentId: string,
+): MutationOutcome<Task> {
+  const task = requireTask(db, id);
+  const now = Date.now();
+
+  // Match the app's toggleComplete: completing a recurring task creates the
+  // next occurrence, unless it already exists. Uncompleting never removes it.
+  let nextTask: Task | null = null;
+  if (completed && !task.completed) {
+    const nextDate = nextDateForTask(task);
+    if (nextDate) {
+      const key = `${task.seriesId ?? task.id}:${nextDate}`;
+      const exists = db.tasks.some(
+        (candidate) => !candidate.deletedAt && candidate.occurrenceKey === key,
+      );
+      if (!exists) {
+        nextTask = touch(buildNextTask(db.deviceId, task, nextDate), agentId, now);
+      }
+    }
+  }
+
+  const updated = touch(
+    {
+      ...task,
+      completed,
+      completedAt: completed ? now : undefined,
+    },
+    agentId,
+    now,
+  );
+  const tasks = nextTask
+    ? [...db.tasks.map((candidate) => (candidate.id === id ? updated : candidate)), nextTask]
+    : db.tasks.map((candidate) => (candidate.id === id ? updated : candidate));
+
+  return {
+    db: { ...db, tasks },
+    result: updated,
+    summary: {
+      action: completed ? "task.complete" : "task.uncomplete",
+      taskIds: nextTask ? [updated.id, nextTask.id] : [updated.id],
+      details: nextTask
+        ? { nextOccurrenceId: nextTask.id, nextDueDate: nextTask.dueDate }
+        : undefined,
+    },
+  };
+}
+
+export function deleteTask(db: DB, id: string, agentId: string): MutationOutcome<Task> {
+  const task = requireTask(db, id);
+  const now = Date.now();
+  const updated = touch({ ...task, deletedAt: now }, agentId, now);
+  return {
+    db: replaceTask(db, updated),
+    result: updated,
+    summary: { action: "task.delete", taskIds: [updated.id] },
+  };
+}
+
+export function setMyDay(
+  db: DB,
+  id: string,
+  date: string | null,
+  agentId: string,
+): MutationOutcome<Task> {
+  const task = requireTask(db, id);
+  const myDay = date === null ? null : requireDate(date, "myDay");
+  const updated = touch({ ...task, myDay }, agentId);
+  return {
+    db: replaceTask(db, updated),
+    result: updated,
+    summary: {
+      action: "task.setMyDay",
+      taskIds: [updated.id],
+      details: { myDay },
+    },
+  };
+}
+
+export function moveTask(
+  db: DB,
+  id: string,
+  listId: string,
+  agentId: string,
+): MutationOutcome<Task> {
+  const task = requireTask(db, id);
+  const list = requireActiveList(db, listId);
+  const siblingOrders = activeTasks(db)
+    .filter((candidate) => candidate.listId === list.id && candidate.id !== task.id)
+    .map((candidate) => candidate.order);
+  const order = Math.max(-1, ...siblingOrders) + 1;
+  const updated = touch({ ...task, listId: list.id, order }, agentId);
+  return {
+    db: replaceTask(db, updated),
+    result: updated,
+    summary: {
+      action: "task.move",
+      taskIds: [updated.id],
+      details: { fromListId: task.listId, toListId: list.id, order },
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Step mutations (steps are embedded in their parent task)
+// ---------------------------------------------------------------------------
+
+export function addStep(
+  db: DB,
+  taskId: string,
+  title: string,
+  agentId: string,
+): MutationOutcome<Step> {
+  const task = requireTask(db, taskId);
+  const trimmed = requireTitle(title);
+  const now = Date.now();
+  const activeOrders = task.steps
+    .filter((step) => !step.deletedAt)
+    .map((step) => step.order);
+  const order = activeOrders.length === 0 ? 0 : Math.max(...activeOrders) + 1;
+  const step: Step = {
+    id: uid("step"),
+    title: trimmed,
+    completed: false,
+    order,
+    updatedAt: now,
+    updatedBy: agentId,
+  };
+  const updatedTask = touch(
+    { ...task, steps: [...task.steps, step] },
+    agentId,
+    now,
+  );
+  return {
+    db: replaceTask(db, updatedTask),
+    result: step,
+    summary: {
+      action: "step.add",
+      taskIds: [task.id],
+      details: { stepId: step.id, order },
+    },
+  };
+}
+
+export function updateStep(
+  db: DB,
+  taskId: string,
+  stepId: string,
+  patch: StepPatch,
+  agentId: string,
+): MutationOutcome<Step> {
+  const task = requireTask(db, taskId);
+  const step = task.steps.find((candidate) => candidate.id === stepId && !candidate.deletedAt);
+  if (!step) {
+    throw notFound(`Step "${stepId}" was not found on task "${taskId}".`);
+  }
+  if (patch.title !== undefined && typeof patch.title !== "string") {
+    throw invalidInput("Step title must be a string.");
+  }
+  if (patch.completed !== undefined && typeof patch.completed !== "boolean") {
+    throw invalidInput("Step completed must be a boolean.");
+  }
+
+  const now = Date.now();
+  const nextStep = touch(
+    {
+      ...step,
+      title: patch.title !== undefined ? requireTitle(patch.title) : step.title,
+      completed: patch.completed !== undefined ? patch.completed : step.completed,
+    },
+    agentId,
+    now,
+  );
+  const updatedTask = touch(
+    {
+      ...task,
+      steps: task.steps.map((candidate) =>
+        candidate.id === stepId ? nextStep : candidate,
+      ),
+    },
+    agentId,
+    now,
+  );
+  return {
+    db: replaceTask(db, updatedTask),
+    result: nextStep,
+    summary: {
+      action: "step.update",
+      taskIds: [task.id],
+      details: { stepId: nextStep.id },
+    },
+  };
+}
+
+export function toggleStep(
+  db: DB,
+  taskId: string,
+  stepId: string,
+  agentId: string,
+): MutationOutcome<Step> {
+  const task = requireTask(db, taskId);
+  const step = task.steps.find((candidate) => candidate.id === stepId && !candidate.deletedAt);
+  if (!step) {
+    throw notFound(`Step "${stepId}" was not found on task "${taskId}".`);
+  }
+  return updateStep(db, taskId, stepId, { completed: !step.completed }, agentId);
+}
+
+export function deleteStep(
+  db: DB,
+  taskId: string,
+  stepId: string,
+  agentId: string,
+): MutationOutcome<Step> {
+  const task = requireTask(db, taskId);
+  const step = task.steps.find((candidate) => candidate.id === stepId && !candidate.deletedAt);
+  if (!step) {
+    throw notFound(`Step "${stepId}" was not found on task "${taskId}".`);
+  }
+  const now = Date.now();
+  const nextStep = touch({ ...step, deletedAt: now }, agentId, now);
+  const updatedTask = touch(
+    {
+      ...task,
+      steps: task.steps.map((candidate) =>
+        candidate.id === stepId ? nextStep : candidate,
+      ),
+    },
+    agentId,
+    now,
+  );
+  return {
+    db: replaceTask(db, updatedTask),
+    result: nextStep,
+    summary: {
+      action: "step.delete",
+      taskIds: [task.id],
+      details: { stepId: nextStep.id },
+    },
+  };
+}

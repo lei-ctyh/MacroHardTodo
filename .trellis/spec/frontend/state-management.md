@@ -84,6 +84,79 @@ Components call these inside `useMemo` keyed by `db` and the relevant view.
 
 ---
 
+## Scenario: External AI agent as a third sync client
+
+### 1. Scope / Trigger
+
+External agents (Hermes/OpenClaw on a cloud server, Claude Code on a PC) maintain todos through `tools/todo-agent`, exposed as the `todo` CLI and a `todo-mcp` MCP server. The bridge is not part of the apps; it is another WebDAV sync client. Any change to this contract affects desktop, mobile and every agent.
+
+### 2. Signatures
+
+```ts
+// tools/todo-agent public surface
+loadConfig(env?): BridgeConfig            // WebDAV env required
+readRemote(config, transport?): Promise<{ db: DB; etag: string | null }>
+mutateRemote<T>(config, mutator: (db: DB) => MutationOutcome<T>, options?): Promise<MutateRemoteOutcome<T>>
+completeTask(db, id, completed, agentId): MutationOutcome<Task>
+```
+
+`MutationOutcome<T> = { db: DB; result: T; summary: { action, taskIds, details? } }`.
+
+### 3. Contracts
+
+- Data source: `TODO_WEBDAV_URL` / `TODO_WEBDAV_USER` / `TODO_WEBDAV_PASSWORD`; plain JSON `data.json` only.
+- Identity: `TODO_AGENT_ID` (default `agent:unknown`) becomes `updatedBy` on every touched entity.
+- Every touched entity: `updatedAt = max(now, previous + 1)`.
+- Writes start from the downloaded remote document, then go through core `doSyncWith` (ETag `If-Match`, single 412 re-merge + retry).
+- Never change `settings`, `deviceId`, or `lastSyncAt`; never hard-delete; never write list/group records.
+- Completing an incomplete recurring task appends `buildNextTask` unless an active task with the same `occurrenceKey` exists (same as `toggleComplete`).
+- Merge remains entity-level last-writer-wins; agents must read before write and avoid tasks the user is editing.
+
+### 4. Validation & Error Matrix
+
+| Condition | Result |
+|---|---|
+| WebDAV env missing | `CONFIG_MISSING` before any fetch; message tells the user to enable WebDAV sync and name the three env vars |
+| Remote body is not JSON | `ENCRYPTED_OR_INVALID_REMOTE`; E2E encryption is unsupported by the bridge |
+| Remote document missing | `REMOTE_NOT_FOUND`; do not create a default document |
+| 401/403 | `AUTH_FAILED`; credentials redacted from messages |
+| 412 after one retry | `CONFLICT` |
+| Unknown task/list id | `NOT_FOUND` |
+| Invalid field/date/time | `INVALID_INPUT` |
+
+### 5. Good/Base/Bad Cases
+
+- Good: agent reads the remote, mutates the downloaded DB, uploads through `doSyncWith`; settings untouched.
+- Base: concurrent client edit between download and upload → merge + If-Match retry; documented LWW may drop one entity's fields.
+- Bad: building a fresh `createDB()` for the upload (resets settings), editing `data.json` directly, bumping `lastSyncAt`, or completing a recurring task without `buildNextTask`.
+
+### 6. Tests Required
+
+- Mutators: created/updated fields, tombstone behavior, order rules, recurring completion creates exactly one next occurrence, no duplicate on re-complete.
+- Preservation: `settings` (byte-equal JSON), `deviceId`, `lastSyncAt` unchanged for every mutator and through `mutateRemote`.
+- Transport: ETag capture, `If-Match`, 412 re-merge + retry, second 412 → `CONFLICT`, 401 → `AUTH_FAILED`, timeout → `NETWORK_ERROR`, non-JSON → `ENCRYPTED_OR_INVALID_REMOTE`, missing config → zero fetches.
+- Integration: CLI/MCP write then desktop/mobile sync see the change.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```ts
+const db = createDB("agent");              // resets settings/deviceId
+db.tasks.push(createTask("agent", input));
+await doSyncWith(db, cfg, transport);      // uploads default settings
+```
+
+#### Correct
+
+```ts
+const { db } = await fetchRemote(cfg, transport); // keep remote settings/deviceId
+const outcome = createTask(db, input, cfg.agentId);
+await doSyncWith(outcome.db, cfg, transport);     // ETag + merge + retry
+```
+
+---
+
 ## Common Mistakes
 
 - Mutating `db` directly (React may not re-render; sync fingerprints miss changes).
@@ -94,3 +167,4 @@ Components call these inside `useMemo` keyed by `db` and the relevant view.
 - Storing derived data (counts, filtered lists) in the DB.
 - Persisting secrets or WebDAV config into `db.shared` (would sync credentials).
 - Calling `commit` inside an effect that depends on `db` → infinite save loop.
+- External agent writes: building a fresh DB instead of mutating the downloaded remote (resets `settings`/`deviceId`), editing `data.json` directly, touching `lastSyncAt` (disturbs client auto-sync), or completing a recurring task without `buildNextTask` (stalls the series).
