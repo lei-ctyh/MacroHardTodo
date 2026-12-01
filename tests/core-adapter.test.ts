@@ -171,3 +171,40 @@ describe("packages/core: createTodoStore with custom PlatformAdapter", () => {
     expect(store.getState().db.tasks.find((t) => t.id === taskId)?.completed).toBe(true);
   });
 });
+
+describe("packages/core: sync re-entrancy", () => {
+  it("ignores a second syncNow while a sync is already running", async () => {
+    const adapter = createMemoryAdapter();
+    let releaseDownload!: () => void;
+    const downloadGate = new Promise<void>((resolve) => {
+      releaseDownload = resolve;
+    });
+    let downloads = 0;
+    adapter.webdavDownload = async () => {
+      downloads += 1;
+      await downloadGate;
+      return null;
+    };
+
+    const store = createTodoStore(adapter);
+    await store.getState().init();
+    store.getState().updateSettings({
+      webdavUrl: "https://dav.example.com/dav/todo",
+      webdavUser: "user",
+    });
+
+    const first = store.getState().syncNow();
+    expect(store.getState().sync.running).toBe(true);
+
+    // 前台（如下拉刷新）与后台任务同时触发时，第二次调用应立即返回。
+    const second = store.getState().syncNow();
+    await expect(second).resolves.toBeUndefined();
+
+    releaseDownload();
+    await first;
+
+    expect(downloads).toBe(1);
+    expect(store.getState().sync.running).toBe(false);
+  });
+});
+

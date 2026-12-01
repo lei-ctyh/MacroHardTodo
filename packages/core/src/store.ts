@@ -1076,6 +1076,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
       },
 
       syncNow: async () => {
+        // 防止前台刷新与系统后台任务并发同步：在首次 await 之前同步占位。
+        if (get().sync.running) return;
         const db = get().db;
         const s = db.settings;
         if (!s.webdavUrl || !s.webdavUser) {

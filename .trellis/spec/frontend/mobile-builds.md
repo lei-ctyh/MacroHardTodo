@@ -25,6 +25,9 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
   The tunnel avoids iOS ATS; do not add `NSAllowsArbitraryLoads` back.
 - LAN development still works when both devices share a network
   (`NSAllowsLocalNetworking` is present).
+- **App entry**: `apps/mobile/index.js` imports `expo-router/entry` first, then
+  `./src/sync/backgroundSync`. Keep this order — headless background launches do
+  not mount route modules, so the task must be defined at bundle load.
 
 ---
 

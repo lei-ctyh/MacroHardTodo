@@ -19,7 +19,8 @@
   "pr_url": null,
   "subtasks": [],
   "children": [
-    "11-30-dev-build-migration"
+    "11-30-dev-build-migration",
+    "12-01-background-sync"
   ],
   "parent": null,
   "relatedFiles": [],
