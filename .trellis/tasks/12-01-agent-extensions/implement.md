@@ -29,11 +29,20 @@ Gate: decline/unsupported cases perform zero transport calls.
 
 ### Step 3 — Integration (parent)
 
-- [ ] Full test suite, typecheck, build.
-- [ ] Local WebDAV smoke: set a reminder, create a list/group through the CLI (with `--confirm`), verify remote JSON and preservation.
-- [ ] MCP smoke: `todo_create_list` accepted/declined with a fake/real client.
-- [ ] Docs review against `--help` and tool schemas.
+- [x] Full test suite, typecheck, build (283 tests; both bundles built).
+- [x] Local WebDAV smoke: reminders (relative/ISO/wall clock/clear), list/group creation with `--confirm`, duplicates, preservation (32 checks).
+- [x] MCP confirmation: automated stdio unit tests plus a real stateful HTTP elicitation accept/decline end-to-end test.
+- [x] Docs review against `--help` and tool schemas.
 - [ ] Manual real-WebDAV + phone sync check (requires user credentials).
+
+## Verification results (2026-12-01)
+
+- `npx vitest run` — 22 files, 283 tests passed.
+- `npm --prefix tools/todo-agent run typecheck` — passed.
+- `npm --prefix tools/todo-agent run build` — `dist/cli.js` 247.4 KB, `dist/mcp.js` 1.1 MB.
+- Local WebDAV smoke (`.test-artifacts/agent-extensions-smoke/run.mjs`, not committed): 32 checks passed — relative/ISO/wall-clock reminders, missing-timezone rejection with zero PUTs, clearing, short-lead warning, list/group creation with `--confirm`, duplicate rejection, group assignment, and settings/deviceId/lastSyncAt preservation.
+- MCP HTTP elicitation: stateful sessions deliver the confirmation on the tool-call stream; accept creates exactly one object; decline/unsupported performs zero WebDAV calls.
+- Remaining manual step: point `TODO_WEBDAV_*` at the real account, set a reminder and create a list/group, then sync desktop/mobile and confirm delivery.
 
 ## Validation commands
 
