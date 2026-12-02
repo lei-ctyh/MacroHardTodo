@@ -40,6 +40,7 @@ import { splitLeadingEmoji } from "@macrohard-todo/core";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import { useAvatar } from "../../hooks/useAvatar";
+import { assetUrl } from "../../theme/themes";
 import {
   AllIcon,
   CalendarIcon,
@@ -368,7 +369,7 @@ export function Sidebar() {
             {avatarUrl ? (
               <img src={avatarUrl} alt="" />
             ) : (
-              <img src="/logo.png" alt="" />
+              <img src={assetUrl("logo.png")} alt="" />
             )}
           </button>
           <div className="brand-text">

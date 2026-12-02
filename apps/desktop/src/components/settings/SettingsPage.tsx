@@ -17,6 +17,7 @@ import {
 } from "@macrohard-todo/core";
 import { useStore } from "../../store/useStore";
 import { useAvatar } from "../../hooks/useAvatar";
+import { assetUrl } from "../../theme/themes";
 import { Modal } from "../dialogs/Modal";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import {
@@ -392,7 +393,7 @@ export function SettingsPage() {
               title={t("settings.changeAvatar")}
               aria-label={t("settings.changeAvatar")}
             >
-              <img src={avatarUrl ?? "/logo.png"} alt="" />
+              <img src={avatarUrl ?? assetUrl("logo.png")} alt="" />
             </button>
             <div className="settings-profile-info">
               <div className="settings-profile-name">{profile.name}</div>
@@ -801,7 +802,7 @@ export function SettingsPage() {
             <div className="settings-card">
               <div className="settings-about-head">
                 <div className="settings-about-logo">
-                  <img src="/logo.png" alt="" />
+                  <img src={assetUrl("logo.png")} alt="" />
                 </div>
                 <div className="settings-about-heading">
                   <div className="settings-about-name">MacroHard Todo</div>
@@ -924,7 +925,7 @@ export function SettingsPage() {
               title={t("settings.changeAvatar")}
               aria-label={t("settings.changeAvatar")}
             >
-              <img src={avatarUrl ?? "/logo.png"} alt="" />
+              <img src={avatarUrl ?? assetUrl("logo.png")} alt="" />
               <span className="profile-modal-avatar-badge" aria-hidden>
                 <EditIcon size={12} strokeWidth={2} />
               </span>

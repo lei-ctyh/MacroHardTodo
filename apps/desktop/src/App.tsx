@@ -30,6 +30,7 @@ import { SyncDialog } from "./components/dialogs/SyncDialog";
 import { AgentBridgeDialog } from "./components/dialogs/AgentBridgeDialog";
 import { MigrationWizard } from "./components/dialogs/MigrationWizard";
 import { CloseSmallIcon, MenuIcon, WarningIcon } from "./components/ui/icons";
+import { assetUrl } from "./theme/themes";
 
 const notified = new Set<string>();
 const NARROW_QUERY = "(max-width: 760px)";
@@ -368,7 +369,7 @@ export default function App() {
         }}
       >
         <div className="brand-logo">
-          <img src="/logo.png" alt="" />
+          <img src={assetUrl("logo.png")} alt="" />
         </div>
         {t("common.loading")}
       </div>

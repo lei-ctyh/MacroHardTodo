@@ -9,7 +9,6 @@ export {
   THEME_PRESETS,
   myDayTheme,
   parseGradientStops,
-  presetUrl,
   resolveThemeBackgroundWith,
   smartTheme,
   smartThemeKey,
@@ -18,10 +17,21 @@ export {
   type ThemePreset,
 } from "@macrohard-todo/core";
 
-export function resolveThemeBackground(
+const BASE_URL = import.meta.env.BASE_URL || "/";
+
+export function assetUrl(relPath: string): string {
+  return `${BASE_URL}${relPath.replace(/^\/+/, "")}`;
+}
+
+export function presetUrl(id: string): string {
+  return assetUrl(`backgrounds/${id}.svg`);
+}
+
+export async function resolveThemeBackground(
   theme: ListTheme | undefined,
   ensure: (relPath: string) => Promise<boolean>,
 ): Promise<string | undefined> {
+  if (theme?.preset) return presetUrl(theme.preset);
   return resolveThemeBackgroundWith(theme, ensure, (relPath) =>
     api.attachmentRead(relPath),
   );
