@@ -5,7 +5,7 @@ const APP_GROUP = "group.com.macrohardtodo.app";
 const config: ExpoConfig = {
   name: "MacroHard Todo",
   slug: "macrohard-todo",
-  version: "0.2.0",
+  version: "0.2.1",
   orientation: "portrait",
   scheme: "macrohardtodo",
   userInterfaceStyle: "automatic",
@@ -56,6 +56,7 @@ const config: ExpoConfig = {
     ],
     "expo-document-picker",
     "expo-background-task",
+    "./plugins/withAndroidProguardRules",
   ],
   experiments: {
     typedRoutes: true,

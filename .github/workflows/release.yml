@@ -246,6 +246,52 @@ jobs:
           zip -r "${OUT}" Payload
           gh release upload "${TAG}" "${OUT}" -R "${{ github.repository }}" --clobber
 
+  publish-npm:
+    name: Publish npm (macrohard-todo-mcp)
+    needs: create-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check NPM_TOKEN
+        id: check
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NPM_TOKEN}" ]; then
+            echo "NPM_TOKEN secret is not configured; skipping npm publish."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.enabled == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.enabled == 'true'
+        with:
+          node-version: 20
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+
+      - name: Install, verify, and publish macrohard-todo-mcp
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm ci
+          npm run agent:typecheck
+          npm run agent:test
+          npm run agent:build
+          PKG_VER=$(node -p "require('./apps/agent-bridge/package.json').version")
+          if npm view "macrohard-todo-mcp@${PKG_VER}" version >/dev/null 2>&1; then
+            echo "macrohard-todo-mcp@${PKG_VER} is already published; skipping."
+          else
+            npm --workspace macrohard-todo-mcp publish --provenance --access public
+          fi
+
   checksums:
     name: Generate SHA256SUMS
     needs: [create-release, build, mobile-android, mobile-ios]

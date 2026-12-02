@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AGENT_BRIDGE_DOCS_URL,
-  AGENT_MCP_PATH_PLACEHOLDER,
+  AGENT_MCP_NPM_PACKAGE,
   AGENT_PASSWORD_PLACEHOLDER,
   AGENT_URL_PLACEHOLDER,
   AGENT_USER_PLACEHOLDER,
@@ -63,8 +63,8 @@ describe("agentBridgeGuide", () => {
       };
     };
     const server = parsed.mcpServers["macrohard-todo"];
-    expect(server.command).toBe("node");
-    expect(server.args).toEqual([AGENT_MCP_PATH_PLACEHOLDER]);
+    expect(server.command).toBe("npx");
+    expect(server.args).toEqual(["-y", AGENT_MCP_NPM_PACKAGE]);
     expect(server.env.TODO_WEBDAV_URL).toBe("https://dav.example.com/dav/Todo");
     expect(server.env.TODO_WEBDAV_USER).toBe("alice@example.com");
     expect(server.env.TODO_WEBDAV_PASSWORD).toBe(AGENT_PASSWORD_PLACEHOLDER);

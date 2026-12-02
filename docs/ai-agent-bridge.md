@@ -53,16 +53,33 @@ Hermes / OpenClaw（云端）        Claude Code（本地）
 
 ---
 
-## 3. 构建
+## 3. 安装与构建
 
 要求 Node.js 20 或更高版本。
+
+### 方式 A：通过 npm / npx 直接使用（推荐，无需拉取源码）
+
+- **MCP 服务器（免安装，一行启动）**：
+
+```bash
+npx -y macrohard-todo-mcp --help
+```
+
+- **全局安装 CLI 与 MCP（同时注册 `todo`、`todo-mcp`、`macrohard-todo-mcp`）**：
+
+```bash
+npm install -g macrohard-todo-mcp
+todo --help
+```
+
+### 方式 B：从源码本地构建（开发调试）
 
 ```bash
 # 仓库根目录安装 workspace 依赖
 npm install
 
 # 构建桥接（输出 dist/cli.js 与 dist/mcp.js）
-npm --prefix apps/agent-bridge run build
+npm run agent:build
 ```
 
 构建产物：
@@ -118,10 +135,16 @@ $env:TODO_AGENT_ID='agent:hermes'
 CLI 的完整命令以 `--help` 为准：
 
 ```bash
+# 全局安装后可直接使用
+todo --help
+
+# 或本地源码构建后运行
 node apps/agent-bridge/dist/cli.js --help
 ```
 
-### 5.1 设置别名
+### 5.1 设置别名（仅源码构建方式需要）
+
+如果通过 `npm install -g macrohard-todo-mcp` 安装，终端已直接提供 `todo` 和 `todo-mcp`，可跳过本节。
 
 Bash：
 
@@ -132,7 +155,7 @@ alias todo='node /path/to/MacroHardTodo/apps/agent-bridge/dist/cli.js'
 PowerShell：
 
 ```powershell
-function todo { node "C:\path\to\MacroHardTodo\tools\todo-agent\dist\cli.js" @args }
+function todo { node "C:\path\to\MacroHardTodo\apps\agent-bridge\dist\cli.js" @args }
 ```
 
 > 如果仓库根目录执行过 `npm install`，workspace 也会在 `node_modules/.bin/` 下提供 `todo` 与 `todo-mcp`；用 `npx todo` 也可调用。
@@ -321,7 +344,7 @@ todo add "预览任务" --due tomorrow --dry-run --json
 MCP 服务器默认走 stdio，适合 Claude Code；`--http` 提供带 Bearer Token 的 Streamable HTTP，适合与桥接同机的云端 Agent。
 
 ```bash
-node apps/agent-bridge/dist/mcp.js --help
+npx -y macrohard-todo-mcp --help
 ```
 
 ### 6.1 Claude Code（stdio）
@@ -332,8 +355,8 @@ node apps/agent-bridge/dist/mcp.js --help
 {
   "mcpServers": {
     "macrohard-todo": {
-      "command": "node",
-      "args": ["/absolute/path/to/MacroHardTodo/apps/agent-bridge/dist/mcp.js"],
+      "command": "npx",
+      "args": ["-y", "macrohard-todo-mcp"],
       "env": {
         "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
         "TODO_WEBDAV_USER": "you@example.com",
@@ -353,8 +376,10 @@ claude mcp add macrohard-todo \
   --env TODO_WEBDAV_USER='you@example.com' \
   --env TODO_WEBDAV_PASSWORD='<应用密码>' \
   --env TODO_AGENT_ID='agent:claude-code' \
-  -- node /absolute/path/to/MacroHardTodo/apps/agent-bridge/dist/mcp.js
+  -- npx -y macrohard-todo-mcp
 ```
+
+> 若使用本地源码构建，将 `"command": "npx", "args": ["-y", "macrohard-todo-mcp"]` 替换为 `"command": "node", "args": ["/absolute/path/to/MacroHardTodo/apps/agent-bridge/dist/mcp.js"]` 即可。
 
 配置后用 `claude mcp list` 检查连接。每个工具返回的文本是统一的 JSON 信封；失败时 `isError: true` 且信封里带 `error.code`。
 

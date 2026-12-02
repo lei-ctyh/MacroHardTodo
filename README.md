@@ -25,29 +25,38 @@
 
 ---
 
-## Screenshots
+## Screenshots & Demo
+
+### Quick Walkthrough (Desktop)
+
+![MacroHard Todo Desktop Walkthrough](docs/screenshots/desktop-demo-en.gif)
 
 ### Desktop (Windows · macOS · Linux)
 
-**My Day & Task Detail (Light Mode)**
+**My Day with Original Vector Wallpaper & Task Detail (Light Mode)**
 
-![Desktop My Day and Task Detail](docs/screenshots/desktop-myday-light.png)
+![Desktop My Day and Task Detail](docs/screenshots/desktop-myday-light-en.png)
+
+**14 Original Vector Wallpapers & 14 Gradient Themes**
+
+![Desktop Themes and Vector Wallpapers](docs/screenshots/desktop-themes-en.png)
 
 **Planned Grouped View (Dark Mode)**
 
-![Desktop Planned Dark Mode](docs/screenshots/desktop-planned-dark.png)
+![Desktop Planned Dark Mode](docs/screenshots/desktop-planned-dark-en.png)
 
 **In-App AI Agent Integration Guide (MCP & CLI)**
 
-![Desktop AI Agent Integration Guide](docs/screenshots/desktop-agent-bridge.png)
+![Desktop AI Agent Integration Guide](docs/screenshots/desktop-agent-bridge-en.png)
 
-<!--
 ### Mobile (Android · iOS)
+
 <p align="center">
-  <img src="docs/screenshots/mobile-myday.png" alt="Mobile My Day" width="260" />
-  <img src="docs/screenshots/mobile-detail.png" alt="Mobile Task Detail" width="260" />
+  <img src="docs/screenshots/mobile-demo-en.gif" alt="Mobile Walkthrough" width="198" />
+  <img src="docs/screenshots/mobile-myday-en.png" alt="Mobile My Day" width="198" />
+  <img src="docs/screenshots/mobile-detail-en.png" alt="Mobile Task Detail" width="198" />
+  <img src="docs/screenshots/mobile-planned-dark-en.png" alt="Mobile Planned Dark Mode" width="198" />
 </p>
--->
 
 ---
 
@@ -104,7 +113,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 - **Auto-Save & Local Backups**: Automatic daily snapshots kept for 21 days on desktop, plus JSON and CSV import/export.
 - **WebDAV Sync**: Presets for Jianguoyun, Nextcloud, and custom WebDAV servers; per-entity LWW merge (`updatedAt` + device ID tie-breaker), tombstone deletes, `If-Match` conflict retry, on-demand attachment sync, and mobile background sync (`expo-background-task`).
 - **Microsoft To Do Migration**: Built-in Microsoft Graph device-code wizard with selective list preview and `sourceId` deduplication.
-- **AI Agent Bridge (CLI & MCP)**: Standalone `apps/agent-bridge` package exposing `todo` CLI and `todo-mcp` (stdio & HTTP) over WebDAV. Open **Settings → AI Agent Integration** on desktop or mobile to check WebDAV readiness and copy/share redacted MCP or environment variable configs. Full guide: [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md).
+- **AI Agent Bridge (CLI & MCP)**: Standalone `macrohard-todo-mcp` package (`apps/agent-bridge`) exposing `macrohard-todo-mcp` / `todo-mcp` (stdio & HTTP) and `todo` CLI over WebDAV — launch directly via `npx -y macrohard-todo-mcp`. Open **Settings → AI Agent Integration** on desktop or mobile to check WebDAV readiness and copy/share redacted MCP or environment variable configs. Full guide: [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md).
 
 ---
 
@@ -222,7 +231,7 @@ MacroHardTodo/
 │   ├── mobile/                  @macrohard-todo/mobile — Expo SDK 58 + React 19 (Android & iOS)
 │   │   ├── app/                 Expo Router screens
 │   │   └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
-│   └── agent-bridge/            @macrohard-todo/agent-bridge — CLI (todo) & MCP server (todo-mcp)
+│   └── agent-bridge/            macrohard-todo-mcp — CLI (todo) & MCP server (macrohard-todo-mcp / todo-mcp)
 │       ├── src/                 WebDAV transport, mutations, reminders, CLI & MCP server
 │       └── tests/               Agent bridge unit tests
 ├── tests/                       Cross-package background asset pipeline tests

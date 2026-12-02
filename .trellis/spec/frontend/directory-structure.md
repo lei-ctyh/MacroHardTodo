@@ -68,7 +68,7 @@ MacroHardTodo/
 │   │       ├── sync/                       backgroundSync.ts
 │   │       ├── theme/                      backgrounds.ts, colors.ts
 │   │       └── utils/                      lunar.ts
-│   └── agent-bridge/                       @macrohard-todo/agent-bridge — CLI (todo) & MCP server (todo-mcp)
+│   └── agent-bridge/                       macrohard-todo-mcp — CLI (todo) & MCP server (macrohard-todo-mcp / todo-mcp)
 │       ├── scripts/build.mjs               esbuild bundle to dist/{cli,mcp}.js
 │       ├── src/                            agent, cli, mcp, transport, remote, mutations, reminder, config, errors
 │       ├── tests/                          Agent bridge tests (Vitest project: agent-bridge)

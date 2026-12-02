@@ -5,6 +5,18 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-02
+
+Android 正式包启动崩溃修复、AI Agent Bridge npm 一键接入与全端双语演示素材更新。
+
+### Fixed
+- **Android 正式包 R8 启动崩溃**：新增 Expo Config Plugin（`apps/mobile/plugins/withAndroidProguardRules.js`），在 `expo prebuild --clean` 时自动向 `proguard-rules.pro` 写入 `RoomDatabase`、`WorkDatabase_Impl`、`ListenableWorker` 与 `androidx.startup.Initializer` 的 keep 规则，修复 Android Release 包在 R8 full mode 下因 `NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init>` 导致启动即闪退的问题。
+- **移动端后台任务模块容错**：为 `apps/mobile/src/sync/backgroundSync.ts` 增加原生 `ExpoTaskManager` 模块缺失兜底，保证在 Expo Go 或旧版开发包中前台功能与同步依然正常可用。
+
+### Changed
+- **AI Agent Bridge 发布为独立 npm 包（`macrohard-todo-mcp`）**：`apps/agent-bridge` 更名为 `macrohard-todo-mcp` 并配置为零运行时依赖的公开 npm 包（同时提供 `macrohard-todo-mcp`、`todo-mcp` 与 `todo` 命令）；应用内「AI Agent 接入」弹窗与 `docs/ai-agent-bridge.md` 默认引导升级为 `npx -y macrohard-todo-mcp` 免源码构建一行接入；Release CI 新增可选 `publish-npm` 任务（配置 `NPM_TOKEN` 时随 `v*` tag 自动发包）。
+- **双语 README 与全端视觉素材**：补齐桌面端（含原创矢量壁纸、14 套主题面板与 `npx` MCP 弹窗）与移动端（我的一天、任务详情、深色计划内）中英文高清截图及核心交互演示 GIF。
+
 ## [0.2.0] - 2026-12-02
 
 多端协同与 AI Agent 生态大版本更新。

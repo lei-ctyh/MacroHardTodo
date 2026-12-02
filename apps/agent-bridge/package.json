@@ -1,33 +1,58 @@
 {
-  "name": "@macrohard-todo/agent-bridge",
-  "private": true,
-  "version": "0.2.0",
+  "name": "macrohard-todo-mcp",
+  "version": "0.2.1",
+  "description": "MCP server and CLI for MacroHard Todo over WebDAV — let Claude Code, Cursor, and AI agents manage your local-first tasks.",
   "type": "module",
   "license": "MIT",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
-  "bin": {
-    "todo": "./dist/cli.js",
-    "todo-mcp": "./dist/mcp.js"
+  "homepage": "https://github.com/lei-ctyh/MacroHardTodo#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lei-ctyh/MacroHardTodo.git",
+    "directory": "apps/agent-bridge"
   },
-  "exports": {
-    ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+  "bugs": {
+    "url": "https://github.com/lei-ctyh/MacroHardTodo/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "macrohard-todo",
+    "microsoft-todo",
+    "todo",
+    "tasks",
+    "webdav",
+    "local-first",
+    "claude-code",
+    "cursor",
+    "cli"
+  ],
+  "bin": {
+    "macrohard-todo-mcp": "./dist/mcp.js",
+    "todo-mcp": "./dist/mcp.js",
+    "todo": "./dist/cli.js"
+  },
+  "files": [
+    "dist/cli.js",
+    "dist/mcp.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "node": ">=20"
   },
-  "dependencies": {
+  "devDependencies": {
     "@date-fns/tz": "^1.5.0",
     "@macrohard-todo/core": "*",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "esbuild": "^0.25.0",
     "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "esbuild": "^0.25.0"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "prepack": "npm run build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest"

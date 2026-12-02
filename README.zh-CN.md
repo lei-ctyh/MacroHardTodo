@@ -25,13 +25,21 @@
 
 ---
 
-## 演示截图
+## 演示与截图
+
+### 桌面端核心体验速览
+
+![MacroHard Todo 桌面端功能演示](docs/screenshots/desktop-demo-zh.gif)
 
 ### 桌面端（Windows · macOS · Linux）
 
-**「我的一天」与任务详情面板（浅色模式）**
+**「我的一天」原创矢量壁纸与任务详情面板（浅色模式）**
 
 ![桌面端我的一天与任务详情](docs/screenshots/desktop-myday-light.png)
+
+**14 套原创矢量壁纸与 14 套渐变纯色主题**
+
+![桌面端主题与原创矢量壁纸](docs/screenshots/desktop-themes-zh.png)
 
 **「计划内」时间分组视图（深色模式）**
 
@@ -41,13 +49,14 @@
 
 ![桌面端 AI Agent 接入弹窗](docs/screenshots/desktop-agent-bridge.png)
 
-<!--
 ### 移动端（Android · iOS）
+
 <p align="center">
-  <img src="docs/screenshots/mobile-myday.png" alt="移动端我的一天" width="260" />
-  <img src="docs/screenshots/mobile-detail.png" alt="移动端任务详情" width="260" />
+  <img src="docs/screenshots/mobile-demo-zh.gif" alt="移动端功能演示" width="198" />
+  <img src="docs/screenshots/mobile-myday.png" alt="移动端我的一天" width="198" />
+  <img src="docs/screenshots/mobile-detail.png" alt="移动端任务详情" width="198" />
+  <img src="docs/screenshots/mobile-planned-dark.png" alt="移动端计划内深色模式" width="198" />
 </p>
--->
 
 ---
 
@@ -104,7 +113,7 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 - **自动保存与本地备份**：桌面端自动保留最近 21 天每日快照，支持 JSON / CSV 导入导出。
 - **WebDAV 多端同步**：原生支持坚果云、Nextcloud 与自定义 WebDAV，采用实体级时间戳合并（`updatedAt` + 设备 ID 决胜）、删除墓碑、`If-Match` 冲突重试、附件按需同步及移动端后台定时同步（`expo-background-task`）。
 - **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码登录，支持多清单勾选预览与 `sourceId` 去重重复运行。
-- **AI Agent 桥接（CLI / MCP）**：通过独立桥接工具 `apps/agent-bridge`（`todo` CLI 与 `todo-mcp` MCP 服务器）经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；可在桌面端或移动端 **设置 → AI Agent 接入** 一键检查 WebDAV 就绪状态并复制/分享脱敏配置，完整指南见 [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md)。
+- **AI Agent 桥接（CLI / MCP）**：通过独立 npm 包 `macrohard-todo-mcp`（`apps/agent-bridge`，支持 `npx -y macrohard-todo-mcp` 免安装启动 MCP 或全局安装 `todo` CLI）经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；可在桌面端或移动端 **设置 → AI Agent 接入** 一键检查 WebDAV 就绪状态并复制/分享脱敏配置，完整指南见 [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md)。
 
 ---
 
@@ -222,7 +231,7 @@ MacroHardTodo/
 │   ├── mobile/                  @macrohard-todo/mobile — Expo SDK 58 + React 19（Android & iOS）
 │   │   ├── app/                 Expo Router 文件路由页面
 │   │   └── src/{adapter,components,hooks,notifications,store,sync,theme,utils}/
-│   └── agent-bridge/            @macrohard-todo/agent-bridge — CLI（todo）与 MCP 服务器（todo-mcp）
+│   └── agent-bridge/            macrohard-todo-mcp — CLI（todo）与 MCP 服务器（macrohard-todo-mcp / todo-mcp）
 │       ├── src/                 WebDAV 传输、任务变更、提醒调度、CLI 与 MCP 实现
 │       └── tests/               Agent Bridge 单元测试
 ├── tests/                       跨包背景资产管道测试

@@ -1,0 +1,87 @@
+# macrohard-todo-mcp
+
+MCP server (`macrohard-todo-mcp` / `todo-mcp`) and CLI (`todo`) for [**MacroHard Todo**](https://github.com/lei-ctyh/MacroHardTodo) — an open-source, local-first alternative to Microsoft To Do.
+
+Let **Claude Code**, **Cursor**, **Claude Desktop**, or cloud AI agents read and maintain your tasks over **WebDAV** (`data.json`), syncing seamlessly with the MacroHard Todo desktop and mobile apps using entity-level last-writer-wins merge and `If-Match` conflict retry.
+
+## Prerequisites
+
+1. Enable **Settings → WebDAV Multi-Device Sync** in MacroHard Todo (desktop or mobile) and sync once so `MacroHardTodo/data.json` exists on your WebDAV server (Jianguoyun, Nextcloud, Synology NAS, etc.).
+2. Node.js 20 or higher.
+
+## Quick Start: MCP Server (Claude Code / Cursor)
+
+Add the following to `.mcp.json` or your MCP client config (zero install required):
+
+```json
+{
+  "mcpServers": {
+    "macrohard-todo": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "macrohard-todo-mcp"
+      ],
+      "env": {
+        "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
+        "TODO_WEBDAV_USER": "you@example.com",
+        "TODO_WEBDAV_PASSWORD": "<YOUR_WEBDAV_APP_PASSWORD>",
+        "TODO_AGENT_ID": "agent:claude-code"
+      }
+    }
+  }
+}
+```
+
+Or register with Claude Code CLI:
+
+```bash
+claude mcp add macrohard-todo \
+  --env TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo' \
+  --env TODO_WEBDAV_USER='you@example.com' \
+  --env TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>' \
+  --env TODO_AGENT_ID='agent:claude-code' \
+  -- npx -y macrohard-todo-mcp
+```
+
+### Streamable HTTP Mode (Cloud Agents)
+
+```bash
+export TODO_MCP_TOKEN='<STRONG_BEARER_TOKEN>'
+npx -y macrohard-todo-mcp --http --port 8787
+```
+
+## Quick Start: CLI (`todo`)
+
+Install globally to use `todo` and `todo-mcp` directly from your terminal:
+
+```bash
+npm install -g macrohard-todo-mcp
+
+export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
+export TODO_WEBDAV_USER='you@example.com'
+export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
+
+todo tasks --myday --json
+todo add "Review Q4 roadmap" --due tomorrow --importance high --myday
+todo add "Call Mom" --remind-in 30m
+todo --help
+```
+
+## Environment Variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `TODO_WEBDAV_URL` | Yes | WebDAV directory URL or full `data.json` URL |
+| `TODO_WEBDAV_USER` | Yes | WebDAV username |
+| `TODO_WEBDAV_PASSWORD` | Yes | WebDAV app password |
+| `TODO_AGENT_ID` | No | Agent identifier recorded in `updatedBy` (default `agent:unknown`) |
+| `TODO_TIMEZONE` | No | IANA timezone for wall-clock reminders (e.g. `Asia/Shanghai`) |
+| `TODO_MCP_TOKEN` | HTTP mode | Bearer token required when running with `--http` |
+| `TODO_HTTP_PORT` | HTTP mode | Port for `--http` mode (default `8787`) |
+
+## Documentation & Source
+
+- Full guide (CLI commands, MCP tools, confirmation policies, error codes): [docs/ai-agent-bridge.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-agent-bridge.md)
+- Desktop & Mobile downloads: [GitHub Releases](https://github.com/lei-ctyh/MacroHardTodo/releases)
+- License: MIT
