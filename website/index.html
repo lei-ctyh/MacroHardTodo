@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MacroHard Todo — Open-Source, Local-First Alternative to Microsoft To Do</title>
+    <title>MacroHard Todo — Built for focus. Stored locally.</title>
     <meta
       name="description"
-      content="An open-source, local-first alternative to Microsoft To Do for Windows, macOS, Linux, Android, and iOS — with WebDAV sync, 14 original vector wallpapers, one-click migration, and native MCP AI Agent integration."
+      content="A local-first to-do app for desktop and mobile. Sync over your own WebDAV, connect Claude Code &amp; Cursor via MCP, and import existing Microsoft To Do lists directly."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="MacroHard Todo — Your tasks, back in your hands." />
+    <meta property="og:title" content="MacroHard Todo — Built for focus. Stored locally." />
     <meta
       property="og:description"
-      content="Open-source, local-first Microsoft To Do alternative with WebDAV cross-device sync, 14 original vector wallpapers, and zero-setup MCP for Claude Code & Cursor."
+      content="Keep tasks on your own device, sync over WebDAV, and connect AI agents via MCP."
     />
     <meta
       property="og:image"
@@ -33,7 +33,7 @@
         <nav class="nav-links" aria-label="Primary">
           <a href="#features" data-i18n="nav.features">Features</a>
           <a href="#migration" data-i18n="nav.migration">Migration</a>
-          <a href="#wallpapers" data-i18n="nav.themes">Themes</a>
+          <a href="#wallpapers" data-i18n="nav.themes">Wallpapers</a>
           <a href="#ai-bridge" data-i18n="nav.ai">AI &amp; MCP</a>
           <a href="#download" data-i18n="nav.download">Download</a>
         </nav>
@@ -65,15 +65,20 @@
           <div class="hero-icon-wrap">
             <img src="./assets/logo.png" alt="MacroHard Todo Icon" width="76" height="76" />
           </div>
-          <div class="hero-pill">
+          <a
+            class="hero-pill"
+            href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <span class="pill-dot"></span>
             <span id="release-badge">v0.2.1</span>
             <span class="pill-sep">·</span>
-            <span data-i18n="hero.badge">MIT Open Source · Local-First</span>
-          </div>
-          <h1 data-i18n="hero.title">Your tasks, back in your hands.</h1>
+            <span data-i18n="hero.badge">Now with MCP &amp; mobile background sync →</span>
+          </a>
+          <h1 data-i18n="hero.title">Built for focus. Stored locally.</h1>
           <p class="hero-sub" data-i18n="hero.subtitle">
-            A calm, open-source alternative to Microsoft To Do. Keep the familiar workflow with one-click migration — plus local-first storage, WebDAV sync, and native MCP for AI agents.
+            Keep tasks on your own device, sync across desktop and phone over WebDAV, and connect AI agents — with direct import for existing Microsoft To Do lists.
           </p>
 
           <div class="hero-cta">
@@ -94,9 +99,6 @@
               <span data-i18n="hero.githubCta">Star on GitHub</span>
             </a>
           </div>
-          <p class="hero-meta" data-i18n="hero.platforms">
-            Windows · macOS · Linux · Android · iOS · CLI &amp; MCP
-          </p>
         </div>
 
         <!-- LIVE INTERACTIVE APP RIGHT IN THE HERO -->
@@ -130,10 +132,9 @@
       <section id="features" class="section section-tinted">
         <div class="container">
           <div class="section-head">
-            <p class="eyebrow" data-i18n="pillars.eyebrow">Designed for clarity</p>
-            <h2 data-i18n="pillars.title">Everything you loved about Microsoft To Do — without the lock-in.</h2>
+            <h2 data-i18n="pillars.title">Your files stay local. You pick how they sync.</h2>
             <p class="section-desc" data-i18n="pillars.subtitle">
-              Built on one shared TypeScript core across Tauri v2 desktop, Expo mobile, and Node.js AI tools.
+              No account required. Works offline out of the box.
             </p>
           </div>
 
@@ -144,9 +145,9 @@
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                 </svg>
               </div>
-              <h3 data-i18n="pillar1.title">Local-First Forever</h3>
+              <h3 data-i18n="pillar1.title">Stored on your device</h3>
               <p data-i18n="pillar1.desc">
-                All tasks, attachments, and custom wallpapers live directly on your device. Instant offline startup, 21-day automatic daily snapshots, and full JSON / CSV export.
+                Tasks, attachments, and wallpapers live in local files, with 21 days of automatic daily backups.
               </p>
             </article>
 
@@ -156,9 +157,9 @@
                   <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
                 </svg>
               </div>
-              <h3 data-i18n="pillar2.title">Bring Your Own WebDAV</h3>
+              <h3 data-i18n="pillar2.title">Sync over WebDAV</h3>
               <p data-i18n="pillar2.desc">
-                Sync across desktop and mobile via Jianguoyun, Nextcloud, Synology NAS, or any WebDAV server — with entity-level LWW merge, tombstones, and background mobile sync.
+                Use Jianguoyun, Nextcloud, Synology NAS, or any WebDAV server you already have.
               </p>
             </article>
 
@@ -171,9 +172,9 @@
                   <rect x="16" y="7" width="6" height="14" rx="1.5" />
                 </svg>
               </div>
-              <h3 data-i18n="pillar3.title">All Platforms, Truly Light</h3>
+              <h3 data-i18n="pillar3.title">Desktop &amp; mobile</h3>
               <p data-i18n="pillar3.desc">
-                Tauri v2 desktop and Expo mobile share one TypeScript core across five operating systems.
+                Tauri v2 on desktop and Expo on mobile, sharing one TypeScript core.
               </p>
             </article>
           </div>
@@ -195,10 +196,9 @@
             </div>
 
             <div class="split-text">
-              <p class="eyebrow" data-i18n="mig.eyebrow">Effortless Switch</p>
-              <h2 data-i18n="mig.title">Bring your Microsoft To Do data along in one click.</h2>
+              <h2 data-i18n="mig.title">Bring your old lists over without starting from scratch.</h2>
               <p class="section-desc left" data-i18n="mig.subtitle">
-                No starting from scratch. Sign in locally via Microsoft Graph device code, preview your lists, and import everything directly to your device.
+                Coming from Microsoft To Do? Sign in with a device code, preview your lists, and import them directly to your computer.
               </p>
               <ul class="clean-list">
                 <li data-i18n="mig.point1">Preserves lists, subtasks, due dates, reminders, recurrence, and notes</li>
@@ -215,10 +215,9 @@
         <div class="container">
           <div class="split-row">
             <div class="split-text">
-              <p class="eyebrow" data-i18n="themes.eyebrow">Craft &amp; Aesthetics</p>
-              <h2 data-i18n="themes.title">14 original vector wallpapers, crafted for calm focus.</h2>
+              <h2 data-i18n="themes.title">14 original vector wallpapers.</h2>
               <p class="section-desc left" data-i18n="themes.subtitle">
-                Every smart view and custom list gets its own atmosphere — choose from 14 dual-source vector SVG artworks (landscape for desktop, portrait WebP for mobile), 14 gradient color themes, or your own synced photo.
+                Give each list its own look — 14 vector wallpapers (desktop SVG + mobile WebP), 14 color themes, or any photo of your own.
               </p>
 
               <div class="wallpaper-picker" id="wallpaper-picker" role="radiogroup" aria-label="Try wallpapers">
@@ -296,10 +295,9 @@
             </div>
 
             <div class="split-text">
-              <p class="eyebrow" data-i18n="ai.eyebrow">AI-Native Workflow</p>
-              <h2 data-i18n="ai.title">Let Claude Code &amp; Cursor manage your tasks safely.</h2>
+              <h2 data-i18n="ai.title">Hook up Claude Code or Cursor to your task list.</h2>
               <p class="section-desc left" data-i18n="ai.subtitle">
-                No bloated chatbot bolted onto your UI. Run our zero-dependency MCP server via <code>npx -y macrohard-todo-mcp</code> — it syncs cleanly over your WebDAV file while desktop and mobile pick up changes automatically.
+                Run <code>npx -y macrohard-todo-mcp</code> against your WebDAV folder. Agents can read and add tasks while your desktop and phone stay in sync.
               </p>
               <ul class="clean-list">
                 <li data-i18n="ai.point1">Zero-setup stdio &amp; Streamable HTTP MCP server + standalone <code>todo</code> CLI</li>
@@ -324,10 +322,9 @@
       <section class="section section-tinted">
         <div class="container">
           <div class="section-head">
-            <p class="eyebrow" data-i18n="mobile.eyebrow">Desktop + Mobile</p>
-            <h2 data-i18n="mobile.title">Calm on your desk. Effortless in your pocket.</h2>
+            <h2 data-i18n="mobile.title">Desktop and phone, same data.</h2>
             <p class="section-desc" data-i18n="mobile.subtitle">
-              Native swipeable cards, wheel pickers for reminders and recurrence, background WebDAV sync, and deep dark mode across Android and iOS.
+              Swipe actions, wheel pickers for reminders and repeat rules, background WebDAV sync, and dark mode on Android and iOS.
             </p>
           </div>
 
@@ -352,10 +349,9 @@
       <section id="download" class="section">
         <div class="container">
           <div class="section-head">
-            <p class="eyebrow" data-i18n="dl.eyebrow">Get MacroHard Todo</p>
-            <h2 data-i18n="dl.title">Free &amp; open source on every platform.</h2>
+            <h2 data-i18n="dl.title">Download for free.</h2>
             <p class="section-desc" data-i18n="dl.subtitle">
-              Every installer is built transparently from public source via GitHub Actions and verified with SHA256 checksums.
+              MIT licensed. Every release is built from public source on GitHub Actions with SHA256 checksums.
             </p>
           </div>
 
@@ -416,7 +412,7 @@
           </div>
 
           <p class="dl-note" data-i18n="dl.note">
-            Independent open-source software without paid code-signing certificates. On first launch, allow via Windows SmartScreen ("More info → Run anyway") or macOS Privacy &amp; Security ("Open Anyway"). Verify integrity anytime with <code>SHA256SUMS.txt</code>.
+            No paid code-signing certs yet — allow via Windows SmartScreen or macOS Privacy &amp; Security on first launch. Verify anytime with <code>SHA256SUMS.txt</code>.
           </p>
         </div>
       </section>
@@ -428,7 +424,7 @@
           <img src="./assets/logo.png" alt="" width="22" height="22" />
           <span>MacroHard Todo</span>
           <span class="footer-sep">·</span>
-          <span data-i18n="footer.mit">MIT Licensed · Not affiliated with Microsoft</span>
+          <span data-i18n="footer.mit">MIT License · Independent open-source project</span>
         </div>
         <div class="footer-links">
           <a href="https://github.com/lei-ctyh/MacroHardTodo" target="_blank" rel="noopener noreferrer">GitHub</a>

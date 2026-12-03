@@ -200,7 +200,9 @@ code {
 .hero-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   font-size: 13px;
   font-weight: 550;
   color: var(--ink-2);
@@ -209,6 +211,14 @@ code {
   border-radius: 999px;
   padding: 5px 14px;
   margin-bottom: 20px;
+  max-width: 100%;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.hero-pill:hover {
+  background: #ffffff;
+  border-color: var(--border-strong);
+  color: var(--ink);
 }
 
 .pill-dot {
@@ -216,6 +226,7 @@ code {
   height: 7px;
   border-radius: 50%;
   background: #16a34a;
+  flex-shrink: 0;
 }
 
 .pill-sep {
