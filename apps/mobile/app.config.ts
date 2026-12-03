@@ -5,7 +5,7 @@ const APP_GROUP = "group.com.macrohardtodo.app";
 const config: ExpoConfig = {
   name: "MacroHard Todo",
   slug: "macrohard-todo",
-  version: "0.2.1",
+  version: "0.2.2",
   orientation: "portrait",
   scheme: "macrohardtodo",
   userInterfaceStyle: "automatic",

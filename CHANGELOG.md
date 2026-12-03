@@ -5,6 +5,13 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-03
+
+Windows 桌面端启动稳定性热修复。
+
+### Fixed
+- **桌面端全局快捷键冲突导致启动闪退**：修复 Windows 11 等环境下，当 `Ctrl+Alt+T` 已被其他软件（如 QQ 等）占用时，`apps/desktop/src-tauri/src/lib.rs` 在 `.setup()` 中注册全局热键失败触发 panic 导致主窗口闪一下即退出的问题；同时为系统托盘初始化增加非致命降级（无托盘时关闭窗口直接退出，避免无法唤回），并新增 `%APPDATA%\com.macrohardtodo.app\startup.log` 启动日志与 panic 落盘以便排查现场问题。
+
 ## [0.2.1] - 2026-12-02
 
 Android 正式包启动崩溃修复、AI Agent Bridge npm 一键接入与全端双语演示素材更新。
