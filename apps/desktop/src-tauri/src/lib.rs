@@ -4,13 +4,19 @@ mod secret;
 mod storage;
 mod sync;
 
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Once, OnceLock};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 static IS_ZH: AtomicBool = AtomicBool::new(false);
+static STARTUP_LOG_DIR: OnceLock<PathBuf> = OnceLock::new();
+static PANIC_HOOK_INIT: Once = Once::new();
 
 pub(crate) fn is_zh() -> bool {
     IS_ZH.load(Ordering::Relaxed)
@@ -464,6 +470,123 @@ fn set_titlebar_theme(window: tauri::WebviewWindow, dark: bool) {
     }
 }
 
+fn fallback_log_dir() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    if let Some(dir) = std::env::var_os("APPDATA") {
+        return PathBuf::from(dir).join("com.macrohardtodo.app");
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(home) = std::env::var_os("HOME") {
+        return PathBuf::from(home)
+            .join("Library")
+            .join("Application Support")
+            .join("com.macrohardtodo.app");
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
+            return PathBuf::from(xdg).join("com.macrohardtodo.app");
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home)
+                .join(".local")
+                .join("share")
+                .join("com.macrohardtodo.app");
+        }
+    }
+    std::env::temp_dir().join("com.macrohardtodo.app")
+}
+
+fn startup_log_path(app: Option<&tauri::AppHandle>) -> PathBuf {
+    if let Some(handle) = app {
+        if let Ok(dir) = handle.path().app_data_dir() {
+            let _ = STARTUP_LOG_DIR.set(dir.clone());
+            return dir.join("startup.log");
+        }
+    }
+    if let Some(dir) = STARTUP_LOG_DIR.get() {
+        return dir.join("startup.log");
+    }
+    fallback_log_dir().join("startup.log")
+}
+
+/// 将启动期非致命告警或崩溃信息追加写入应用数据目录下的 `startup.log`。
+/// Release 版在 Windows 上关闭了控制台子系统，保留落盘日志便于排查现场问题。
+fn log_startup_issue(app: Option<&tauri::AppHandle>, message: &str) {
+    eprintln!("[MacroHard Todo] {message}");
+    let path = startup_log_path(app);
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    const MAX_LOG_BYTES: u64 = 256 * 1024;
+    let truncate = fs::metadata(&path)
+        .map(|m| m.len() > MAX_LOG_BYTES)
+        .unwrap_or(false);
+    let mut opts = OpenOptions::new();
+    opts.create(true).write(true);
+    if truncate {
+        opts.truncate(true);
+    } else {
+        opts.append(true);
+    }
+    if let Ok(mut file) = opts.open(&path) {
+        let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
+        let _ = writeln!(file, "[{ts}] {message}");
+    }
+}
+
+fn install_panic_hook() {
+    PANIC_HOOK_INIT.call_once(|| {
+        let prev = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            log_startup_issue(None, &format!("PANIC: {info}"));
+            prev(info);
+        }));
+    });
+}
+
+fn setup_tray(app: &tauri::App, init_zh: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let (open_lbl, quick_lbl, quit_lbl) = tray_labels(init_zh);
+    let open = MenuItem::with_id(app, "open", open_lbl, true, None::<&str>)?;
+    let quick = MenuItem::with_id(app, "quick", quick_lbl, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit_lbl, true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quick, &quit])?;
+    let icon = app.default_window_icon().cloned().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            msg("缺少窗口图标", "Missing window icon"),
+        )
+    })?;
+    let tray = TrayIconBuilder::with_id("main-tray")
+        .icon(icon)
+        .tooltip("MacroHard Todo")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "open" => show_main(app),
+            "quick" => {
+                show_main(app);
+                let _ = app.emit("global-quick-add", ());
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    app.manage(TrayMenuItems { open, quick, quit });
+    app.manage(tray);
+    Ok(())
+}
+
 fn show_main(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -474,7 +597,9 @@ fn show_main(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    install_panic_hook();
+
+    if let Err(err) = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);
         }))
@@ -487,57 +612,41 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            if let Ok(dir) = app.path().app_data_dir() {
+                let _ = STARTUP_LOG_DIR.set(dir);
+            }
+
             let init_zh = detect_os_locale()
                 .map(|l| l.to_ascii_lowercase().starts_with("zh"))
                 .unwrap_or(false);
             IS_ZH.store(init_zh, Ordering::Relaxed);
-            let (open_lbl, quick_lbl, quit_lbl) = tray_labels(init_zh);
-            let open = MenuItem::with_id(app, "open", open_lbl, true, None::<&str>)?;
-            let quick = MenuItem::with_id(app, "quick", quick_lbl, true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", quit_lbl, true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quick, &quit])?;
-            app.manage(TrayMenuItems { open, quick, quit });
-            let icon = app.default_window_icon().cloned().ok_or_else(|| {
-                std::io::Error::new(
-                    std::io::ErrorKind::NotFound,
-                    msg("缺少窗口图标", "Missing window icon"),
-                )
-            })?;
-            let tray = TrayIconBuilder::with_id("main-tray")
-                .icon(icon)
-                .tooltip("MacroHard Todo")
-                .menu(&menu)
-                .show_menu_on_left_click(false)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "open" => show_main(app),
-                    "quick" => {
-                        show_main(app);
-                        let _ = app.emit("global-quick-add", ());
-                    }
-                    "quit" => app.exit(0),
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        show_main(tray.app_handle());
-                    }
-                })
-                .build(app)?;
-            app.manage(tray);
+
+            // 托盘与全局快捷键均属于增强能力，注册失败（如快捷键被 QQ 等软件占用）
+            // 仅记录日志并降级，不能阻断主窗口启动。
+            if let Err(err) = setup_tray(app, init_zh) {
+                log_startup_issue(
+                    Some(app.handle()),
+                    &format!("Failed to initialize system tray: {err}"),
+                );
+            }
 
             let shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyT);
-            app.global_shortcut()
+            if let Err(err) = app
+                .global_shortcut()
                 .on_shortcut(shortcut, |app, _shortcut, event| {
                     if event.state == ShortcutState::Pressed {
                         show_main(app);
                         let _ = app.emit("global-quick-add", ());
                     }
-                })?;
+                })
+            {
+                log_startup_issue(
+                    Some(app.handle()),
+                    &format!(
+                        "Failed to register global shortcut Ctrl+Alt+T (may be occupied by another app): {err}"
+                    ),
+                );
+            }
 
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {
@@ -548,8 +657,11 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+                // 仅在托盘可用时拦截关闭并隐藏到托盘，避免无托盘时窗口关闭后无法唤回。
+                if window.app_handle().tray_by_id("main-tray").is_some() {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -586,5 +698,8 @@ pub fn run() {
             graph::graph_list_tasks,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running MacroHard Todo");
+    {
+        log_startup_issue(None, &format!("Fatal runtime error: {err}"));
+        panic!("error while running MacroHard Todo: {err}");
+    }
 }
