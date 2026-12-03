@@ -28,3 +28,9 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 - 创建列表/分组必须先向用户确认：MCP `todo_create_list`/`todo_create_group` 会用 elicitation 询问；CLI 需用户同意后加 `--confirm`。未确认返回 `USER_DECLINED`/`CONFIRMATION_UNSUPPORTED` 且不做任何写入。
 - 合并是实体级 last-writer-wins：避免触碰用户正在编辑的任务，批量操作拆小提交。
 - 完整配置、命令、MCP 与故障排查见 [docs/ai-agent-bridge.md](docs/ai-agent-bridge.md)。
+
+## Release, Versioning & Hotfix
+
+- 版本号遵循 **SemVer 2.0.0 + Monorepo 统一锁步版本**：统一使用 `npm run bump <semver>` 同步更新 8 处版本号，并运行 `cargo check` 同步 `Cargo.lock` 与更新 `CHANGELOG.md`。
+- **禁止覆写或删除已发布的 `v*` tag**；线上发现 Bug 统一发下一个 PATCH 版本（如 `v0.2.1 → v0.2.2`）。
+- 若 `master` 上已有暂不发布的新提交，必须走 **Tag Hotfix 流程**（从线上旧 tag 切 `hotfix/vX.Y.Z` 分支修复并打 tag，再回流 `master`；新提交未 push 用 `rebase`，已 push 用 `merge`/`cherry-pick`）。完整规范与命令见 [.trellis/spec/guides/release-and-hotfix-guide.md](.trellis/spec/guides/release-and-hotfix-guide.md)。

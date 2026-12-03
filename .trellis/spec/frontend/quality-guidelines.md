@@ -26,6 +26,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - Soft delete + `updatedAt`/`updatedBy` on every entity write.
 - Design tokens in `styles.css`; no hard-coded hex values in components (data-driven colors excepted).
 - New user-facing strings MUST be localized in both `packages/core/src/i18n/zh-CN.ts` and `en.ts` (and `crate::msg(zh, en)` in Rust); code and comments in English or Chinese matching the file (see [i18n.md](./i18n.md)).
+- Optional desktop OS integrations during Tauri `.setup()` (global shortcuts, system tray, titlebar theming) MUST degrade gracefully via `log_startup_issue` (writes to `%APPDATA%\com.macrohardtodo.app\startup.log`) instead of bubbling `?` errors; only intercept `CloseRequested` to hide-to-tray when `tray_by_id("main-tray").is_some()`.
 
 ---
 
@@ -39,6 +40,7 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - Blocking the UI thread with large base64 work without a size guard (theme images warn above 12 MB).
 - Removing the fixed bottom `QuickAdd` or showing it on the Completed page.
 - Adding explanatory/footnote hint paragraphs under settings items, toggles, or option lists (e.g. `styles.hint` captions below selection cards); keep labels and option names self-explanatory.
+- Propagating `?` errors from optional OS hooks inside Tauri `.setup()` (`apps/desktop/src-tauri/src/lib.rs`): Windows Release builds use `windows_subsystem = "windows"`, so any `.setup()` error silently flashes the main window and terminates with no UI/console error (e.g., when another app like QQ already holds `Ctrl+Alt+T`).
 
 ---
 

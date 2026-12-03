@@ -23,6 +23,7 @@ These guides help you **ask the right questions before coding**.
 |-------|---------|-------------|
 | [Code Reuse Thinking Guide](./code-reuse-thinking-guide.md) | Identify patterns and reduce duplication | When you notice repeated patterns |
 | [Cross-Layer Thinking Guide](./cross-layer-thinking-guide.md) | Think through data flow across layers | Features spanning multiple layers |
+| [Release, Versioning & Hotfix Guide](./release-and-hotfix-guide.md) | SemVer lockstep bumps, tag-based hotfix branches, isolated pushes | Cutting releases, bumping versions, or hotfixing published bugs |
 
 ---
 
@@ -50,6 +51,15 @@ These guides help you **ask the right questions before coding**.
 - [ ] Multiple branches update the same derived state from `kind` / `action`
 
 → Read [Code Reuse Thinking Guide](./code-reuse-thinking-guide.md)
+
+### When Releasing or Hotfixing a Published Version
+
+- [ ] Never overwrite or delete an already-published `v*` tag — always cut the next PATCH version
+- [ ] Check whether `master` contains commits that should NOT ship in this patch (if yes, branch `hotfix/vX.Y.Z` from the live release tag)
+- [ ] Use `npm run bump <semver>` + sync `Cargo.lock` + update `CHANGELOG.md`
+- [ ] Always sync the hotfix back into `master` (`rebase` if local-only, `merge`/`cherry-pick` if already pushed)
+
+→ Read [Release, Versioning & Hotfix Guide](./release-and-hotfix-guide.md)
 
 ### When Verifying AI Cross-Review Results
 
