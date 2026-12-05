@@ -12,17 +12,16 @@
         "Open-source, clean, and local-first — the natural next home for Microsoft To Do users.",
       "hero.downloadCta": "Download Free",
       "hero.githubCta": "Star on GitHub",
-      "stage.myday": "My Day",
       "live.badge": "Live App · Try Clicking Around",
       "live.reset": "Reset",
       "live.fullscreen": "Full screen ↗",
       "mig.kicker": "One-Click Migration",
-      "mig.title": "Bring your old lists right over",
+      "mig.title": "Seamless migration, without breaking your workflow",
       "mig.subtitle":
-        "Coming from Microsoft To Do? No need to start from scratch. Sign in with a device code, preview and pick your lists, and import everything straight to your device — with automatic deduplication.",
-      "mig.point1": "Preserves lists, steps, due dates, reminders, repeat rules, and notes",
-      "mig.point2": "Preview and select lists before importing, safe to re-run anytime",
-      "mig.point3": "Direct machine-to-Microsoft connection — no third-party relay server",
+        "Authorize once with your Microsoft account, preview and select the lists to bring over, then import them locally — no retyping required.",
+      "mig.point1": "Lists, steps, due dates, reminders, repeat rules, and notes are preserved in full",
+      "mig.point2": "Preview and select lists before importing; re-imports deduplicate automatically",
+      "mig.point3": "Connects directly from your machine to Microsoft — no third-party relay",
       "migSim.title": "Migrate from Microsoft To Do",
       "migSim.step1": "Configure",
       "migSim.step2": "Authorize",
@@ -49,34 +48,28 @@
       "migSim.cancel": "Cancel",
       "migSim.signIn": "Sign in with Microsoft",
       "migSim.doneBtn": "Done",
-      "themes.blue": "Clean, thoughtful visuals",
-      "themes.dark": "Give every list a look of its own",
-      "themes.cardTitle": "14 original vector wallpapers, styled per list",
+      "themes.blue": "Curated wallpapers, or make it your own",
+      "themes.dark": "Desktop and mobile, tailored to every list",
+      "themes.cardTitle": "One cohesive look across PC & phone",
       "themes.subtitle":
-        "Crisp SVG artwork on desktop paired with portrait WebP on mobile. Pick from 14 vector wallpapers, 14 color themes, or upload any photo of your own.",
-      "themes.point1": "14 original vector wallpapers with automatic light & dark text contrast",
-      "themes.point2": "14 color themes, customizable per list",
-      "themes.point3": "Supports custom local photos synced over WebDAV",
-      "wp.alpine": "Alpine",
-      "wp.aurora": "Aurora",
-      "wp.sakura": "Sakura",
+        "Pick from 14 original vector wallpapers and 14 color themes, or upload any photo of your own. Changes and completed tasks stay in sync across desktop and mobile over WebDAV.",
+      "themes.point1": "14 original wallpapers (desktop vector + portrait mobile) with smart contrast",
+      "themes.point2": "14 color themes plus custom local photos — styled per list",
+      "themes.point3": "Unified interface across desktop and mobile so switching devices feels natural",
       "wp.dawn": "Dawn",
-      "wp.lake": "Lake",
-      "wp.nebula": "Nebula",
+      "wp.sea": "Sea",
       "wp.forest": "Forest",
+      "wp.night": "Night",
+      "wp.desert": "Dunes",
+      "wp.aurora": "Aurora",
+      "wp.city": "City",
+      "wp.bloom": "Bloom",
+      "wp.alpine": "Alpine",
+      "wp.autumn": "Autumn",
+      "wp.lake": "Lake",
+      "wp.sakura": "Sakura",
       "wp.canyon": "Canyon",
-      "wp.badge": "Live Preview",
-      "wp.navImportant": "Important",
-      "wp.navPlanned": "Planned",
-      "wp.date": "Fri, Dec 4",
-      "wp.sample1": "Plan weekly priorities",
-      "wp.sample2": "Connect Claude Code via MCP",
-      "wp.sample3": "Sync lists over WebDAV",
-      "wp.meta1": "Product Roadmap · Today",
-      "wp.meta2": "Weekly Reviews · Today",
-      "wp.meta3": "Completed",
-      "wp.addTask": "Add a task",
-      "wp.mobBack": "‹ Lists",
+      "wp.nebula": "Nebula",
       "ai.blue": "Work faster with AI",
       "ai.dark": "Let Claude Code & Cursor manage your tasks",
       "ai.kicker": "MCP & CLI",
@@ -91,23 +84,18 @@
       "ai.copied": "Copied",
       "grid.blue": "Local-first, without compromises",
       "grid.dark": "Every detail built for real daily use",
-      "f1.title": "Local file storage",
-      "f1.desc": "No account needed — works offline out of the box. Tasks, attachments, and wallpapers stay on your device with 21-day automatic daily snapshots.",
-      "f2.title": "Bring your own WebDAV",
-      "f2.desc": "Sync across devices using Jianguoyun, Nextcloud, Synology NAS, or any WebDAV server with safe entity-level conflict merging.",
+      "f1.title": "Local-first storage",
+      "f1.desc": "No account required, works offline. Tasks, attachments, and wallpapers stay on your device, with 21 days of automatic daily snapshots.",
+      "f2.title": "Multi-device sync, always up to date",
+      "f2.desc": "Use Jianguoyun, Nextcloud, Synology NAS, or any WebDAV server. Tasks sync automatically between desktop and mobile, with automatic conflict merging.",
       "f3.title": "Steps, reminders & repeat",
-      "f3.desc": "Break tasks into subtasks, set due dates and native reminders, and schedule daily, weekly, weekday, monthly, or yearly repeats.",
-      "f4.title": "Smooth on mobile too",
-      "f4.desc": "Native feel on Android and iOS with swipe actions, wheel pickers for reminders and repeats, background sync, and dark mode.",
+      "f3.desc": "Break tasks into subtasks, set due dates and native reminders, and repeat daily, weekly, on weekdays, monthly, or yearly.",
+      "f4.title": "Native mobile experience",
+      "f4.desc": "Native interactions on Android and iOS: swipe actions, wheel pickers for reminders and repeats, background sync, and dark mode.",
       "f5.title": "Shortcuts & CLI",
-      "f5.desc": "Navigate desktop with keyboard shortcuts and multi-select bulk actions, or manage tasks right from your terminal via the <code>todo</code> CLI.",
-      "f6.title": "Open export anytime",
-      "f6.desc": "Transparent local data format with one-click JSON and CSV export — zero lock-in, your tasks always stay yours.",
-      "mobile.blue": "Desktop and phone, always in sync",
-      "mobile.dark": "Capture on the go, continue at your desk",
-      "mobile.cap1": "My Day · Portrait wallpapers",
-      "mobile.cap2": "Steps, reminders & notes",
-      "mobile.cap3": "Planned (Dark mode)",
+      "f5.desc": "Keyboard navigation and bulk actions on desktop, plus a standalone <code>todo</code> CLI for managing tasks from your terminal.",
+      "f6.title": "Export anytime, own your data",
+      "f6.desc": "Open data format with one-click JSON and CSV export — no lock-in, your tasks stay yours.",
       "dl.title": "Available on every major platform",
       "dl.dark": "Free, open source, ready out of the box",
       "dl.subtitle": "MIT licensed. Built from public source on GitHub Actions with SHA256 checksums.",
@@ -142,16 +130,15 @@
         "开源、简洁、安全的本地待办，Microsoft To Do 用户的下一站。",
       "hero.downloadCta": "立即下载",
       "hero.githubCta": "GitHub 点亮 Star",
-      "stage.myday": "我的一天",
       "live.badge": "真实界面 · 可直接点击体验",
       "live.reset": "重置",
       "live.fullscreen": "全屏 ↗",
       "mig.kicker": "一键迁移",
-      "mig.title": "旧清单直接迁过来",
+      "mig.title": "无缝迁移，工作流不中断",
       "mig.subtitle":
-        "如果你之前在用 Microsoft To Do，不用从头建表。通过设备码登录后预览并勾选列表，原有任务、子步骤、截止时间、提醒、重复规则与备注会直接导入本地，重复执行也会自动去重。",
-      "mig.point1": "完整保留清单、子步骤、提醒、重复规则与备注",
-      "mig.point2": "导入前自由勾选预览，重复导入自动去重",
+        "通过微软账号完成一次授权，预览并选择要迁移的清单，即可完整导入本地，无需重新录入。",
+      "mig.point1": "清单、子步骤、截止日期、提醒、重复规则与备注完整保留",
+      "mig.point2": "导入前可预览并自由勾选；重复导入自动去重，避免产生重复任务",
       "mig.point3": "本机直连微软接口，数据不经过任何第三方服务器",
       "migSim.title": "从微软 To Do 迁移",
       "migSim.step1": "配置",
@@ -179,34 +166,28 @@
       "migSim.cancel": "取消",
       "migSim.signIn": "登录微软账号",
       "migSim.doneBtn": "完成",
-      "themes.blue": "清爽耐看的视觉体验",
-      "themes.dark": "每个清单都能换成喜欢的样子",
-      "themes.cardTitle": "14 套原创壁纸，按清单换肤",
+      "themes.blue": "精美壁纸，也能随心自定义",
+      "themes.dark": "电脑与手机，每一页都赏心悦目",
+      "themes.cardTitle": "双端一致的界面，按喜好自由换肤",
       "themes.subtitle":
-        "桌面端采用高清矢量 SVG，手机端配套竖屏 WebP，放大不糊、加载轻快；除了内置壁纸和 14 套纯色主题，也支持上传自己的图片。",
-      "themes.point1": "14 套原创矢量壁纸，浅色与深色模式自动适配",
-      "themes.point2": "14 套主题色方案，每个清单独立设置外观",
-      "themes.point3": "支持本地自定义图片，并可通过 WebDAV 同步",
-      "wp.alpine": "雪山",
-      "wp.aurora": "极光",
-      "wp.sakura": "樱暮",
+        "内置 14 套原创矢量壁纸与 14 套纯色主题，也可以直接选一张自己的图片当背景。电脑上改好外观或勾掉任务，通过 WebDAV 同步到手机，两端始终保持一致体验。",
+      "themes.point1": "14 套原创壁纸（桌面矢量 + 手机竖屏），浅深色自动适配",
+      "themes.point2": "支持 14 套主题色与本地自定义图片，每个清单独立换肤",
+      "themes.point3": "PC 与移动端统一界面语言，随时随地顺手接力",
       "wp.dawn": "破晓",
-      "wp.lake": "湖光",
-      "wp.nebula": "星云",
+      "wp.sea": "海面",
       "wp.forest": "森林",
+      "wp.night": "星夜",
+      "wp.desert": "沙丘",
+      "wp.aurora": "极光",
+      "wp.city": "城市",
+      "wp.bloom": "花园",
+      "wp.alpine": "雪山",
+      "wp.autumn": "秋林",
+      "wp.lake": "湖光",
+      "wp.sakura": "樱暮",
       "wp.canyon": "峡谷",
-      "wp.badge": "实时预览",
-      "wp.navImportant": "重要",
-      "wp.navPlanned": "计划内",
-      "wp.date": "12月4日，周五",
-      "wp.sample1": "整理本周工作计划",
-      "wp.sample2": "给 Claude Code 接上待办 MCP",
-      "wp.sample3": "同步坚果云 WebDAV 清单",
-      "wp.meta1": "产品迭代 · 今天",
-      "wp.meta2": "周会与评审 · 今天",
-      "wp.meta3": "已完成",
-      "wp.addTask": "添加任务",
-      "wp.mobBack": "‹ 列表",
+      "wp.nebula": "星云",
       "ai.blue": "AI 助你事半功倍",
       "ai.dark": "让 Claude Code 和 Cursor 帮你管待办",
       "ai.kicker": "MCP & CLI",
@@ -221,23 +202,18 @@
       "ai.copied": "已复制",
       "grid.blue": "本地优先，好用不妥协",
       "grid.dark": "日常用到的细节，全都准备好了",
-      "f1.title": "本地文件存储",
-      "f1.desc": "不用注册账号，断网打开就能用。任务、附件与壁纸都留在本地目录，桌面端自动保留 21 天每日快照。",
-      "f2.title": "自带 WebDAV 同步",
-      "f2.desc": "支持坚果云、Nextcloud、群晖 NAS 或任意 WebDAV 服务，实体级合并冲突，多端协作不丢数据。",
+      "f1.title": "本地优先存储",
+      "f1.desc": "无需注册账号，离线也能打开。任务、附件与壁纸保存在本地，桌面端自动保留 21 天每日快照。",
+      "f2.title": "多端同步，始终一致",
+      "f2.desc": "支持坚果云、Nextcloud、群晖 NAS 等任意 WebDAV；任务在电脑与手机间自动同步，冲突自动合并，换设备也能接着用。",
       "f3.title": "子步骤、提醒与重复",
-      "f3.desc": "支持拆解任务步骤、设置截止时间与系统提醒，以及按天、周、工作日、月、年灵活循环。",
-      "f4.title": "手机端同样顺手",
-      "f4.desc": "Android 与 iOS 原生手感，支持卡片左滑操作、滚轮选提醒与重复周期、后台定时同步和深色模式。",
+      "f3.desc": "把任务拆成子步骤，设置截止日期与系统提醒，支持按天、周、工作日、月、年重复。",
+      "f4.title": "移动端原生体验",
+      "f4.desc": "Android 与 iOS 原生交互：卡片左滑、滚轮选择提醒与重复周期、后台同步与深色模式。",
       "f5.title": "快捷键与命令行",
-      "f5.desc": "桌面端支持键盘导航与批量多选操作，同时提供独立 <code>todo</code> CLI，终端里也能顺手查任务、加待办。",
-      "f6.title": "随时导出，告别绑定",
-      "f6.desc": "开放透明的数据格式，支持随时导出完整 JSON 或 CSV 表格，你的待办永远完全属于你。",
-      "mobile.blue": "电脑和手机，始终一致",
-      "mobile.dark": "随手记一笔，回到电脑已经同步好",
-      "mobile.cap1": "我的一天 · 竖屏壁纸",
-      "mobile.cap2": "子步骤、提醒与备注",
-      "mobile.cap3": "计划内（深色模式）",
+      "f5.desc": "桌面端支持键盘导航与批量操作，并提供独立 <code>todo</code> CLI，可直接在终端查看和添加任务。",
+      "f6.title": "随时导出，数据属于你",
+      "f6.desc": "开放的数据格式，可随时导出完整 JSON 或 CSV，不被平台锁定。",
       "dl.title": "支持所有主流平台",
       "dl.dark": "免费开源，开箱即用",
       "dl.subtitle": "MIT 开源免费。所有安装包均由 GitHub Actions 从公开源码构建，并附带 SHA256 校验文件。",
@@ -356,18 +332,8 @@ todo add "Call Mom" --remind-in 30m`,
       dlLabel.textContent = dict[`os.${os}`];
     }
 
-    const isZh = lang === "zh";
-    const mob1 = document.getElementById("mob-img-1");
-    const mob2 = document.getElementById("mob-img-2");
-    const mob3 = document.getElementById("mob-img-3");
-    if (mob1) mob1.src = isZh ? "./screenshots/mobile-myday.png" : "./screenshots/mobile-myday-en.png";
-    if (mob2) mob2.src = isZh ? "./screenshots/mobile-detail.png" : "./screenshots/mobile-detail-en.png";
-    if (mob3) mob3.src = isZh ? "./screenshots/mobile-planned-dark.png" : "./screenshots/mobile-planned-dark-en.png";
-
-    const wpLabel = document.getElementById("wp-live-name");
-    if (wpLabel && dict[`wp.${currentWp}`]) {
-      wpLabel.textContent = dict[`wp.${currentWp}`];
-    }
+    applyWallpaperShots();
+    requestAnimationFrame(centerActiveWallpaperTab);
 
     if (typeof refreshMigUI === "function") refreshMigUI();
     updateLiveDemo(false);
@@ -381,6 +347,35 @@ todo add "Call Mom" --remind-in 30m`,
     });
   });
 
+  // Mobile navigation menu
+  const navToggle = document.getElementById("nav-toggle");
+  const mobileMenu = document.getElementById("mobile-menu");
+  const setMobileMenu = (open) => {
+    if (!navToggle || !mobileMenu) return;
+    mobileMenu.classList.toggle("open", open);
+    navToggle.setAttribute("aria-expanded", String(open));
+  };
+  if (navToggle && mobileMenu) {
+    navToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setMobileMenu(!mobileMenu.classList.contains("open"));
+    });
+    mobileMenu.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => setMobileMenu(false));
+    });
+    document.addEventListener("click", (e) => {
+      if (!mobileMenu.classList.contains("open")) return;
+      if (mobileMenu.contains(e.target) || navToggle.contains(e.target)) return;
+      setMobileMenu(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setMobileMenu(false);
+    });
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 640) setMobileMenu(false);
+    });
+  }
+
   // Reset interactive Hero demo
   const resetLiveBtn = document.getElementById("live-reset-btn");
   if (resetLiveBtn) {
@@ -389,49 +384,47 @@ todo add "Call Mom" --remind-in 30m`,
     });
   }
 
-  // Interactive wallpaper pill tabs (syncs PC desktop SVG + Mobile portrait SVG)
-  document.querySelectorAll(".wp-tab").forEach((tab) => {
+  // Real screenshots: PC captured from the web build, mobile captured over adb.
+  // Each wallpaper preset has one pair per language under /screenshots/wallpapers/.
+  function wallpaperShotSrc(preset, device) {
+    const lang = currentLang === "en" ? "en" : "zh";
+    return `./screenshots/wallpapers/${preset}-${lang}-${device}.webp`;
+  }
+
+  function applyWallpaperShots() {
+    const pc = document.getElementById("wp-shot-pc");
+    const mob = document.getElementById("wp-shot-mob");
+    if (pc) pc.src = wallpaperShotSrc(currentWp, "pc");
+    if (mob) mob.src = wallpaperShotSrc(currentWp, "mobile");
+  }
+
+  function preloadWallpaperShot(preset) {
+    const pc = new Image();
+    pc.src = wallpaperShotSrc(preset, "pc");
+    const mob = new Image();
+    mob.src = wallpaperShotSrc(preset, "mobile");
+  }
+
+  function centerActiveWallpaperTab() {
+    const tabs = document.getElementById("wallpaper-picker");
+    const active = tabs?.querySelector(".wp-tab.active");
+    if (!tabs || !active) return;
+    const box = tabs.getBoundingClientRect();
+    const tab = active.getBoundingClientRect();
+    const target = tabs.scrollLeft + (tab.left - box.left) - (tabs.clientWidth - tab.width) / 2;
+    tabs.scrollTo({ left: Math.max(0, target), behavior: "auto" });
+  }
+
+  document.querySelectorAll(".wp-tab[data-wp]").forEach((tab) => {
+    const preset = tab.getAttribute("data-wp") || "alpine";
     tab.addEventListener("click", () => {
-      currentWp = tab.getAttribute("data-wp") || "alpine";
-      const tone = tab.getAttribute("data-tone") || "light";
+      currentWp = preset;
       document.querySelectorAll(".wp-tab").forEach((t) => t.classList.toggle("active", t === tab));
-
-      const pcCanvas = document.getElementById("wp-pc-canvas");
-      const mobScreen = document.getElementById("wp-mob-screen");
-      const nameEl = document.getElementById("wp-live-name");
-
-      if (pcCanvas) {
-        pcCanvas.style.backgroundImage = `url('./assets/backgrounds/${currentWp}.svg')`;
-        pcCanvas.classList.toggle("tone-dark", tone === "dark");
-        pcCanvas.classList.toggle("tone-light", tone !== "dark");
-      }
-      if (mobScreen) {
-        mobScreen.style.backgroundImage = `url('./assets/backgrounds/mobile/${currentWp}.svg')`;
-        mobScreen.classList.toggle("tone-dark", tone === "dark");
-        mobScreen.classList.toggle("tone-light", tone !== "dark");
-      }
-      if (nameEl) {
-        nameEl.textContent = I18N[currentLang][`wp.${currentWp}`] || currentWp;
-      }
+      applyWallpaperShots();
+      centerActiveWallpaperTab();
     });
-  });
-
-  // Clicking a task in the wallpaper preview toggles completion on BOTH PC & Mobile
-  document.querySelectorAll(".wp-task-row[data-wp-task]").forEach((row) => {
-    row.addEventListener("click", () => {
-      const idx = row.getAttribute("data-wp-task");
-      const nowDone = !row.classList.contains("is-done");
-      row.classList.toggle("is-done", nowDone);
-      row.querySelector(".wp-circle")?.classList.toggle("checked", nowDone);
-      row.querySelector(".wp-task-name")?.classList.toggle("done", nowDone);
-
-      const mobRow = document.querySelector(`.wp-mob-item[data-wp-mob-task="${idx}"]`);
-      if (mobRow) {
-        mobRow.classList.toggle("is-done", nowDone);
-        mobRow.querySelector(".wp-mob-circle")?.classList.toggle("checked", nowDone);
-        mobRow.querySelector(".wp-mob-text")?.classList.toggle("done", nowDone);
-      }
-    });
+    tab.addEventListener("mouseenter", () => preloadWallpaperShot(preset), { passive: true });
+    tab.addEventListener("focus", () => preloadWallpaperShot(preset), { passive: true });
   });
 
   // Code tabs & Copy

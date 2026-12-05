@@ -56,7 +56,43 @@
             <span data-i18n="nav.github">GitHub</span>
           </a>
         </div>
+
+        <button
+          type="button"
+          class="nav-toggle"
+          id="nav-toggle"
+          aria-label="Menu"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+        >
+          <span></span><span></span><span></span>
+        </button>
       </div>
+
+      <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile">
+        <a href="#features" data-i18n="nav.features">功能介绍</a>
+        <a href="#migration" data-i18n="nav.migration">一键迁移</a>
+        <a href="#wallpapers" data-i18n="nav.themes">原创壁纸</a>
+        <a href="#ai-bridge" data-i18n="nav.ai">AI 接入</a>
+        <a href="#download" data-i18n="nav.download">下载应用</a>
+        <div class="mobile-menu-foot">
+          <a
+            class="mobile-menu-github"
+            href="https://github.com/lei-ctyh/MacroHardTodo"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+            </svg>
+            <span data-i18n="nav.github">GitHub</span>
+          </a>
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+            <button type="button" class="lang-btn active" data-lang="zh">中文</button>
+          </div>
+        </div>
+      </nav>
     </header>
 
     <main id="top">
@@ -257,13 +293,13 @@
 
               <div class="showcase-text">
                 <p class="kicker" data-i18n="mig.kicker">一键迁移</p>
-                <h2 data-i18n="mig.title">旧清单直接迁过来</h2>
+                <h2 data-i18n="mig.title">无缝迁移，工作流不中断</h2>
                 <p class="showcase-desc" data-i18n="mig.subtitle">
-                  如果你之前在用 Microsoft To Do，不用从头建表。通过设备码登录后预览并勾选列表，原有任务、子步骤、截止时间、提醒、重复规则与备注会直接导入本地，重复执行也会自动去重。
+                  通过微软账号完成一次授权，预览并选择要迁移的清单，即可完整导入本地，无需重新录入。
                 </p>
                 <ul class="check-list">
-                  <li data-i18n="mig.point1">完整保留清单、子步骤、提醒、重复规则与备注</li>
-                  <li data-i18n="mig.point2">导入前自由勾选预览，重复导入自动去重</li>
+                  <li data-i18n="mig.point1">清单、子步骤、截止日期、提醒、重复规则与备注完整保留</li>
+                  <li data-i18n="mig.point2">导入前可预览并自由勾选；重复导入自动去重，避免产生重复任务</li>
                   <li data-i18n="mig.point3">本机直连微软接口，数据不经过任何第三方服务器</li>
                 </ul>
               </div>
@@ -272,191 +308,109 @@
         </div>
       </section>
 
-      <!-- SHOWCASE CARD 2: INTERACTIVE WALLPAPERS WITH DIDA-STYLE PILL TABS -->
+      <!-- SHOWCASE CARD 2: WALLPAPERS + CUSTOMIZE + PC & MOBILE UNIFIED PREVIEW -->
       <section id="wallpapers" class="section">
         <div class="container">
           <div class="dual-head">
-            <h2 class="dual-blue" data-i18n="themes.blue">清爽耐看的视觉体验</h2>
-            <p class="dual-dark" data-i18n="themes.dark">每个清单都能换成喜欢的样子</p>
+            <h2 class="dual-blue" data-i18n="themes.blue">精美壁纸，也能随心自定义</h2>
+            <p class="dual-dark" data-i18n="themes.dark">电脑与手机，每一页都赏心悦目</p>
           </div>
 
           <div class="showcase-card showcase-card-tabbed">
             <div class="pill-tabs" id="wallpaper-picker" role="radiogroup" aria-label="Try wallpapers">
-              <button type="button" class="wp-tab active" data-wp="alpine" data-tone="light">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #c7dcf5, #eef5fc)"></span>
-                <span data-i18n="wp.alpine">雪山</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="aurora" data-tone="dark">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #1b3b5a, #34d399)"></span>
-                <span data-i18n="wp.aurora">极光</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="sakura" data-tone="dark">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #4b2d52, #f48fb1)"></span>
-                <span data-i18n="wp.sakura">樱暮</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="dawn" data-tone="dark">
+              <button type="button" class="wp-tab" data-wp="dawn">
                 <span class="wp-swatch" style="background: linear-gradient(135deg, #3b2d58, #f59e0b)"></span>
                 <span data-i18n="wp.dawn">破晓</span>
               </button>
-              <button type="button" class="wp-tab" data-wp="lake" data-tone="light">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #93c5fd, #e0f2fe)"></span>
-                <span data-i18n="wp.lake">湖光</span>
+              <button type="button" class="wp-tab" data-wp="sea">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #0e7490, #a5f3fc)"></span>
+                <span data-i18n="wp.sea">海面</span>
               </button>
-              <button type="button" class="wp-tab" data-wp="nebula" data-tone="dark">
-                <span class="wp-swatch" style="background: linear-gradient(135deg, #1e1b4b, #818cf8)"></span>
-                <span data-i18n="wp.nebula">星云</span>
-              </button>
-              <button type="button" class="wp-tab" data-wp="forest" data-tone="light">
+              <button type="button" class="wp-tab" data-wp="forest">
                 <span class="wp-swatch" style="background: linear-gradient(135deg, #a7f3d0, #ecfdf5)"></span>
                 <span data-i18n="wp.forest">森林</span>
               </button>
-              <button type="button" class="wp-tab" data-wp="canyon" data-tone="dark">
+              <button type="button" class="wp-tab" data-wp="night">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #0b1220, #334155)"></span>
+                <span data-i18n="wp.night">星夜</span>
+              </button>
+              <button type="button" class="wp-tab" data-wp="desert">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #f59e0b, #fde68a)"></span>
+                <span data-i18n="wp.desert">沙丘</span>
+              </button>
+              <button type="button" class="wp-tab" data-wp="aurora">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #1b3b5a, #34d399)"></span>
+                <span data-i18n="wp.aurora">极光</span>
+              </button>
+              <button type="button" class="wp-tab" data-wp="city">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #475569, #cbd5e1)"></span>
+                <span data-i18n="wp.city">城市</span>
+              </button>
+              <button type="button" class="wp-tab" data-wp="bloom">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #f9a8d4, #bbf7d0)"></span>
+                <span data-i18n="wp.bloom">花园</span>
+              </button>
+              <button type="button" class="wp-tab active" data-wp="alpine">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #c7dcf5, #eef5fc)"></span>
+                <span data-i18n="wp.alpine">雪山</span>
+              </button>
+              <button type="button" class="wp-tab" data-wp="autumn">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #b45309, #fcd34d)"></span>
+                <span data-i18n="wp.autumn">秋林</span>
+              </button>
+              <button type="button" class="wp-tab" data-wp="lake">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #93c5fd, #e0f2fe)"></span>
+                <span data-i18n="wp.lake">湖光</span>
+              </button>
+              <button type="button" class="wp-tab" data-wp="sakura">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #4b2d52, #f48fb1)"></span>
+                <span data-i18n="wp.sakura">樱暮</span>
+              </button>
+              <button type="button" class="wp-tab" data-wp="canyon">
                 <span class="wp-swatch" style="background: linear-gradient(135deg, #7c2d12, #fb923c)"></span>
                 <span data-i18n="wp.canyon">峡谷</span>
               </button>
+              <button type="button" class="wp-tab" data-wp="nebula">
+                <span class="wp-swatch" style="background: linear-gradient(135deg, #1e1b4b, #818cf8)"></span>
+                <span data-i18n="wp.nebula">星云</span>
+              </button>
             </div>
 
-            <div class="showcase-grid showcase-grid-wp">
-              <div class="showcase-media">
-                <div class="wp-duo-stage">
-                  <!-- REALISTIC PC DESKTOP APP WINDOW -->
-                  <div class="wp-pc-win">
-                    <aside class="wp-pc-sidebar" aria-hidden="true">
-                      <div class="wp-pc-brand">
-                        <img src="./assets/logo.png" alt="" width="16" height="16" />
-                        <span>MacroHard</span>
-                      </div>
-                      <div class="wp-pc-nav active">
-                        <span class="wp-pc-nav-dot"></span>
-                        <span data-i18n="stage.myday">我的一天</span>
-                        <span class="wp-pc-nav-num">3</span>
-                      </div>
-                      <div class="wp-pc-nav">
-                        <span data-i18n="wp.navImportant">重要</span>
-                        <span class="wp-pc-nav-num">2</span>
-                      </div>
-                      <div class="wp-pc-nav">
-                        <span data-i18n="wp.navPlanned">计划内</span>
-                        <span class="wp-pc-nav-num">5</span>
-                      </div>
-                      <div class="wp-pc-sep"></div>
-                      <div class="wp-pc-nav">
-                        <span data-i18n="migSim.l1">🚀 产品迭代</span>
-                      </div>
-                      <div class="wp-pc-nav">
-                        <span data-i18n="migSim.l2">📋 周会与评审</span>
-                      </div>
-                    </aside>
+            <div class="wp-shot-stage">
+              <figure class="wp-shot-pc">
+                <img
+                  id="wp-shot-pc"
+                  src="./screenshots/wallpapers/alpine-zh-pc.webp"
+                  width="1400"
+                  height="1050"
+                  alt="MacroHard Todo desktop app with an original vector wallpaper"
+                  decoding="async"
+                />
+              </figure>
+              <figure class="wp-shot-phone">
+                <img
+                  id="wp-shot-mob"
+                  src="./screenshots/wallpapers/alpine-zh-mobile.webp"
+                  width="720"
+                  height="1520"
+                  alt="MacroHard Todo mobile app with a matching portrait wallpaper"
+                  decoding="async"
+                />
+              </figure>
+            </div>
 
-                    <div
-                      class="wp-pc-canvas tone-light"
-                      id="wp-pc-canvas"
-                      style="background-image: url('./assets/backgrounds/alpine.svg')"
-                    >
-                      <div class="wp-pc-head">
-                        <div>
-                          <div class="wp-pc-title">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-                            <span data-i18n="stage.myday">我的一天</span>
-                          </div>
-                          <div class="wp-pc-date">
-                            <span data-i18n="wp.date">12月4日，周五</span>
-                            <span class="wp-pc-sep-dot">·</span>
-                            <span id="wp-live-name">雪山</span>
-                          </div>
-                        </div>
-                        <span class="wp-pc-more" aria-hidden="true">•••</span>
-                      </div>
-
-                      <div class="wp-pc-list">
-                        <button type="button" class="wp-task-row" data-wp-task="0">
-                          <span class="wp-circle"></span>
-                          <span class="wp-task-body">
-                            <span class="wp-task-name" data-i18n="wp.sample1">整理本周工作计划</span>
-                            <span class="wp-task-meta" data-i18n="wp.meta1">产品迭代 · 今天</span>
-                          </span>
-                          <span class="wp-star filled" aria-hidden="true">★</span>
-                        </button>
-
-                        <button type="button" class="wp-task-row" data-wp-task="1">
-                          <span class="wp-circle"></span>
-                          <span class="wp-task-body">
-                            <span class="wp-task-name" data-i18n="wp.sample3">同步坚果云 WebDAV 清单</span>
-                            <span class="wp-task-meta" data-i18n="wp.meta2">周会与评审 · 今天</span>
-                          </span>
-                          <span class="wp-star" aria-hidden="true">☆</span>
-                        </button>
-
-                        <button type="button" class="wp-task-row is-done" data-wp-task="2">
-                          <span class="wp-circle checked"></span>
-                          <span class="wp-task-body">
-                            <span class="wp-task-name done" data-i18n="wp.sample2">给 Claude Code 接上待办 MCP</span>
-                            <span class="wp-task-meta" data-i18n="wp.meta3">已完成</span>
-                          </span>
-                          <span class="wp-star" aria-hidden="true">☆</span>
-                        </button>
-                      </div>
-
-                      <div class="wp-pc-add" aria-hidden="true">
-                        <span>+</span>
-                        <span data-i18n="wp.addTask">添加任务</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- OVERLAPPING REALISTIC MOBILE PHONE PREVIEW -->
-                  <div class="wp-mob-phone">
-                    <div
-                      class="wp-mob-screen tone-light"
-                      id="wp-mob-screen"
-                      style="background-image: url('./assets/backgrounds/mobile/alpine.svg')"
-                    >
-                      <div class="wp-mob-status" aria-hidden="true">
-                        <span>10:52</span>
-                        <span class="wp-mob-notch"></span>
-                        <span>5G</span>
-                      </div>
-                      <div class="wp-mob-top">
-                        <span class="wp-mob-back" data-i18n="wp.mobBack">‹ 列表</span>
-                        <span class="wp-mob-dots" aria-hidden="true">•••</span>
-                      </div>
-                      <div class="wp-mob-title" data-i18n="stage.myday">我的一天</div>
-
-                      <div class="wp-mob-list">
-                        <div class="wp-mob-item" data-wp-mob-task="0">
-                          <span class="wp-mob-circle"></span>
-                          <span class="wp-mob-text" data-i18n="wp.sample1">整理本周工作计划</span>
-                        </div>
-                        <div class="wp-mob-item" data-wp-mob-task="1">
-                          <span class="wp-mob-circle"></span>
-                          <span class="wp-mob-text" data-i18n="wp.sample3">同步坚果云 WebDAV 清单</span>
-                        </div>
-                        <div class="wp-mob-item is-done" data-wp-mob-task="2">
-                          <span class="wp-mob-circle checked"></span>
-                          <span class="wp-mob-text done" data-i18n="wp.sample2">给 Claude Code 接上待办 MCP</span>
-                        </div>
-                      </div>
-
-                      <div class="wp-mob-add" aria-hidden="true">
-                        <span>+</span>
-                        <span data-i18n="wp.addTask">添加任务</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="showcase-text">
-                <h3 class="card-subhead" data-i18n="themes.cardTitle">14 套原创壁纸，按清单换肤</h3>
+            <div class="wp-feature-row">
+              <div class="wp-feature-intro">
+                <h3 class="card-subhead" data-i18n="themes.cardTitle">双端一致的界面，按喜好自由换肤</h3>
                 <p class="showcase-desc" data-i18n="themes.subtitle">
-                  桌面端采用高清矢量 SVG，手机端配套竖屏 WebP，放大不糊、加载轻快；除了内置壁纸和 14 套纯色主题，也支持上传自己的图片。
+                  内置 14 套原创矢量壁纸与 14 套纯色主题，也可以直接选一张自己的图片当背景。电脑上改好外观或勾掉任务，通过 WebDAV 同步到手机，两端始终保持一致体验。
                 </p>
-                <ul class="check-list">
-                  <li data-i18n="themes.point1">14 套原创矢量壁纸，浅色与深色模式自动适配</li>
-                  <li data-i18n="themes.point2">14 套主题色方案，每个清单独立设置外观</li>
-                  <li data-i18n="themes.point3">支持本地自定义图片，并可通过 WebDAV 同步</li>
-                </ul>
               </div>
+              <ul class="check-list wp-feature-list">
+                <li data-i18n="themes.point1">14 套原创壁纸（桌面矢量 + 手机竖屏），浅深色自动适配</li>
+                <li data-i18n="themes.point2">支持 14 套主题色与本地自定义图片，每个清单独立换肤</li>
+                <li data-i18n="themes.point3">PC 与移动端统一界面语言，随时随地顺手接力</li>
+              </ul>
             </div>
           </div>
         </div>
@@ -541,8 +495,8 @@
                   <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
                 </svg>
               </div>
-              <h3 data-i18n="f1.title">本地文件存储</h3>
-              <p data-i18n="f1.desc">不用注册账号，断网打开就能用。任务、附件与壁纸都留在本地目录，桌面端自动保留 21 天每日快照。</p>
+              <h3 data-i18n="f1.title">本地优先存储</h3>
+              <p data-i18n="f1.desc">无需注册账号，离线也能打开。任务、附件与壁纸保存在本地，桌面端自动保留 21 天每日快照。</p>
             </article>
 
             <article class="f-card">
@@ -551,8 +505,8 @@
                   <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
                 </svg>
               </div>
-              <h3 data-i18n="f2.title">自带 WebDAV 同步</h3>
-              <p data-i18n="f2.desc">支持坚果云、Nextcloud、群晖 NAS 或任意 WebDAV 服务，实体级合并冲突，多端协作不丢数据。</p>
+              <h3 data-i18n="f2.title">多端同步，始终一致</h3>
+              <p data-i18n="f2.desc">支持坚果云、Nextcloud、群晖 NAS 等任意 WebDAV；任务在电脑与手机间自动同步，冲突自动合并，换设备也能接着用。</p>
             </article>
 
             <article class="f-card">
@@ -565,7 +519,7 @@
                 </svg>
               </div>
               <h3 data-i18n="f3.title">子步骤、提醒与重复</h3>
-              <p data-i18n="f3.desc">支持拆解任务步骤、设置截止时间与系统提醒，以及按天、周、工作日、月、年灵活循环。</p>
+              <p data-i18n="f3.desc">把任务拆成子步骤，设置截止日期与系统提醒，支持按天、周、工作日、月、年重复。</p>
             </article>
 
             <article class="f-card">
@@ -575,8 +529,8 @@
                   <path d="M12 18h.01" />
                 </svg>
               </div>
-              <h3 data-i18n="f4.title">手机端同样顺手</h3>
-              <p data-i18n="f4.desc">Android 与 iOS 原生手感，支持卡片左滑操作、滚轮选提醒与重复周期、后台定时同步和深色模式。</p>
+              <h3 data-i18n="f4.title">移动端原生体验</h3>
+              <p data-i18n="f4.desc">Android 与 iOS 原生交互：卡片左滑、滚轮选择提醒与重复周期、后台同步与深色模式。</p>
             </article>
 
             <article class="f-card">
@@ -587,7 +541,7 @@
                 </svg>
               </div>
               <h3 data-i18n="f5.title">快捷键与命令行</h3>
-              <p data-i18n="f5.desc">桌面端支持键盘导航与批量多选操作，同时提供独立 <code>todo</code> CLI，终端里也能顺手查任务、加待办。</p>
+              <p data-i18n="f5.desc">桌面端支持键盘导航与批量操作，并提供独立 <code>todo</code> CLI，可直接在终端查看和添加任务。</p>
             </article>
 
             <article class="f-card">
@@ -598,36 +552,9 @@
                   <line x1="12" x2="12" y1="15" y2="3" />
                 </svg>
               </div>
-              <h3 data-i18n="f6.title">随时导出，告别绑定</h3>
-              <p data-i18n="f6.desc">开放透明的数据格式，支持随时导出完整 JSON 或 CSV 表格，你的待办永远完全属于你。</p>
+              <h3 data-i18n="f6.title">随时导出，数据属于你</h3>
+              <p data-i18n="f6.desc">开放的数据格式，可随时导出完整 JSON 或 CSV，不被平台锁定。</p>
             </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- MOBILE SHOWCASE -->
-      <section class="section">
-        <div class="container">
-          <div class="dual-head">
-            <h2 class="dual-blue" data-i18n="mobile.blue">电脑和手机，始终一致</h2>
-            <p class="dual-dark" data-i18n="mobile.dark">随手记一笔，回到电脑已经同步好</p>
-          </div>
-
-          <div class="showcase-card showcase-card-phones">
-            <div class="mobile-trio">
-              <figure class="phone-card">
-                <img id="mob-img-1" src="./screenshots/mobile-myday.png" alt="Mobile My Day" width="720" height="1520" />
-                <figcaption data-i18n="mobile.cap1">我的一天 · 竖屏壁纸</figcaption>
-              </figure>
-              <figure class="phone-card">
-                <img id="mob-img-2" src="./screenshots/mobile-detail.png" alt="Mobile Task Detail" width="720" height="1520" />
-                <figcaption data-i18n="mobile.cap2">子步骤、提醒与备注</figcaption>
-              </figure>
-              <figure class="phone-card">
-                <img id="mob-img-3" src="./screenshots/mobile-planned-dark.png" alt="Mobile Planned Dark Mode" width="720" height="1520" />
-                <figcaption data-i18n="mobile.cap3">计划内（深色模式）</figcaption>
-              </figure>
-            </div>
           </div>
         </div>
       </section>
