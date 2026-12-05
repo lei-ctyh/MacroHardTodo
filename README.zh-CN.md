@@ -7,10 +7,11 @@
   </p>
 
   <p>
-    <a href="README.md">English</a> · <strong>简体中文</strong>
+    <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://lei-ctyh.github.io/MacroHardTodo/">官网与在线体验</a>
   </p>
 
   <p>
+    <a href="https://lei-ctyh.github.io/MacroHardTodo/"><img src="https://img.shields.io/badge/Website-在线体验-0f766e?style=flat-square" alt="官网与在线体验" /></a>
     <a href="https://github.com/lei-ctyh/MacroHardTodo/releases"><img src="https://img.shields.io/github/v/release/lei-ctyh/MacroHardTodo?include_prereleases&style=flat-square&color=2564cf" alt="Release" /></a>
     <a href="https://github.com/lei-ctyh/MacroHardTodo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/lei-ctyh/MacroHardTodo/ci.yml?branch=master&style=flat-square&label=CI" alt="CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" /></a>
