@@ -28,6 +28,9 @@
 
 ## 演示与截图
 
+> [!TIP]
+> **无需下载，直接在浏览器体验真实应用：** 访问 [**项目官网与交互预览**](https://lei-ctyh.github.io/MacroHardTodo/)，或直接打开 [**全屏在线 Demo**](https://lei-ctyh.github.io/MacroHardTodo/demo/?lang=zh)。
+
 ### 桌面端核心体验速览
 
 ![MacroHard Todo 桌面端功能演示](docs/screenshots/desktop-demo-zh.gif)
@@ -42,6 +45,20 @@
 
 ![桌面端主题与原创矢量壁纸](docs/screenshots/desktop-themes-zh.png)
 
+> 可前往官网 [**原创壁纸交互预览**](https://lei-ctyh.github.io/MacroHardTodo/#wallpapers)，实时切换查看全部 14 套壁纸在电脑与手机上的真实效果。
+
+<details>
+<summary>展开预览部分壁纸的桌面端与移动端实机截图</summary>
+
+| 主题 | 桌面端（横屏矢量 SVG） | 移动端（竖屏 WebP） |
+| :---: | :---: | :---: |
+| **雪山** | <img src="docs/screenshots/wallpapers/alpine-zh-pc.webp" alt="雪山壁纸桌面端" width="480" /> | <img src="docs/screenshots/wallpapers/alpine-zh-mobile.webp" alt="雪山壁纸移动端" width="140" /> |
+| **极光** | <img src="docs/screenshots/wallpapers/aurora-zh-pc.webp" alt="极光壁纸桌面端" width="480" /> | <img src="docs/screenshots/wallpapers/aurora-zh-mobile.webp" alt="极光壁纸移动端" width="140" /> |
+| **樱暮** | <img src="docs/screenshots/wallpapers/sakura-zh-pc.webp" alt="樱暮壁纸桌面端" width="480" /> | <img src="docs/screenshots/wallpapers/sakura-zh-mobile.webp" alt="樱暮壁纸移动端" width="140" /> |
+| **峡谷** | <img src="docs/screenshots/wallpapers/canyon-zh-pc.webp" alt="峡谷壁纸桌面端" width="480" /> | <img src="docs/screenshots/wallpapers/canyon-zh-mobile.webp" alt="峡谷壁纸移动端" width="140" /> |
+
+</details>
+
 **「计划内」时间分组视图（深色模式）**
 
 ![桌面端计划内深色模式](docs/screenshots/desktop-planned-dark.png)
@@ -49,6 +66,12 @@
 **软件内 AI Agent 接入引导（MCP & CLI）**
 
 ![桌面端 AI Agent 接入弹窗](docs/screenshots/desktop-agent-bridge.png)
+
+**从 Microsoft To Do 一键迁移向导**
+
+![从 Microsoft To Do 迁移流程演示](docs/screenshots/desktop-migration-zh.gif)
+
+> 本机只读直连 Microsoft Graph，支持勾选预览与重复导入自动去重 — [查看完整迁移说明与配置步骤 ↓](#从-microsoft-to-do-迁移)。
 
 ### 移动端（Android · iOS）
 
@@ -145,6 +168,7 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 - `todo-data.json`：主数据文件
 - `backups/todo-YYYY-MM-DD.json`：最近 21 天的每日自动备份
 - `attachments/`：本地附件、自定义头像与背景图
+- `startup.log`：桌面端启动与异常排查日志
 
 ---
 
@@ -162,14 +186,68 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 
 ## 从 Microsoft To Do 迁移
 
+桌面端内置 **4 步可视化迁移向导**（**设置 → 从微软 To Do 迁移**），无需手动重新录入，即可把原有 Microsoft To Do 中的清单与任务完整迁到本地。
+
+### 功能亮点与迁移范围
+
+- **核心数据完整保留**：支持导入所选清单及全部任务（包含未完成与已完成状态，并保留原始创建 / 修改 / 完成时间）、子步骤及勾选状态、截止日期与时间、提醒时间、重要星标、重复规则（每天 / 每周与指定星期 / 每月 / 每年 / 自定义间隔与截止日）以及备注（HTML 富文本自动转为干净纯文本）。
+- **先预览再勾选导入**：授权后先拉取所有清单并统计任务与子步骤数量，可自由勾选需要迁移的清单，并在完成后展示「新建列表 / 新建任务 / 跳过重复」统计结果。
+- **幂等去重，可放心重复运行**：清单按 `sourceId` 或名称复用，任务按 `sourceId` 自动去重跳过，绝不会覆盖你已在本地修改过的内容。
+- **只读权限、本机直连**：仅申请微软 Graph 只读权限（`Tasks.Read`），数据由本机直接向微软拉取，不经过任何第三方服务器，也不会修改或删除你微软账号中的原有数据。
+- **一次迁移，全端同步**：在桌面端完成迁移后开启 WebDAV 同步，即可自动同步至 Android、iOS 及其他电脑。
+
+> **Microsoft Graph API 限制说明**：受限于微软官方接口未开放对应字段，「我的一天」历史安排、「已标记的电子邮件」、清单分组结构及任务附件暂不支持导入。
+
+### 配置与迁移步骤（一次性获取 Microsoft Entra 客户端 ID）
+
 1. 登录 [Azure Portal](https://portal.azure.com) → **Microsoft Entra ID → 应用注册 → 新注册**。
 2. 名称随意；受支持的账户类型选 **「仅个人 Microsoft 账户」** 或 **「任何组织目录 + 个人账户」**，重定向 URI 留空，点击 **注册**。
 3. 复制生成的 **应用程序（客户端）ID**。
 4. 进入左侧 **身份验证** → 开启 **允许公共客户端流** → 保存。
 5. 进入左侧 **API 权限** → 添加权限 → **Microsoft Graph → 委托的权限** → 勾选 `Tasks.Read` → 添加。
-6. 回到桌面端 **设置 → 从微软 To Do 迁移**，粘贴客户端 ID，按引导完成设备码登录与勾选导入。
+6. 回到桌面端 **设置 → 从微软 To Do 迁移**，粘贴客户端 ID，按引导完成浏览器设备码授权、勾选要导入的清单并确认导入即可。
 
-> 受限于 Microsoft Graph 接口能力，「我的一天」历史安排与「已标记的电子邮件」暂不支持导入。
+---
+
+## AI Agent 快速接入（MCP & CLI）
+
+无需拉取源码，通过 `npx` 一行命令即可让 Claude Code、Cursor 或云端 Agent 经 WebDAV 协同维护你的待办（请先在应用内开启 **设置 → WebDAV 多端同步**，也可在 **设置 → AI Agent 接入** 中直接复制脱敏配置）：
+
+```json
+{
+  "mcpServers": {
+    "macrohard-todo": {
+      "command": "npx",
+      "args": ["-y", "macrohard-todo-mcp"],
+      "env": {
+        "TODO_WEBDAV_URL": "https://dav.jianguoyun.com/dav/Todo",
+        "TODO_WEBDAV_USER": "you@example.com",
+        "TODO_WEBDAV_PASSWORD": "<YOUR_WEBDAV_APP_PASSWORD>",
+        "TODO_AGENT_ID": "agent:claude-code"
+      }
+    }
+  }
+}
+```
+
+<details>
+<summary>独立 <code>todo</code> CLI 命令行快速上手</summary>
+
+```bash
+npm install -g macrohard-todo-mcp
+
+export TODO_WEBDAV_URL='https://dav.jianguoyun.com/dav/Todo'
+export TODO_WEBDAV_USER='you@example.com'
+export TODO_WEBDAV_PASSWORD='<YOUR_WEBDAV_APP_PASSWORD>'
+
+todo tasks --myday --json
+todo add "评审 Q4 路线图" --due tomorrow --importance high --myday
+todo add "给家里打电话" --remind-in 30m
+```
+
+</details>
+
+> 删除任务、新建列表或分组均内置确认机制以防 AI 误操作。HTTP MCP 模式、提醒调度与完整命令参考见 [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md)。
 
 ---
 
@@ -236,6 +314,7 @@ MacroHardTodo/
 │       ├── src/                 WebDAV 传输、任务变更、提醒调度、CLI 与 MCP 实现
 │       └── tests/               Agent Bridge 单元测试
 ├── tests/                       跨包背景资产管道测试
+├── website/                     双语官网与浏览器在线交互 Demo（GitHub Pages 自动部署）
 ├── docs/                        专题文档（ai-agent-bridge.md、mobile-dev-build.md）与演示截图
 └── scripts/                     版本同步、移动图标与壁纸生成脚本
 ```
