@@ -115,7 +115,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 > **OS Gatekeeper / SmartScreen / Signing Notice**: As an independent open-source project without paid code-signing certificates:
 > - **Windows**: If SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**.
 > - **macOS**: If macOS blocks the unverified developer, open **System Settings → Privacy & Security** and click **Open Anyway**.
-> - **iOS / Mobile Dev Builds**: See [**docs/mobile-dev-build.md**](docs/mobile-dev-build.md) for Sideloadly sideloading instructions, background sync behavior, and triggering dev-client builds via GitHub Actions.
+> - **iOS Sideloading**: See [**docs/ios-sideload.md**](docs/ios-sideload.md) for step-by-step Sideloadly / AltStore installation with a free Apple ID, 7-day renewal, and background sync tips.
 > - Every release asset is built transparently by GitHub Actions from public source and includes `SHA256SUMS.txt` for verification.
 
 ---
@@ -137,7 +137,7 @@ Grab the latest Desktop & Mobile builds from [**GitHub Releases**](https://githu
 - **Auto-Save & Local Backups**: Automatic daily snapshots kept for 21 days on desktop, plus JSON and CSV import/export.
 - **WebDAV Sync**: Presets for Jianguoyun, Nextcloud, and custom WebDAV servers; per-entity LWW merge (`updatedAt` + device ID tie-breaker), tombstone deletes, `If-Match` conflict retry, on-demand attachment sync, and mobile background sync (`expo-background-task`).
 - **Microsoft To Do Migration**: Built-in Microsoft Graph device-code wizard with selective list preview and `sourceId` deduplication.
-- **AI Agent Bridge (CLI & MCP)**: Standalone `macrohard-todo-mcp` package (`apps/agent-bridge`) exposing `macrohard-todo-mcp` / `todo-mcp` (stdio & HTTP) and `todo` CLI over WebDAV — launch directly via `npx -y macrohard-todo-mcp`. Open **Settings → AI Agent Integration** on desktop or mobile to check WebDAV readiness and copy/share redacted MCP or environment variable configs. Full guide: [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md).
+- **AI Agent Bridge (CLI & MCP)**: Standalone `macrohard-todo-mcp` package (`apps/agent-bridge`) exposing `macrohard-todo-mcp` / `todo-mcp` (stdio & HTTP) and `todo` CLI over WebDAV — launch directly via `npx -y macrohard-todo-mcp`. Open **Settings → AI Agent Integration** on desktop or mobile to check WebDAV readiness and copy/share redacted MCP or environment variable configs. Guides: [**AI Quickstart**](docs/ai-setup.md) · [**MCP Reference**](docs/mcp-setup.md).
 
 ---
 
@@ -247,7 +247,7 @@ todo add "Call Mom" --remind-in 30m
 
 </details>
 
-> Deleting tasks or creating lists/groups requires explicit confirmation to prevent accidental agent edits. See [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md) for HTTP MCP mode, reminder scheduling, and full command reference.
+> Deleting tasks or creating lists/groups requires explicit confirmation to prevent accidental agent edits. See [**AI Quickstart**](docs/ai-setup.md) for step-by-step onboarding, or [**MCP Setup & Full Reference**](docs/mcp-setup.md) for HTTP MCP mode, reminder scheduling, and all 15 tools.
 
 ---
 
@@ -315,7 +315,7 @@ MacroHardTodo/
 │       └── tests/               Agent bridge unit tests
 ├── tests/                       Cross-package background asset pipeline tests
 ├── website/                     Bilingual landing page & browser live demo (GitHub Pages)
-├── docs/                        Guides (ai-agent-bridge.md, mobile-dev-build.md) & screenshots
+├── docs/                        User guides (ai-setup, mcp-setup, ios-sideload) & screenshots
 └── scripts/                     Version bump, mobile icon & background generation scripts
 ```
 

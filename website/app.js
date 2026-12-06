@@ -322,6 +322,11 @@ todo add "Call Mom" --remind-in 30m`,
       else el.textContent = dict[key];
     });
 
+    document.querySelectorAll("[data-href-en][data-href-zh]").forEach((el) => {
+      const targetHref = el.getAttribute(lang === "zh" ? "data-href-zh" : "data-href-en");
+      if (targetHref) el.setAttribute("href", targetHref);
+    });
+
     document.querySelectorAll(".lang-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-lang") === lang);
     });

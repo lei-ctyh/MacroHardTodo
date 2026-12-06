@@ -75,7 +75,8 @@ MacroHardTodo/
 │       └── vitest.config.ts
 ├── tests/                                  Cross-package asset pipeline tests (backgrounds.test.ts; Vitest project: assets)
 ├── scripts/                                bump-version.mjs, gen-backgrounds.mjs, gen-mobile-icons.mjs
-├── docs/                                   ai-agent-bridge.md, mobile-dev-build.md
+├── website/                                Bilingual landing page & browser interactive demo (GitHub Pages)
+├── docs/                                   User-facing bilingual guides (ai-setup, mcp-setup, ios-sideload) & screenshots
 └── .trellis/                               Trellis workflow, spec, tasks
 ```
 

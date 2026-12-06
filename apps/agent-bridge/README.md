@@ -82,6 +82,7 @@ todo --help
 
 ## Documentation & Source
 
-- Full guide (CLI commands, MCP tools, confirmation policies, error codes): [docs/ai-agent-bridge.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-agent-bridge.md)
+- Beginner onboarding guide: [docs/ai-setup.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-setup.md) ([简体中文](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ai-setup.zh-CN.md))
+- Full MCP & CLI reference (all 15 tools, confirmation policies, error codes): [docs/mcp-setup.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.md) ([简体中文](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/mcp-setup.zh-CN.md))
 - Desktop & Mobile downloads: [GitHub Releases](https://github.com/lei-ctyh/MacroHardTodo/releases)
 - License: MIT

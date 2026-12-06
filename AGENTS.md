@@ -27,7 +27,7 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 - 删除必须先向用户确认：CLI 加 `--yes`，MCP 传 `confirm: true`；不要修改 `settings`、`deviceId`、`lastSyncAt`。
 - 创建列表/分组必须先向用户确认：MCP `todo_create_list`/`todo_create_group` 会用 elicitation 询问；CLI 需用户同意后加 `--confirm`。未确认返回 `USER_DECLINED`/`CONFIRMATION_UNSUPPORTED` 且不做任何写入。
 - 合并是实体级 last-writer-wins：避免触碰用户正在编辑的任务，批量操作拆小提交。
-- 完整配置、命令、MCP 与故障排查见 [docs/ai-agent-bridge.md](docs/ai-agent-bridge.md)。
+- 完整配置、命令、MCP 与故障排查见 [docs/mcp-setup.zh-CN.md](docs/mcp-setup.zh-CN.md)（面向用户的快速入门见 [docs/ai-setup.zh-CN.md](docs/ai-setup.zh-CN.md)）。
 
 ## Release, Versioning & Hotfix
 

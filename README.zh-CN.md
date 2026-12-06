@@ -115,7 +115,7 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 > **系统安全拦截与签名提示**：开源项目暂未购买商业代码签名证书。
 > - **Windows**：首次运行若弹出 SmartScreen「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。
 > - **macOS**：若提示「无法验证开发者」，请前往 **「系统设置 → 隐私与安全性」** 点击 **「仍要打开」**。
-> - **iOS / 移动端调试包**：Sideloadly 免费签名详细步骤、后台同步机制与 dev client 手动构建说明见 [**docs/mobile-dev-build.md**](docs/mobile-dev-build.md)。
+> - **iOS 侧载安装**：使用免费 Apple ID 通过 Sideloadly / AltStore 安装、7 天无损续签与后台同步说明见 [**iOS 侧载安装指南**](docs/ios-sideload.zh-CN.md)。
 > - 所有正式版产物均由 GitHub Actions 公开源码自动构建，可在 Release 附件中查看 `SHA256SUMS.txt` 校验文件完整性。
 
 ---
@@ -137,7 +137,7 @@ Microsoft To Do 是一款非常顺手的待办软件，我用了很多年，早�
 - **自动保存与本地备份**：桌面端自动保留最近 21 天每日快照，支持 JSON / CSV 导入导出。
 - **WebDAV 多端同步**：原生支持坚果云、Nextcloud 与自定义 WebDAV，采用实体级时间戳合并（`updatedAt` + 设备 ID 决胜）、删除墓碑、`If-Match` 冲突重试、附件按需同步及移动端后台定时同步（`expo-background-task`）。
 - **Microsoft To Do 一键迁移**：基于 Microsoft Graph 设备码登录，支持多清单勾选预览与 `sourceId` 去重重复运行。
-- **AI Agent 桥接（CLI / MCP）**：通过独立 npm 包 `macrohard-todo-mcp`（`apps/agent-bridge`，支持 `npx -y macrohard-todo-mcp` 免安装启动 MCP 或全局安装 `todo` CLI）经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；可在桌面端或移动端 **设置 → AI Agent 接入** 一键检查 WebDAV 就绪状态并复制/分享脱敏配置，完整指南见 [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md)。
+- **AI Agent 桥接（CLI / MCP）**：通过独立 npm 包 `macrohard-todo-mcp`（`apps/agent-bridge`，支持 `npx -y macrohard-todo-mcp` 免安装启动 MCP 或全局安装 `todo` CLI）经 WebDAV 接入 Claude Code、Cursor 或云端 Agent；可在桌面端或移动端 **设置 → AI Agent 接入** 一键检查 WebDAV 就绪状态并复制/分享脱敏配置，教程见 [**AI 接入入门**](docs/ai-setup.zh-CN.md) 与 [**MCP 完整配置**](docs/mcp-setup.zh-CN.md)。
 
 ---
 
@@ -247,7 +247,7 @@ todo add "给家里打电话" --remind-in 30m
 
 </details>
 
-> 删除任务、新建列表或分组均内置确认机制以防 AI 误操作。HTTP MCP 模式、提醒调度与完整命令参考见 [**docs/ai-agent-bridge.md**](docs/ai-agent-bridge.md)。
+> 删除任务、新建列表或分组均内置确认机制以防 AI 误操作。零门槛图文教程见 [**AI 接入入门指南**](docs/ai-setup.zh-CN.md)，HTTP MCP 模式、提醒调度与全部 15 个工具参考见 [**MCP 完整配置与参考**](docs/mcp-setup.zh-CN.md)。
 
 ---
 
@@ -315,7 +315,7 @@ MacroHardTodo/
 │       └── tests/               Agent Bridge 单元测试
 ├── tests/                       跨包背景资产管道测试
 ├── website/                     双语官网与浏览器在线交互 Demo（GitHub Pages 自动部署）
-├── docs/                        专题文档（ai-agent-bridge.md、mobile-dev-build.md）与演示截图
+├── docs/                        用户教程（ai-setup、mcp-setup、ios-sideload）与演示截图
 └── scripts/                     版本同步、移动图标与壁纸生成脚本
 ```
 
