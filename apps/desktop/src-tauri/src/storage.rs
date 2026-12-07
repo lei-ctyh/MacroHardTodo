@@ -1,4 +1,4 @@
-use crate::{is_zh, msg};
+use crate::{is_zh, logging, msg};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -43,6 +43,14 @@ fn load_db_from_dir(dir: &Path) -> Result<LoadResult, String> {
             let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
             let corrupt = dir.join(format!("todo-data.corrupt-{stamp}.json"));
             let _ = fs::copy(&path, &corrupt);
+            logging::error(
+                None,
+                "rust.storage",
+                &format!(
+                    "Corrupt todo-data.json ({err}); backed up to {}",
+                    corrupt.to_string_lossy()
+                ),
+            );
             let warning = if is_zh() {
                 format!(
                     "数据文件解析失败（{err}），已备份到 {}。",

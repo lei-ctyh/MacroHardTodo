@@ -10,7 +10,9 @@
 |---|---|
 | TypeScript | `npx tsc --noEmit -p packages/core/tsconfig.json` and `npx tsc --noEmit` |
 | Unit & integration tests | `npm test` (`npm run test:watch` while developing) |
-| Coverage report | `npm run test:coverage` (ad-hoc audit; no blanket KPI threshold) |
+| Coverage gate & report | `npm run test:coverage` (progressive thresholds on `packages/core/src/{domain,sync,logging}/**/*.ts`; see [testing.md](./testing.md)) |
+| Release consistency check | `npm run check:release` (verifies 8 manifests + `Cargo.lock` + `CHANGELOG.md`) |
+| Full local preflight | `npm run verify` (all TS checks, Vitest, builds, Rust check & tests) |
 | Rust check & tests | `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` and `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib` |
 | Frontend build | `npm run build` |
 | Installer | `npm run tauri build` (NSIS, currentUser) |
@@ -27,7 +29,8 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - Soft delete + `updatedAt`/`updatedBy` on every entity write.
 - Design tokens in `styles.css`; no hard-coded hex values in components (data-driven colors excepted).
 - New user-facing strings MUST be localized in both `packages/core/src/i18n/zh-CN.ts` and `en.ts` (and `crate::msg(zh, en)` in Rust); code and comments in English or Chinese matching the file (see [i18n.md](./i18n.md)).
-- Optional desktop OS integrations during Tauri `.setup()` (global shortcuts, system tray, titlebar theming) MUST degrade gracefully via `log_startup_issue` (writes to `%APPDATA%\com.macrohardtodo.app\startup.log`) instead of bubbling `?` errors; only intercept `CloseRequested` to hide-to-tray when `tray_by_id("main-tray").is_some()`.
+- Optional desktop OS integrations during Tauri `.setup()` (global shortcuts, system tray, titlebar theming) MUST degrade gracefully via `logging::warn` / `log_startup_issue` (writes to rotating `%APPDATA%\com.macrohardtodo.app\logs\app.log`) instead of bubbling `?` errors; only intercept `CloseRequested` to hide-to-tray when `tray_by_id("main-tray").is_some()`.
+- Structured logging MUST go through `@macrohard-todo/core` (`createLogger`), Rust `logging::{info,warn,error}`, or `apps/agent-bridge/src/logger.ts` (`stderr`-only) — see [logging.md](./logging.md).
 
 ---
 
@@ -42,12 +45,14 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 - Removing the fixed bottom `QuickAdd` or showing it on the Completed page.
 - Adding explanatory/footnote hint paragraphs under settings items, toggles, or option lists (e.g. `styles.hint` captions below selection cards); keep labels and option names self-explanatory.
 - Propagating `?` errors from optional OS hooks inside Tauri `.setup()` (`apps/desktop/src-tauri/src/lib.rs`): Windows Release builds use `windows_subsystem = "windows"`, so any `.setup()` error silently flashes the main window and terminates with no UI/console error (e.g., when another app like QQ already holds `Ctrl+Alt+T`).
+- Logging raw credentials, tokens, or unredacted URLs, using raw `console.*` in core/bridge production paths, or writing any diagnostic log to `stdout` in `apps/agent-bridge` (breaks MCP stdio framing; see [logging.md](./logging.md)).
+- Swallowing persistence, corrupt-file recovery, or backup failures with empty `.catch(() => {})`.
 
 ---
 
 ## Testing Requirements
 
-Follow the 4-layer testing cadence (write tests alongside feature/bugfix code in the same commit/PR — never defer unit/integration tests until release):
+Full executable testing standard, naming rules, and progressive coverage gate live in [testing.md](./testing.md). Follow the 4-layer testing cadence (write tests alongside feature/bugfix code in the same commit/PR — never defer unit/integration tests until release):
 
 1. **Static checks (continuous / every PR)**: `tsc` (including `packages/core/tsconfig.json` without DOM) and `cargo check`.
 2. **Unit tests (write during coding, run on every PR)**:
@@ -67,8 +72,9 @@ Follow the 4-layer testing cadence (write tests alongside feature/bugfix code in
 
 ## Code Review Checklist
 
-- [ ] `tsc`, `vitest`, and `cargo check` / `cargo test --lib` (if Rust changed) pass
+- [ ] `npm run verify` (or `tsc`, `vitest --coverage`, `check:release`, and `cargo check` / `cargo test --lib`) passes
 - [ ] New pure logic / bug fixes include corresponding unit or integration tests in the same change
+- [ ] Logging follows [logging.md](./logging.md) (no raw secrets/credentials, no `stdout` logs in `agent-bridge`, no silent persistence `.catch(() => {})`)
 - [ ] New persisted fields handled by `normalizeDb` and `mergeDB`
 - [ ] Any MHT1 crypto change passes `tests/crypto-golden.test.ts` and Rust `crypto::tests`
 - [ ] No secrets in the document; no Microsoft assets

@@ -7,6 +7,7 @@ import {
   setActiveLocale,
   t,
 } from "../i18n";
+import { createLogger, formatLogError } from "../logging/logger";
 import {
   DEFAULT_LIST_ID,
   DEFAULT_SETTINGS,
@@ -193,11 +194,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
     }
   };
 
+  const log = createLogger("core.store");
+
   const kvSetSafe = async (key: string, value: string): Promise<void> => {
     try {
       await adapter.kvSet(key, value);
-    } catch {
-      /* ignore */
+    } catch (err) {
+      log.debug("kvSet failed", { key, error: formatLogError(err) });
     }
   };
 
@@ -209,10 +212,14 @@ export function createTodoStore(adapter: PlatformAdapter) {
         set({ saving: "saved", saveError: null });
         try {
           await adapter.onDbSaved?.(db);
-        } catch {
+        } catch (err) {
           /* 小组件/通知刷新失败不影响主保存状态 */
+          log.warn("onDbSaved hook failed", { error: formatLogError(err) });
         }
       } catch (err) {
+        log.error("saveDb failed, falling back to kv cache", {
+          error: formatLogError(err),
+        });
         await kvSetSafe(LS_KEY, JSON.stringify(db));
         set({ saving: "error", saveError: String(err) });
       }
@@ -1168,8 +1175,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
               known.add(relPath);
             }
             await kvSetSafe(UPLOADED_KEY, JSON.stringify([...known]));
-          } catch {
+          } catch (err) {
             /* 附件同步失败不影响主数据 */
+            log.warn("Attachment sync failed (non-fatal)", {
+              error: formatLogError(err),
+            });
           }
 
           const next: DB = {
@@ -1181,6 +1191,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             sync: { running: false, message: outcome.message, error: null },
           });
         } catch (err) {
+          log.error("WebDAV sync failed", { error: formatLogError(err) });
           set({
             sync: { running: false, message: null, error: String(err) },
           });

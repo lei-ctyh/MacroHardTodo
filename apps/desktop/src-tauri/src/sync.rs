@@ -1,4 +1,4 @@
-use crate::msg;
+use crate::{logging, msg};
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -23,7 +23,10 @@ pub async fn webdav_test(url: String, username: String, password: String) -> Res
         .body(body)
         .send()
         .await
-        .map_err(|e| format!("{}: {e}", msg("连接失败", "Connection failed")))?;
+        .map_err(|e| {
+            logging::warn(None, "rust.sync", &format!("webdav_test failed for {url}: {e}"));
+            format!("{}: {e}", msg("连接失败", "Connection failed"))
+        })?;
     let status = res.status().as_u16();
     let server = res
         .headers()
@@ -45,7 +48,10 @@ pub async fn webdav_download(
         .basic_auth(&username, Some(&password))
         .send()
         .await
-        .map_err(|e| format!("{}: {e}", msg("下载失败", "Download failed")))?;
+        .map_err(|e| {
+            logging::warn(None, "rust.sync", &format!("webdav_download failed for {url}: {e}"));
+            format!("{}: {e}", msg("下载失败", "Download failed"))
+        })?;
     if res.status().as_u16() == 404 {
         return Ok(None);
     }
@@ -85,7 +91,10 @@ pub async fn webdav_upload(
         .body(body)
         .send()
         .await
-        .map_err(|e| format!("{}: {e}", msg("上传失败", "Upload failed")))?;
+        .map_err(|e| {
+            logging::warn(None, "rust.sync", &format!("webdav_upload failed for {url}: {e}"));
+            format!("{}: {e}", msg("上传失败", "Upload failed"))
+        })?;
     let status = res.status();
     if status.as_u16() == 412 {
         return Ok(json!({ "status": 412, "precondition": true }));

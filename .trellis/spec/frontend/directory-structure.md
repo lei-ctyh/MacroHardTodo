@@ -19,6 +19,7 @@ MacroHardTodo/
 │   │   │   ├── store/                      store (createTodoStore + normalizeDb), adapter, widgetSnapshot
 │   │   │   ├── sync/                       syncClient, merge, cryptoSpec, graphImport
 │   │   │   ├── theme/                      themes (preset metadata, accent/gradient parsing, resolution)
+│   │   │   ├── logging/                    logger (structured logger, redaction, level parsing, pluggable sinks)
 │   │   │   └── i18n/                       index, locale, types, en, zh-CN
 │   │   └── tests/                          Pure core unit & integration tests (Vitest project: core)
 │   └── assets/                             Shared static assets (not an npm workspace package)
@@ -37,7 +38,7 @@ MacroHardTodo/
 │   │   │   ├── App.tsx                     app shell, theme/reminder/sync effects, dialog switching
 │   │   │   ├── main.tsx                    React root
 │   │   │   ├── styles.css                  single stylesheet + design tokens
-│   │   │   ├── adapter/                    api.ts (Tauri invoke wrappers), tauriAdapter.ts (PlatformAdapter)
+│   │   │   ├── adapter/                    api.ts (Tauri invoke wrappers), tauriAdapter.ts (PlatformAdapter), logger.ts (WebView -> Rust log bridge)
 │   │   │   ├── hooks/                      useAvatar.ts, useI18n.ts
 │   │   │   ├── store/                      useStore.ts (createTodoStore(tauriAdapter))
 │   │   │   ├── sync/                       syncClient.ts (doSyncWith bound to tauriAdapter)
@@ -51,7 +52,7 @@ MacroHardTodo/
 │   │   │       └── ui/                     DateTimePicker, ToggleSwitch, icons
 │   │   ├── tests/                          Desktop store tests (Vitest project: desktop)
 │   │   └── src-tauri/
-│   │       ├── src/{lib,storage,sync,graph,secret,crypto}.rs
+│   │       ├── src/{lib,logging,storage,sync,graph,secret,crypto}.rs
 │   │       ├── capabilities/default.json
 │   │       ├── icons/                      Desktop icons only (android/ & ios/ removed)
 │   │       └── tauri.conf.json
@@ -70,11 +71,11 @@ MacroHardTodo/
 │   │       └── utils/                      lunar.ts
 │   └── agent-bridge/                       macrohard-todo-mcp — CLI (todo) & MCP server (macrohard-todo-mcp / todo-mcp)
 │       ├── scripts/build.mjs               esbuild bundle to dist/{cli,mcp}.js
-│       ├── src/                            agent, cli, mcp, transport, remote, mutations, reminder, config, errors
+│       ├── src/                            agent, cli, mcp, transport, remote, mutations, reminder, config, errors, logger
 │       ├── tests/                          Agent bridge tests (Vitest project: agent-bridge)
 │       └── vitest.config.ts
-├── tests/                                  Cross-package asset & crypto contract tests (`backgrounds.test.ts`, `crypto-golden.test.ts`, `fixtures/`; Vitest project: assets)
-├── scripts/                                bump-version.mjs, gen-backgrounds.mjs, gen-mobile-icons.mjs
+├── tests/                                  Cross-package contract tests (`backgrounds.test.ts`, `crypto-golden.test.ts`, `release-check.test.ts`, `fixtures/`; Vitest project: assets)
+├── scripts/                                bump-version.mjs, check-release.mjs, verify.mjs, coverage-summary.mjs, gen-backgrounds.mjs, gen-mobile-icons.mjs
 ├── website/                                Bilingual landing page & browser interactive demo (GitHub Pages)
 ├── docs/                                   User-facing bilingual guides (ai-setup, mcp-setup, ios-sideload) & screenshots
 └── .trellis/                               Trellis workflow, spec, tasks

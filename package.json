@@ -18,6 +18,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "bump": "node scripts/bump-version.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "verify": "node scripts/verify.mjs",
     "mobile:start": "npm --prefix apps/mobile run start",
     "mobile:dev": "npm --prefix apps/mobile run start -- --dev-client --tunnel",
     "mobile:android": "npm --prefix apps/mobile run android",

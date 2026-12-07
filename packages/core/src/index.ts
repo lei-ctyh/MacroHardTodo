@@ -6,6 +6,7 @@ export * from "./domain/recurrence";
 export * from "./domain/search";
 export * from "./domain/views";
 export * from "./i18n";
+export * from "./logging/logger";
 export * from "./store/adapter";
 export * from "./store/store";
 export * from "./store/widgetSnapshot";

@@ -109,18 +109,40 @@ git push origin v0.2.2:master v0.2.2
 
 ---
 
-## 4. Pre-Release Checklist
+## 4. Continuous Delivery Pipeline & Automated Quality Gates
 
-- [ ] `npm test` passes (all Vitest projects)
-- [ ] `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` passes with 0 warnings (if Rust touched or version bumped)
-- [ ] `apps/desktop/src-tauri/Cargo.lock` matches the bumped version in `Cargo.toml`
-- [ ] `CHANGELOG.md` has a dated section matching the tag
+### Local Preflight
+Run before opening a PR or cutting a release tag:
+- `npm run check:release` — verifies all 8 lockstep manifests + `Cargo.lock` + `CHANGELOG.md` match.
+- `npm run check:release -- --tag vX.Y.Z` — verifies tag version matches manifests and `CHANGELOG.md`.
+- `npm run verify` — single-command local gate matching CI (`check:release`, `tsc` across core/desktop/agent-bridge/mobile, `npm test`, desktop + agent-bridge builds, `cargo fmt --check`, `cargo check`, `cargo test --lib`). Pass `--coverage` to enforce core coverage thresholds locally.
+
+### CI Pipeline (`.github/workflows/ci.yml`)
+Triggered on every `push` and `pull_request` to `master`:
+- **Desktop & Core**: `npm run check:release` → `tsc` (`core` isolation + root) → `vitest --coverage` (enforcing progressive thresholds on `packages/core/src/{domain,sync,logging}/**/*.ts`) → Coverage summary published to `$GITHUB_STEP_SUMMARY` (`scripts/coverage-summary.mjs`) → `npm run build`.
+- **Agent Bridge**: `agent:typecheck` → `agent:test` → `agent:build`.
+- **Mobile**: `mobile:typecheck`.
+- **Rust (Windows / macOS / Linux)**: `cargo check` → `cargo test --lib`.
+
+### Release CD Pipeline (`.github/workflows/release.yml`)
+Triggered on `v*` tag push or `workflow_dispatch`:
+1. **`preflight` gate (blocking)**: validates `scripts/check-release.mjs --tag <TAG>`, detects `prerelease` (`-` suffix), runs full TS typechecks (core, desktop, agent-bridge, mobile) and `npm run test:coverage` before any artifact is built.
+2. **`create-release`**: auto-extracts the exact `CHANGELOG.md` section via `scripts/check-release.mjs --extract-notes <TAG>`, composes the Draft GitHub Release body (with accurate `docs/ios-sideload.zh-CN.md` link), and marks `prerelease=true` automatically for pre-release tags.
+3. **Parallel builds**: 4 Desktop targets (running `npm test` + `cargo test --lib` before bundling), Android APK, iOS unsigned IPA, and optional `macrohard-todo-mcp` npm publish (`--provenance`).
+4. **`checksums`**: downloads all uploaded release artifacts and publishes `SHA256SUMS.txt`.
+
+---
+
+## 5. Pre-Release Checklist
+
+- [ ] `npm run verify -- --coverage` passes locally (or CI green on the release commit)
+- [ ] `npm run check:release -- --tag vX.Y.Z` passes (all 8 manifests + `Cargo.lock` + `CHANGELOG.md` match)
 - [ ] `git log --oneline --decorate -n 5` confirms `vX.Y.Z` contains only intended commits
 - [ ] Fix is synced back into `master` so the next release does not regress
 
 ---
 
-## 5. Wrong vs Correct
+## 6. Wrong vs Correct
 
 ### Wrong
 - Re-tagging an already-published release (`git tag -f v0.2.1 && git push -f origin v0.2.1`) → corrupts `SHA256SUMS.txt` and misleads users who already installed `v0.2.1`.

@@ -56,10 +56,18 @@ These guides help you **ask the right questions before coding**.
 
 - [ ] Never overwrite or delete an already-published `v*` tag — always cut the next PATCH version
 - [ ] Check whether `master` contains commits that should NOT ship in this patch (if yes, branch `hotfix/vX.Y.Z` from the live release tag)
-- [ ] Use `npm run bump <semver>` + sync `Cargo.lock` + update `CHANGELOG.md`
+- [ ] Use `npm run bump <semver>` + sync `Cargo.lock` + update `CHANGELOG.md` + run `npm run check:release -- --tag vX.Y.Z` and `npm run verify -- --coverage`
 - [ ] Always sync the hotfix back into `master` (`rebase` if local-only, `merge`/`cherry-pick` if already pushed)
 
 → Read [Release, Versioning & Hotfix Guide](./release-and-hotfix-guide.md)
+
+### When Adding Error Handling, Logging, or Tests
+
+- [ ] Use `@macrohard-todo/core` `createLogger(...)` / Rust `logging::{info,warn,error}` — never log raw credentials or write diagnostics to MCP `stdout`
+- [ ] Never silently swallow persistence/backup/corrupt-file errors with empty `.catch(() => {})`
+- [ ] Ship unit/regression tests in the same commit and keep `packages/core/src/{domain,sync,logging}` above coverage gates (`npm run test:coverage`)
+
+→ Read [Logging Spec](../frontend/logging.md) and [Testing Spec](../frontend/testing.md)
 
 ### When Verifying AI Cross-Review Results
 

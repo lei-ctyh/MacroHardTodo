@@ -7,14 +7,40 @@ export default defineConfig({
   test: {
     coverage: {
       provider: "v8",
-      reporter: ["text", "html"],
+      reporter: ["text", "html", "json-summary"],
       reportsDirectory: "coverage",
       include: [
         "packages/core/src/**/*.ts",
         "apps/desktop/src/store/**/*.ts",
         "apps/agent-bridge/src/**/*.ts",
       ],
-      exclude: ["**/*.d.ts", "**/types.ts", "**/index.ts"],
+      exclude: [
+        "**/*.d.ts",
+        "**/types.ts",
+        "**/index.ts",
+        "apps/agent-bridge/src/bin.ts",
+        "apps/agent-bridge/src/mcp-bin.ts",
+      ],
+      thresholds: {
+        "packages/core/src/domain/**/*.ts": {
+          lines: 80,
+          statements: 80,
+          branches: 75,
+          functions: 75,
+        },
+        "packages/core/src/sync/**/*.ts": {
+          lines: 90,
+          statements: 90,
+          branches: 75,
+          functions: 90,
+        },
+        "packages/core/src/logging/**/*.ts": {
+          lines: 80,
+          statements: 80,
+          branches: 75,
+          functions: 80,
+        },
+      },
     },
     projects: [
       {

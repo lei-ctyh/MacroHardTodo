@@ -60,6 +60,9 @@ export const api = {
   setTrayLanguage: (locale: string) =>
     invoke<void>("set_tray_language", { locale }),
   setAppBadge: (count: number) => invoke<void>("set_app_badge", { count }),
+  logWrite: (level: string, scope: string, message: string) =>
+    invoke<void>("log_write", { level, scope, message }),
+  logFilePath: () => invoke<string>("log_file_path"),
   exportData: (path: string, content: string) =>
     invoke<void>("export_data", { path, content }),
   importData: (path: string) => invoke<string>("import_data", { path }),

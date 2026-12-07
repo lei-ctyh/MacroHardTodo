@@ -4,6 +4,8 @@ import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
 import {
   buildMyDayWidgetSnapshot,
+  createLogger,
+  formatLogError,
   t,
   todayISO,
   uid,
@@ -134,8 +136,19 @@ export const mobileAdapter: PlatformAdapter = {
     try {
       return { db: JSON.parse(text) as DB, path: DB_PATH, warning: null };
     } catch (err) {
+      const log = createLogger("mobile.storage");
       const corruptPath = `${ROOT_DIR}todo-data.corrupt-${Date.now()}.json`;
-      await FileSystem.copyAsync({ from: DB_PATH, to: corruptPath }).catch(() => {});
+      log.error("Failed to parse mobile todo-data.json", {
+        error: formatLogError(err),
+        corruptPath,
+      });
+      await FileSystem.copyAsync({ from: DB_PATH, to: corruptPath }).catch(
+        (copyErr) => {
+          log.warn("Failed to back up corrupt todo-data.json", {
+            error: formatLogError(copyErr),
+          });
+        },
+      );
       return {
         db: null,
         path: DB_PATH,
@@ -150,7 +163,13 @@ export const mobileAdapter: PlatformAdapter = {
     const dbInfo = await FileSystem.getInfoAsync(DB_PATH);
     const backupInfo = await FileSystem.getInfoAsync(backupTarget);
     if (dbInfo.exists && !backupInfo.exists) {
-      await FileSystem.copyAsync({ from: DB_PATH, to: backupTarget }).catch(() => {});
+      await FileSystem.copyAsync({ from: DB_PATH, to: backupTarget }).catch(
+        (backupErr) => {
+          createLogger("mobile.storage").warn("Daily backup copy failed", {
+            error: formatLogError(backupErr),
+          });
+        },
+      );
     }
     const tmpPath = `${DB_PATH}.tmp`;
     await FileSystem.writeAsStringAsync(tmpPath, JSON.stringify(db));

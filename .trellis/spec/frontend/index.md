@@ -25,8 +25,9 @@
 
 ## Quality Check
 
+- Full preflight (all layers): `npm run verify` (and `npm run check:release` for manifest / `Cargo.lock` / `CHANGELOG.md` lockstep)
 - TypeScript (core isolation + desktop/root): `npx tsc --noEmit -p packages/core/tsconfig.json && npx tsc --noEmit`
-- Unit & integration tests (all projects: core, desktop, assets, agent-bridge): `npm test` (optional coverage report: `npm run test:coverage`)
+- Unit & integration tests (all projects: core, desktop, assets, agent-bridge): `npm test` (progressive coverage gate: `npm run test:coverage`)
 - Agent bridge: `npm run agent:typecheck && npm run agent:test && npm run agent:build`
 - Mobile: `npm run mobile:typecheck`
 - Rust: `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib`
@@ -44,6 +45,8 @@
 | [Hook Guidelines](./hook-guidelines.md) | Effects, selectors, async patterns | Filled |
 | [State Management](./state-management.md) | Zustand store, DB document, persistence | Filled |
 | [Quality Guidelines](./quality-guidelines.md) | Commands, testing, forbidden patterns | Filled |
+| [Logging & Observability](./logging.md) | Structured logger, redaction, Rust `logs/app.log` rotation, MCP `stderr` isolation | Filled |
+| [Testing & Quality Gates](./testing.md) | 4-layer testing pyramid, progressive coverage thresholds, determinism & regression rules | Filled |
 | [Type Safety](./type-safety.md) | Type organization, validation, casts | Filled |
 | [Internationalization (i18n)](./i18n.md) | EN/ZH dictionary contract, OS locale detection, tray & mobile rules | Filled |
 | [Notifications & App Badge](./notifications.md) | Reminder scheduling, badge modes, dev-mode toast limits, taskbar overlay rendering | Filled |

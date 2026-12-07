@@ -45,9 +45,11 @@ updatePattern(
 );
 
 console.log(`\nNext steps:`);
-console.log(`  1. Update CHANGELOG.md for v${next}`);
+console.log(`  1. Sync Cargo.lock: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml`);
+console.log(`  2. Update CHANGELOG.md for v${next}`);
+console.log(`  3. Verify lockstep & changelog: npm run check:release -- --tag v${next}`);
 console.log(
-  `  2. git add ${[...jsonTargets, "apps/desktop/src-tauri/Cargo.toml", "apps/mobile/app.config.ts", "CHANGELOG.md"].join(" ")}`,
+  `  4. git add ${[...jsonTargets, "apps/desktop/src-tauri/Cargo.toml", "apps/desktop/src-tauri/Cargo.lock", "apps/mobile/app.config.ts", "CHANGELOG.md"].join(" ")}`,
 );
-console.log(`  3. git commit -m "chore(release): v${next}"`);
-console.log(`  4. git tag v${next} && git push origin master --tags`);
+console.log(`  5. git commit -m "chore(release): v${next}"`);
+console.log(`  6. git tag v${next} && git push origin master --tags`);
