@@ -217,4 +217,178 @@ describe("mergeDB", () => {
     const b = db("A", [], { groups: [group({ name: "生活" })] });
     expect(fingerprint(a)).not.toBe(fingerprint(b));
   });
+
+  it("附件按实体级 LWW 合并且删除墓碑不被旧记录复活", () => {
+    const local = db("A", [
+      task({
+        attachments: [
+          {
+            id: "att1",
+            name: "old.png",
+            size: 100,
+            mime: "image/png",
+            relPath: "attachments/att1.png",
+            updatedAt: now - 2000,
+            updatedBy: "A",
+          },
+          {
+            id: "att2",
+            name: "local.pdf",
+            size: 200,
+            mime: "application/pdf",
+            relPath: "attachments/att2.pdf",
+            updatedAt: now - 1000,
+            updatedBy: "A",
+          },
+        ],
+      }),
+    ]);
+    const remote = db("B", [
+      task({
+        attachments: [
+          {
+            id: "att1",
+            name: "old.png",
+            size: 100,
+            mime: "image/png",
+            relPath: "attachments/att1.png",
+            updatedAt: now - 500,
+            updatedBy: "B",
+            deletedAt: now - 500,
+          },
+          {
+            id: "att3",
+            name: "remote.jpg",
+            size: 300,
+            mime: "image/jpeg",
+            relPath: "attachments/att3.jpg",
+            updatedAt: now - 400,
+            updatedBy: "B",
+          },
+        ],
+      }),
+    ]);
+
+    const merged = mergeDB(local, remote).db;
+    const atts = merged.tasks[0].attachments ?? [];
+    expect(atts.map((a) => a.id)).toEqual(["att1", "att2", "att3"]);
+    expect(atts.find((a) => a.id === "att1")?.deletedAt).toBe(now - 500);
+  });
+
+  it("满足 LWW 代数不变量：幂等性、交换律与结合律（以同步内容指纹衡量）", () => {
+    const docA = db(
+      "dev_A",
+      [
+        task({
+          id: "t1",
+          title: "A 版本",
+          updatedAt: now - 3000,
+          updatedBy: "dev_A",
+          steps: [
+            {
+              id: "s1",
+              title: "步骤1-A",
+              completed: false,
+              order: 0,
+              updatedAt: now - 2000,
+              updatedBy: "dev_A",
+            },
+          ],
+        }),
+        task({
+          id: "t_tie",
+          title: "同时间戳-A",
+          updatedAt: now - 1000,
+          updatedBy: "dev_A",
+        }),
+      ],
+      {
+        groups: [group({ id: "g1", name: "组-A", updatedAt: now - 2000, updatedBy: "dev_A" })],
+        shared: { profile: { value: { name: "A" }, updatedAt: now - 2000, updatedBy: "dev_A" } },
+      },
+    );
+
+    const docB = db(
+      "dev_B",
+      [
+        task({
+          id: "t1",
+          title: "B 版本",
+          updatedAt: now - 1500,
+          updatedBy: "dev_B",
+          steps: [
+            {
+              id: "s1",
+              title: "步骤1-B",
+              completed: true,
+              order: 0,
+              updatedAt: now - 1000,
+              updatedBy: "dev_B",
+            },
+            {
+              id: "s2",
+              title: "步骤2-B",
+              completed: false,
+              order: 1,
+              updatedAt: now - 1000,
+              updatedBy: "dev_B",
+            },
+          ],
+        }),
+        task({
+          id: "t_tie",
+          title: "同时间戳-B",
+          updatedAt: now - 1000,
+          updatedBy: "dev_B",
+        }),
+        task({ id: "t_only_b", title: "仅 B", updatedAt: now - 1200, updatedBy: "dev_B" }),
+      ],
+      {
+        groups: [group({ id: "g1", name: "组-B", updatedAt: now - 1000, updatedBy: "dev_B" })],
+        shared: { profile: { value: { name: "B" }, updatedAt: now - 1000, updatedBy: "dev_B" } },
+      },
+    );
+
+    const docC = db(
+      "dev_C",
+      [
+        task({
+          id: "t1",
+          title: "C 版本",
+          updatedAt: now - 500,
+          updatedBy: "dev_C",
+          steps: [
+            {
+              id: "s3",
+              title: "步骤3-C",
+              completed: true,
+              order: 2,
+              updatedAt: now - 500,
+              updatedBy: "dev_C",
+            },
+          ],
+        }),
+        task({ id: "t_only_c", title: "仅 C", updatedAt: now - 800, updatedBy: "dev_C" }),
+      ],
+      {
+        groups: [group({ id: "g2", name: "组-C", updatedAt: now - 500, updatedBy: "dev_C" })],
+        shared: { extra: { value: 42, updatedAt: now - 500, updatedBy: "dev_C" } },
+      },
+    );
+
+    // 幂等性: merge(A, A) == A 且 changed === false
+    const selfMerged = mergeDB(docA, docA);
+    expect(fingerprint(selfMerged.db)).toBe(fingerprint(docA));
+    expect(selfMerged.changed).toBe(false);
+
+    // 交换律: fingerprint(merge(A, B)) == fingerprint(merge(B, A))
+    const ab = mergeDB(docA, docB).db;
+    const ba = mergeDB(docB, docA).db;
+    expect(fingerprint(ab)).toBe(fingerprint(ba));
+
+    // 结合律: fingerprint(merge(merge(A, B), C)) == fingerprint(merge(A, merge(B, C)))
+    const ab_c = mergeDB(ab, docC).db;
+    const a_bc = mergeDB(docA, mergeDB(docB, docC).db).db;
+    expect(fingerprint(ab_c)).toBe(fingerprint(a_bc));
+  });
 });

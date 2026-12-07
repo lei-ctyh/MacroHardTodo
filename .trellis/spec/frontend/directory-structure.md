@@ -20,7 +20,7 @@ MacroHardTodo/
 │   │   │   ├── sync/                       syncClient, merge, cryptoSpec, graphImport
 │   │   │   ├── theme/                      themes (preset metadata, accent/gradient parsing, resolution)
 │   │   │   └── i18n/                       index, locale, types, en, zh-CN
-│   │   └── tests/                          11 pure core unit tests (Vitest project: core)
+│   │   └── tests/                          Pure core unit & integration tests (Vitest project: core)
 │   └── assets/                             Shared static assets (not an npm workspace package)
 │       ├── logo.svg                        Master vector logo source (not bundled into desktop dist)
 │       ├── logo.png                        Shared by README, desktop (/logo.png) and mobile
@@ -73,7 +73,7 @@ MacroHardTodo/
 │       ├── src/                            agent, cli, mcp, transport, remote, mutations, reminder, config, errors
 │       ├── tests/                          Agent bridge tests (Vitest project: agent-bridge)
 │       └── vitest.config.ts
-├── tests/                                  Cross-package asset pipeline tests (backgrounds.test.ts; Vitest project: assets)
+├── tests/                                  Cross-package asset & crypto contract tests (`backgrounds.test.ts`, `crypto-golden.test.ts`, `fixtures/`; Vitest project: assets)
 ├── scripts/                                bump-version.mjs, gen-backgrounds.mjs, gen-mobile-icons.mjs
 ├── website/                                Bilingual landing page & browser interactive demo (GitHub Pages)
 ├── docs/                                   User-facing bilingual guides (ai-setup, mcp-setup, ios-sideload) & screenshots

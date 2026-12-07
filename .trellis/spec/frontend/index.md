@@ -26,10 +26,10 @@
 ## Quality Check
 
 - TypeScript (core isolation + desktop/root): `npx tsc --noEmit -p packages/core/tsconfig.json && npx tsc --noEmit`
-- Unit tests (all projects: core, desktop, assets, agent-bridge): `npm test`
+- Unit & integration tests (all projects: core, desktop, assets, agent-bridge): `npm test` (optional coverage report: `npm run test:coverage`)
 - Agent bridge: `npm run agent:typecheck && npm run agent:test && npm run agent:build`
 - Mobile: `npm run mobile:typecheck`
-- Rust: `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml`
+- Rust: `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib`
 - Manual: `npm run tauri dev` (hot reload) for Tauri APIs; `npm run dev` + a browser for pure UI work
 - UI regression: when automation is needed, drive the app through Chrome DevTools Protocol on `127.0.0.1:9222`; keep temporary scripts, screenshots and test data under the project's gitignored `.test-artifacts/`, never in directories outside the repo
 

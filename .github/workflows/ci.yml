@@ -23,7 +23,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit -p packages/core/tsconfig.json
       - run: npx tsc --noEmit
-      - run: npm test
+      - run: npx vitest run --project core --project desktop --project assets
       - run: npm run build
 
   agent-bridge:
@@ -81,3 +81,4 @@ jobs:
         shell: bash
         run: mkdir -p apps/desktop/dist
       - run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib

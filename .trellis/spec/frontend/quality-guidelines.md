@@ -8,9 +8,10 @@
 
 | Check | Command |
 |---|---|
-| TypeScript | `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` |
-| Unit tests | `node node_modules/vitest/vitest.mjs run` |
-| Rust | `cargo check` (cwd `src-tauri`) |
+| TypeScript | `npx tsc --noEmit -p packages/core/tsconfig.json` and `npx tsc --noEmit` |
+| Unit & integration tests | `npm test` (`npm run test:watch` while developing) |
+| Coverage report | `npm run test:coverage` (ad-hoc audit; no blanket KPI threshold) |
+| Rust check & tests | `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` and `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --lib` |
 | Frontend build | `npm run build` |
 | Installer | `npm run tauri build` (NSIS, currentUser) |
 | Dev (hot reload) | `npm run tauri dev` |
@@ -46,19 +47,31 @@ Do not re-package the installer for every UI tweak — use `tauri dev`; build on
 
 ## Testing Requirements
 
-- Merge changes (`merge.ts`) and recurrence changes (`recurrence.ts`) require a new Vitest case.
-- Data-model changes require updating `normalizeDb` and at least a manual load of an old `todo-data.json`.
-- UI changes: verify with `tauri dev`; when automation is needed, drive the app through CDP (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` for the installed app, headless Chrome for `npm run dev`) and keep temporary scripts, screenshots and test data in the project's gitignored `.test-artifacts/` — never in external directories such as `C:\software`.
-- Rust command changes: `cargo check` plus a manual call through the UI.
+Follow the 4-layer testing cadence (write tests alongside feature/bugfix code in the same commit/PR — never defer unit/integration tests until release):
+
+1. **Static checks (continuous / every PR)**: `tsc` (including `packages/core/tsconfig.json` without DOM) and `cargo check`.
+2. **Unit tests (write during coding, run on every PR)**:
+   - Pure logic in `packages/core/src/` (merge, recurrence, sync state machine, search, import, date boundaries, i18n, widget snapshot, crypto envelope) MUST have Vitest coverage under `packages/core/tests/`.
+   - Bug fixes in core/store/bridge/Rust should add a regression test reproducing the bug before or alongside the fix.
+   - Use deterministic inputs (`vi.useFakeTimers()` when date/time sensitive, `beforeEach` store reset, mocks only at I/O boundaries).
+3. **Integration & cross-platform contract tests (write when wiring modules, run on every PR)**:
+   - Desktop store behavior (`apps/desktop/tests/`) and agent-bridge CLI/MCP/WebDAV flows (`apps/agent-bridge/tests/`).
+   - Rust pure/filesystem/crypto logic (`apps/desktop/src-tauri/src/{crypto,storage}.rs`) MUST stay covered by `#[cfg(test)]` and pass `cargo test --lib`.
+   - Any change to MHT1 encryption (`cryptoSpec.ts`, `crypto.rs`, `mobileCrypto.ts`) MUST keep the shared golden vector in `tests/fixtures/mht1-golden-vector.json` passing on both Rust and TypeScript (`tests/crypto-golden.test.ts`).
+   - Data-model changes require updating `normalizeDb`, testing backward compatibility with legacy `todo-data.json` shapes, and preserving `mergeDB` LWW invariants.
+4. **Pre-release E2E / smoke verification (before tagging a release)**:
+   - **Desktop (Windows)**: launch built app or `tauri dev` (with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` when driving via CDP; keep temporary scripts/screenshots in gitignored `.test-artifacts/`), verify cold start, list/task CRUD, smart views, theme/dark mode, EN/ZH switch, WebDAV sync, and restart persistence.
+   - **Android (when mobile changed)**: install APK on device/emulator via `adb`, verify launch, task CRUD, WebDAV sync, dark/light theme via `screencap` + `adb logcat` error check.
 
 ---
 
 ## Code Review Checklist
 
-- [ ] `tsc` and `vitest` pass; `cargo check` passes if Rust changed
-- [ ] New persisted fields handled by normalize/merge
+- [ ] `tsc`, `vitest`, and `cargo check` / `cargo test --lib` (if Rust changed) pass
+- [ ] New pure logic / bug fixes include corresponding unit or integration tests in the same change
+- [ ] New persisted fields handled by `normalizeDb` and `mergeDB`
+- [ ] Any MHT1 crypto change passes `tests/crypto-golden.test.ts` and Rust `crypto::tests`
 - [ ] No secrets in the document; no Microsoft assets
 - [ ] Fixed bottom add bar present on all pages except Completed
 - [ ] Theme/background behavior verified on a list and at least one smart view (if touched)
-- [ ] Sync/import changes covered by tests or a documented manual scenario
 - [ ] Both `en` and `zh-CN` UI strings render with no hardcoded Chinese leaks; dark mode contrast OK

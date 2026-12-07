@@ -21,9 +21,7 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-#[tauri::command]
-pub fn load_db(app: AppHandle) -> Result<LoadResult, String> {
-    let dir = data_dir(&app)?;
+fn load_db_from_dir(dir: &Path) -> Result<LoadResult, String> {
     let path = dir.join("todo-data.json");
     if !path.exists() {
         return Ok(LoadResult {
@@ -63,6 +61,12 @@ pub fn load_db(app: AppHandle) -> Result<LoadResult, String> {
             })
         }
     }
+}
+
+#[tauri::command]
+pub fn load_db(app: AppHandle) -> Result<LoadResult, String> {
+    let dir = data_dir(&app)?;
+    load_db_from_dir(&dir)
 }
 
 /// 原子写入：先写临时文件，再替换目标文件。
@@ -212,16 +216,20 @@ pub fn attachment_add(app: AppHandle, src_path: String) -> Result<AttachmentInfo
     })
 }
 
-fn safe_attachment_path(app: &AppHandle, rel_path: &str) -> Result<PathBuf, String> {
+fn resolve_safe_attachment_path(dir: &Path, rel_path: &str) -> Result<PathBuf, String> {
     if rel_path.contains("..") || !rel_path.starts_with("attachments/") {
         return Err(msg("非法的附件路径", "Invalid attachment path").into());
     }
-    let dir = data_dir(app)?;
     let p = dir.join(rel_path);
     if !p.starts_with(dir.join("attachments")) {
         return Err(msg("非法的附件路径", "Invalid attachment path").into());
     }
     Ok(p)
+}
+
+fn safe_attachment_path(app: &AppHandle, rel_path: &str) -> Result<PathBuf, String> {
+    let dir = data_dir(app)?;
+    resolve_safe_attachment_path(&dir, rel_path)
 }
 
 #[tauri::command]
@@ -289,4 +297,146 @@ pub fn attachment_reveal(app: AppHandle, rel_path: String) -> Result<(), String>
             .map_err(|e| format!("{}: {e}", msg("无法打开文件管理器", "Failed to open file manager")))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let path = std::env::temp_dir()
+                .join(format!("mht-storage-{tag}-{}", uuid::Uuid::new_v4()));
+            fs::create_dir_all(&path).expect("create temp test dir");
+            Self(path)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn write_atomic_creates_and_replaces_without_leaving_temp_file() {
+        let dir = TempDir::new("atomic");
+        let target = dir.path().join("todo-data.json");
+
+        write_atomic(&target, r#"{"v":1}"#).expect("initial write");
+        assert_eq!(fs::read_to_string(&target).unwrap(), r#"{"v":1}"#);
+        assert!(!target.with_extension("json.tmp").exists());
+
+        write_atomic(&target, r#"{"v":2}"#).expect("overwrite");
+        assert_eq!(fs::read_to_string(&target).unwrap(), r#"{"v":2}"#);
+        assert!(!target.with_extension("json.tmp").exists());
+    }
+
+    #[test]
+    fn load_db_handles_missing_valid_and_corrupt_files() {
+        let dir = TempDir::new("load");
+
+        // Missing file -> Ok(db: None, warning: None)
+        let missing = load_db_from_dir(dir.path()).expect("missing load");
+        assert!(missing.db.is_none());
+        assert!(missing.warning.is_none());
+
+        // Valid JSON -> Ok(db: Some(...))
+        let path = dir.path().join("todo-data.json");
+        fs::write(&path, r#"{"schemaVersion":1,"tasks":[]}"#).unwrap();
+        let valid = load_db_from_dir(dir.path()).expect("valid load");
+        assert_eq!(valid.db.unwrap()["schemaVersion"], 1);
+        assert!(valid.warning.is_none());
+
+        // Corrupt JSON -> preserves backup and returns warning
+        fs::write(&path, "{not valid json").unwrap();
+        let corrupt = load_db_from_dir(dir.path()).expect("corrupt load");
+        assert!(corrupt.db.is_none());
+        assert!(corrupt.warning.is_some());
+        let backups: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("todo-data.corrupt-")
+            })
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read_to_string(backups[0].path()).unwrap(), "{not valid json");
+    }
+
+    #[test]
+    fn daily_backup_creates_once_per_day_and_prunes_oldest_files() {
+        let dir = TempDir::new("backup");
+        let current = dir.path().join("todo-data.json");
+        let backups = dir.path().join("backups");
+        fs::create_dir_all(&backups).unwrap();
+
+        // Seed 23 old backups; keep=21 should keep newest 21 after creating today's backup
+        for day in 1..=23 {
+            let name = format!("todo-2025-01-{day:02}.json");
+            fs::write(backups.join(name), format!("{day}")).unwrap();
+        }
+        fs::write(&current, r#"{"fresh":true}"#).unwrap();
+
+        daily_backup(dir.path(), &current).expect("daily backup");
+        let remaining: Vec<String> = fs::read_dir(&backups)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(remaining.len(), 21);
+        assert!(!remaining.contains(&"todo-2025-01-01.json".to_string()));
+        assert!(!remaining.contains(&"todo-2025-01-02.json".to_string()));
+        assert!(!remaining.contains(&"todo-2025-01-03.json".to_string()));
+
+        // Calling daily_backup again on the same day must not overwrite today's snapshot
+        fs::write(&current, r#"{"later":true}"#).unwrap();
+        daily_backup(dir.path(), &current).expect("second daily backup");
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let today_backup = backups.join(format!("todo-{today}.json"));
+        assert_eq!(fs::read_to_string(today_backup).unwrap(), r#"{"fresh":true}"#);
+    }
+
+    #[test]
+    fn resolve_safe_attachment_path_blocks_traversal_and_invalid_prefixes() {
+        let dir = TempDir::new("attach");
+
+        let ok = resolve_safe_attachment_path(dir.path(), "attachments/abc-123.png")
+            .expect("valid attachment path");
+        assert!(ok.starts_with(dir.path().join("attachments")));
+
+        for bad in [
+            "../todo-data.json",
+            "attachments/../todo-data.json",
+            "attachments/sub/../../secret.txt",
+            "attachments\\..\\todo-data.json",
+            "todo-data.json",
+            "/etc/passwd",
+            "other/file.png",
+        ] {
+            assert!(
+                resolve_safe_attachment_path(dir.path(), bad).is_err(),
+                "expected path to be rejected: {bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn guess_mime_maps_known_extensions_case_insensitively() {
+        assert_eq!(guess_mime("photo.PNG"), "image/png");
+        assert_eq!(guess_mime("pic.jpeg"), "image/jpeg");
+        assert_eq!(guess_mime("report.PDF"), "application/pdf");
+        assert_eq!(guess_mime("notes.md"), "text/plain");
+        assert_eq!(guess_mime("archive.zip"), "application/zip");
+        assert_eq!(guess_mime("unknown.xyz"), "application/octet-stream");
+        assert_eq!(guess_mime("noext"), "application/octet-stream");
+    }
 }

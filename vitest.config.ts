@@ -5,6 +5,17 @@ const coreSrc = resolve(__dirname, "packages/core/src");
 
 export default defineConfig({
   test: {
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html"],
+      reportsDirectory: "coverage",
+      include: [
+        "packages/core/src/**/*.ts",
+        "apps/desktop/src/store/**/*.ts",
+        "apps/agent-bridge/src/**/*.ts",
+      ],
+      exclude: ["**/*.d.ts", "**/types.ts", "**/index.ts"],
+    },
     projects: [
       {
         resolve: {
