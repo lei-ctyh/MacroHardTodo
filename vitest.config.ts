@@ -68,6 +68,11 @@ export default defineConfig({
         },
       },
       {
+        esbuild: {
+          // Cross-platform tests (e.g. tests/crypto-golden.test.ts) import pure-TS
+          // helpers from apps/mobile without installing Expo in root-only CI jobs.
+          tsconfigRaw: "{}",
+        },
         resolve: {
           alias: {
             "@macrohard-todo/core": coreSrc,
