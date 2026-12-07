@@ -7,20 +7,23 @@ body:
     id: version
     attributes:
       label: 软件版本
-      description: 可在「设置 → 关于」中点击「复制版本信息」查看
-      placeholder: v0.1.0
+      description: 可在「设置 → 关于」中点击「复制版本信息」查看（如不确定可留空或填未知）
+      placeholder: v0.2.2
     validations:
-      required: true
+      required: false
   - type: dropdown
     id: os
     attributes:
-      label: 操作系统
+      label: 操作系统 / 平台
       options:
         - Windows 11
         - Windows 10
         - macOS (Apple Silicon)
         - macOS (Intel)
         - Linux
+        - Android
+        - iOS
+        - 多端 / 其他
     validations:
       required: true
   - type: textarea
@@ -38,7 +41,7 @@ body:
         1. 打开「计划内」视图
         2. 右键点击某条任务...
     validations:
-      required: true
+      required: false
   - type: textarea
     id: extra
     attributes:
