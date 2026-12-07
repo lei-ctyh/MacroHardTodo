@@ -5,6 +5,19 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-07
+
+移动端体验与性能优化、双端步骤调序及桌面端高 DPI 任务栏角标修复。
+
+### Added
+- **移动端「我的一天」建议面板（#5）**：新增 `SuggestionSheet`，复用共享内核 `myDaySuggestionGroups`（已逾期 / 今天 / 稍后 / 最近添加分组），支持一键 `+` 加入「我的一天」、直接勾选完成或点击查看详情，支持按住顶部拖动条在**半屏 ↔ 全屏**间丝滑伸缩与下拉关闭；同时为「我的一天」补齐日期副标题与空态悬浮「建议」胶囊入口。
+- **双端任务步骤调序（#6）**：桌面端 `TaskDetail` 接入 `@dnd-kit` 步骤拖拽句柄并在 `...` 菜单补充「上移 / 下移」；移动端 `TaskDetailScreen` 新增 `DraggableStepList` 拖拽句柄支持直接上下拖拽重排步骤；补充 `packages/core/tests/steps.test.ts` 覆盖步骤调序与 `mergeDB` 跨端同步。
+- **双语官网与统一工程质量门禁**：上线双语项目官网与交互式 Demo，建立统一脱敏结构化日志规范（`@macrohard-todo/core` + Rust 轮转 `logs/app.log`）、渐进式覆盖率门禁与 `npm run verify` / `npm run check:release` 一键发版自检。
+
+### Fixed
+- **移动端大量待办卡顿（#2）**：将任务列表页与搜索页从全量渲染 `ScrollView` 升级为虚拟化 `FlatList`；`SwipeableTaskCard` 引入 `React.memo` 与稳定回调签名；新增 `QuickAddBar` 隔离快速添加输入态避免打字重渲染列表；`DraggableTaskList` 通过 `requestAnimationFrame` 合并布局测量；`mobileAdapter` 缓存目录与当日备份状态减少重复原生文件 I/O。
+- **Windows PC 桌面端任务栏角标在多分辨率/DPI 下的偏移问题（#3）**：通过 Win32 `GetSystemMetricsForDpi(SM_CXSMICON, dpi)`（隐藏/最小化时回退查询 `Shell_TrayWnd` DPI）生成系统期望的精确像素尺寸，修复 `draw_badge_text` 字形墨水盒水平/垂直居中偏移，并在 `WindowEvent::ScaleFactorChanged` 与托盘恢复显示时自动按最新 DPI 重绘角标（附 Rust `badge_tests` 单测覆盖 `16/20/24/28/32px`）。
+
 ## [0.2.2] - 2026-12-03
 
 Windows 桌面端启动稳定性热修复。
