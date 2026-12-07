@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
+  FlatList,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type ListRenderItemInfo,
 } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -44,24 +46,48 @@ export default function SearchScreen() {
   const [menuTask, setMenuTask] = useState<Task | null>(null);
   const [dueEditTask, setDueEditTask] = useState<Task | null>(null);
 
-  const handleDelete = (task: Task) => {
-    if (!db.settings.confirmBeforeDelete) {
-      deleteTask(task.id);
-      return;
-    }
-    Alert.alert(
-      t("task.deleteConfirmTitle"),
-      t("task.deleteConfirmMessage", { title: task.title }),
-      [
-        { text: t("common.cancel"), style: "cancel" },
-        {
-          text: t("common.delete"),
-          style: "destructive",
-          onPress: () => deleteTask(task.id),
-        },
-      ],
-    );
-  };
+  const today = todayISO();
+  const includeDueToday = db.settings.showDueTodayInMyDay ?? true;
+
+  const handleDelete = useCallback(
+    (task: Task) => {
+      if (!useMobileStore.getState().db.settings.confirmBeforeDelete) {
+        deleteTask(task.id);
+        return;
+      }
+      Alert.alert(
+        t("task.deleteConfirmTitle"),
+        t("task.deleteConfirmMessage", { title: task.title }),
+        [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("common.delete"),
+            style: "destructive",
+            onPress: () => deleteTask(task.id),
+          },
+        ],
+      );
+    },
+    [deleteTask, t],
+  );
+
+  const handlePressTask = useCallback(
+    (task: Task) => {
+      router.push({
+        pathname: "/task/[id]",
+        params: { id: task.id, from: t("common.search") },
+      });
+    },
+    [t],
+  );
+
+  const handleToggleMyDay = useCallback(
+    (task: Task) => {
+      const curToday = todayISO();
+      setMyDay(task.id, task.myDay === curToday ? null : curToday);
+    },
+    [setMyDay],
+  );
 
   const listNames = useMemo(
     () =>
@@ -74,6 +100,40 @@ export default function SearchScreen() {
     if (!query.trim()) return [];
     return searchTasks(activeTasks(db), query);
   }, [db, query]);
+
+  const renderItem = useCallback(
+    ({ item: task }: ListRenderItemInfo<Task>) => (
+      <SwipeableTaskCard
+        task={task}
+        accentColor={palette.accent}
+        today={today}
+        listName={listNames.get(task.listId)}
+        showListName
+        showMyDay
+        includeDueToday={includeDueToday}
+        onPress={handlePressTask}
+        onLongPress={setMenuTask}
+        onToggleComplete={toggleComplete}
+        onToggleStar={toggleImportance}
+        onToggleMyDay={handleToggleMyDay}
+        onMoveToList={setMoveTarget}
+        onDelete={handleDelete}
+      />
+    ),
+    [
+      palette.accent,
+      today,
+      listNames,
+      includeDueToday,
+      handlePressTask,
+      toggleComplete,
+      toggleImportance,
+      handleToggleMyDay,
+      handleDelete,
+    ],
+  );
+
+  const keyExtractor = useCallback((item: Task) => item.id, []);
 
   return (
     <View
@@ -109,49 +169,33 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.list}>
-        {query.trim() && results.length === 0 ? (
-          <Text style={[styles.empty, { color: palette.textSecondary }]}>
-            {t("task.emptySearch")}
-          </Text>
-        ) : null}
-        {results.map((task) => (
-          <SwipeableTaskCard
-            key={task.id}
-            task={task}
-            accentColor={palette.accent}
-            listName={listNames.get(task.listId)}
-            showListName
-            showMyDay
-            includeDueToday={db.settings.showDueTodayInMyDay ?? true}
-            onPress={() =>
-              router.push({
-                pathname: "/task/[id]",
-                params: { id: task.id, from: t("common.search") },
-              })
-            }
-            onLongPress={() => setMenuTask(task)}
-            onToggleComplete={() => toggleComplete(task.id)}
-            onToggleStar={() => toggleImportance(task.id)}
-            onToggleMyDay={() => {
-              const today = todayISO();
-              setMyDay(task.id, task.myDay === today ? null : today);
-            }}
-            onMoveToList={() => setMoveTarget(task)}
-            onDelete={() => handleDelete(task)}
-          />
-        ))}
-      </ScrollView>
+      <FlatList
+        data={results}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+        initialNumToRender={16}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        updateCellsBatchingPeriod={30}
+        removeClippedSubviews={Platform.OS === "android"}
+        ListEmptyComponent={
+          query.trim() ? (
+            <Text style={[styles.empty, { color: palette.textSecondary }]}>
+              {t("task.emptySearch")}
+            </Text>
+          ) : undefined
+        }
+      />
 
       <MoveToListSheet task={moveTarget} onClose={() => setMoveTarget(null)} />
       <TaskActionSheet
         task={menuTask}
         listName={menuTask ? listNames.get(menuTask.listId) : undefined}
         onClose={() => setMenuTask(null)}
-        onToggleMyDay={(t) => {
-          const today = todayISO();
-          setMyDay(t.id, t.myDay === today ? null : today);
-        }}
+        onToggleMyDay={handleToggleMyDay}
         onToggleStar={(t) => toggleImportance(t.id)}
         onToggleComplete={(t) => toggleComplete(t.id)}
         onSetDueDate={(t, dueDate) => updateTask(t.id, { dueDate })}

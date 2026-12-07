@@ -1,0 +1,562 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  ArrowUp,
+  Bell,
+  Calendar,
+  Plus,
+  Repeat,
+  Star,
+  Sun,
+  X,
+} from "lucide-react-native";
+import {
+  DEFAULT_LIST_ID,
+  describeRecurrence,
+  dueDateLabel,
+  formatTimestamp,
+  todayISO,
+  type RecurrenceRule,
+  type View as TodoView,
+} from "@macrohard-todo/core";
+import { useI18n } from "../hooks/useI18n";
+import {
+  ensureNotificationPermissionWithAlert,
+  syncNotificationsAndBadgeNow,
+} from "../notifications/scheduler";
+import { useMobileStore } from "../store/useMobileStore";
+import { usePalette } from "../theme/colors";
+import { DatePickerSheet } from "./DatePickerSheet";
+import { ReminderPickerSheet } from "./ReminderPickerSheet";
+import { RepeatPickerSheet } from "./RepeatPickerSheet";
+
+export interface QuickAddBarHandle {
+  close: () => void;
+}
+
+interface QuickAddBarProps {
+  view: TodoView;
+  open: boolean;
+  accentColor: string;
+  headerFg: string;
+  addBarBg: string;
+  onOpenChange: (open: boolean) => void;
+}
+
+export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
+  function QuickAddBar(
+    { view, open, accentColor, headerFg, addBarBg, onOpenChange },
+    ref,
+  ) {
+    const insets = useSafeAreaInsets();
+    const palette = usePalette();
+    const { locale, t } = useI18n();
+    const addTask = useMobileStore((s) => s.addTask);
+    const updateTask = useMobileStore((s) => s.updateTask);
+    const weekStartsOn = useMobileStore((s) => s.db.settings.weekStartsOn);
+    const reminderEnabled = useMobileStore((s) => s.db.settings.reminderEnabled);
+
+    const quickInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+    const quickOpenRef = useRef(open);
+    const anyQuickPickerOpenRef = useRef(false);
+    const suppressAutoCloseRef = useRef(false);
+    const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const [keyboardVisible, setKeyboardVisible] = useState(false);
+    const [quickTitle, setQuickTitle] = useState("");
+    const [quickMyDay, setQuickMyDay] = useState(false);
+    const [quickImportant, setQuickImportant] = useState(false);
+    const [quickDueDate, setQuickDueDate] = useState<string | undefined>(
+      undefined,
+    );
+    const [quickDueTime, setQuickDueTime] = useState<string | undefined>(
+      undefined,
+    );
+    const [quickReminderAt, setQuickReminderAt] = useState<number | undefined>(
+      undefined,
+    );
+    const [quickRecurrence, setQuickRecurrence] = useState<
+      RecurrenceRule | undefined
+    >(undefined);
+    const [quickDuePickerOpen, setQuickDuePickerOpen] = useState(false);
+    const [quickReminderPickerOpen, setQuickReminderPickerOpen] =
+      useState(false);
+    const [quickRepeatPickerOpen, setQuickRepeatPickerOpen] = useState(false);
+
+    useEffect(() => {
+      quickOpenRef.current = open;
+    }, [open]);
+
+    // 切换视图时重置快速添加默认属性
+    useEffect(() => {
+      setQuickMyDay(view.type === "smart" && view.id === "myday");
+      setQuickImportant(view.type === "smart" && view.id === "important");
+      setQuickDueDate(
+        view.type === "smart" && view.id === "planned" ? todayISO() : undefined,
+      );
+      setQuickDueTime(undefined);
+      setQuickReminderAt(undefined);
+      setQuickRecurrence(undefined);
+    }, [view]);
+
+    const closeQuickAdd = () => {
+      suppressAutoCloseRef.current = false;
+      anyQuickPickerOpenRef.current = false;
+      if (suppressTimerRef.current) {
+        clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
+      Keyboard.dismiss();
+      onOpenChange(false);
+    };
+
+    useImperativeHandle(ref, () => ({ close: closeQuickAdd }));
+
+    useEffect(() => {
+      const showEvent =
+        Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+      const hideEvent =
+        Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+      const showSub = Keyboard.addListener(showEvent, () => {
+        setKeyboardVisible(true);
+        suppressAutoCloseRef.current = false;
+        if (suppressTimerRef.current) {
+          clearTimeout(suppressTimerRef.current);
+          suppressTimerRef.current = null;
+        }
+      });
+      const hideSub = Keyboard.addListener(hideEvent, () => {
+        setKeyboardVisible(false);
+        if (
+          quickOpenRef.current &&
+          !suppressAutoCloseRef.current &&
+          !anyQuickPickerOpenRef.current
+        ) {
+          onOpenChange(false);
+        }
+      });
+      return () => {
+        showSub.remove();
+        hideSub.remove();
+        if (suppressTimerRef.current) {
+          clearTimeout(suppressTimerRef.current);
+          suppressTimerRef.current = null;
+        }
+      };
+    }, [onOpenChange]);
+
+    const openQuickPicker = (openFn: () => void) => {
+      suppressAutoCloseRef.current = true;
+      anyQuickPickerOpenRef.current = true;
+      if (suppressTimerRef.current) {
+        clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
+      Keyboard.dismiss();
+      openFn();
+    };
+
+    const closeQuickPickerAndRefocus = (closeFn: () => void) => {
+      anyQuickPickerOpenRef.current = false;
+      closeFn();
+      if (!quickOpenRef.current) return;
+      suppressAutoCloseRef.current = true;
+      if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = setTimeout(() => {
+        suppressAutoCloseRef.current = false;
+        suppressTimerRef.current = null;
+      }, 500);
+      requestAnimationFrame(() => {
+        if (quickOpenRef.current) {
+          quickInputRef.current?.focus();
+        }
+      });
+    };
+
+    const handleQuickAdd = () => {
+      const trimmed = quickTitle.trim();
+      if (!trimmed) return;
+      const targetListId = view.type === "list" ? view.id : DEFAULT_LIST_ID;
+      const effectiveDueDate =
+        quickDueDate ?? (quickRecurrence ? todayISO() : undefined);
+      const createdId = addTask({
+        listId: targetListId,
+        title: trimmed,
+        myDay: quickMyDay,
+        importance: quickImportant ? "high" : "normal",
+        dueDate: effectiveDueDate,
+      });
+      if (createdId && (quickDueTime || quickReminderAt || quickRecurrence)) {
+        updateTask(createdId, {
+          dueTime: quickDueTime,
+          reminderAt: quickReminderAt,
+          recurrence: quickRecurrence,
+        });
+      }
+      setQuickTitle("");
+      setQuickDueTime(undefined);
+      setQuickReminderAt(undefined);
+      setQuickRecurrence(undefined);
+      if (!(view.type === "smart" && view.id === "planned")) {
+        setQuickDueDate(undefined);
+      }
+    };
+
+    if (view.type === "smart" && view.id === "completed") {
+      return null;
+    }
+
+    return (
+      <>
+        {open ? (
+          <View
+            style={[
+              styles.composerSheet,
+              {
+                backgroundColor: palette.card,
+                borderTopColor: palette.border,
+                paddingBottom: keyboardVisible
+                  ? 20
+                  : Math.max(insets.bottom, 18),
+              },
+            ]}
+          >
+            <View style={styles.composerInputRow}>
+              <View
+                style={[
+                  styles.emptyCircle,
+                  { borderColor: palette.textMuted },
+                ]}
+              />
+              <TextInput
+                ref={quickInputRef}
+                autoFocus
+                value={quickTitle}
+                onChangeText={setQuickTitle}
+                placeholder={t("task.addPlaceholder")}
+                placeholderTextColor={palette.textMuted}
+                returnKeyType="done"
+                submitBehavior="submit"
+                onSubmitEditing={handleQuickAdd}
+                style={[styles.composerInput, { color: palette.text }]}
+              />
+              {quickTitle.trim() ? (
+                <Pressable
+                  style={[styles.sendBtn, { backgroundColor: accentColor }]}
+                  onPress={handleQuickAdd}
+                  accessibilityLabel={t("task.submit")}
+                >
+                  <ArrowUp size={18} color="#ffffff" strokeWidth={2.5} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="always"
+              contentContainerStyle={styles.composerToolRow}
+            >
+              <Pressable
+                style={[
+                  styles.toolBtn,
+                  quickMyDay && {
+                    backgroundColor: palette.bgGrouped,
+                    paddingHorizontal: 10,
+                  },
+                ]}
+                onPress={() => setQuickMyDay((v) => !v)}
+                accessibilityLabel={t("task.addToMyDay")}
+              >
+                <Sun
+                  size={23}
+                  color={quickMyDay ? accentColor : palette.textSecondary}
+                />
+                {quickMyDay ? (
+                  <Text style={[styles.toolChipText, { color: accentColor }]}>
+                    {t("view.myday")}
+                  </Text>
+                ) : null}
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.toolBtn,
+                  Boolean(quickReminderAt) && {
+                    backgroundColor: palette.bgGrouped,
+                    paddingHorizontal: 10,
+                  },
+                ]}
+                onPress={() =>
+                  openQuickPicker(() => setQuickReminderPickerOpen(true))
+                }
+                accessibilityLabel={t("task.setReminderAria")}
+              >
+                <Bell
+                  size={22}
+                  color={quickReminderAt ? accentColor : palette.textSecondary}
+                />
+                {quickReminderAt ? (
+                  <>
+                    <Text style={[styles.toolChipText, { color: accentColor }]}>
+                      {formatTimestamp(quickReminderAt)}
+                    </Text>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setQuickReminderAt(undefined);
+                      }}
+                      hitSlop={6}
+                    >
+                      <X size={13} color={palette.textMuted} />
+                    </Pressable>
+                  </>
+                ) : null}
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.toolBtn,
+                  Boolean(quickDueDate) && {
+                    backgroundColor: palette.bgGrouped,
+                    paddingHorizontal: 10,
+                  },
+                ]}
+                onPress={() =>
+                  openQuickPicker(() => setQuickDuePickerOpen(true))
+                }
+                accessibilityLabel={t("task.setDueDateAria")}
+              >
+                <Calendar
+                  size={22}
+                  color={quickDueDate ? accentColor : palette.textSecondary}
+                />
+                {quickDueDate ? (
+                  <>
+                    <Text style={[styles.toolChipText, { color: accentColor }]}>
+                      {dueDateLabel(quickDueDate, locale)}
+                    </Text>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setQuickDueDate(undefined);
+                        setQuickDueTime(undefined);
+                      }}
+                      hitSlop={6}
+                    >
+                      <X size={13} color={palette.textMuted} />
+                    </Pressable>
+                  </>
+                ) : null}
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.toolBtn,
+                  Boolean(quickRecurrence) && {
+                    backgroundColor: palette.bgGrouped,
+                    paddingHorizontal: 10,
+                  },
+                ]}
+                onPress={() =>
+                  openQuickPicker(() => setQuickRepeatPickerOpen(true))
+                }
+                accessibilityLabel={t("task.setRepeatAria")}
+              >
+                <Repeat
+                  size={22}
+                  color={quickRecurrence ? accentColor : palette.textSecondary}
+                />
+                {quickRecurrence ? (
+                  <>
+                    <Text style={[styles.toolChipText, { color: accentColor }]}>
+                      {describeRecurrence(quickRecurrence, locale)}
+                    </Text>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setQuickRecurrence(undefined);
+                      }}
+                      hitSlop={6}
+                    >
+                      <X size={13} color={palette.textMuted} />
+                    </Pressable>
+                  </>
+                ) : null}
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.toolBtn,
+                  quickImportant && {
+                    backgroundColor: palette.bgGrouped,
+                    paddingHorizontal: 10,
+                  },
+                ]}
+                onPress={() => setQuickImportant((v) => !v)}
+                accessibilityLabel={t("task.markImportant")}
+              >
+                <Star
+                  size={22}
+                  color={quickImportant ? accentColor : palette.textSecondary}
+                  fill={quickImportant ? accentColor : "transparent"}
+                />
+                {quickImportant ? (
+                  <Text style={[styles.toolChipText, { color: accentColor }]}>
+                    {t("view.important")}
+                  </Text>
+                ) : null}
+              </Pressable>
+            </ScrollView>
+          </View>
+        ) : (
+          <View
+            style={[
+              styles.addBarWrap,
+              { paddingBottom: Math.max(insets.bottom, 12) },
+            ]}
+          >
+            <Pressable
+              style={[styles.addBar, { backgroundColor: addBarBg }]}
+              onPress={() => onOpenChange(true)}
+            >
+              <Plus size={22} color={headerFg} />
+              <Text style={[styles.addBarPlaceholder, { color: headerFg }]}>
+                {t("task.addPlaceholder")}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
+        <DatePickerSheet
+          visible={quickDuePickerOpen}
+          value={quickDueDate}
+          timeValue={quickDueTime}
+          weekStartsOn={weekStartsOn}
+          onClose={() =>
+            closeQuickPickerAndRefocus(() => setQuickDuePickerOpen(false))
+          }
+          onConfirm={(d, time) => {
+            setQuickDueDate(d);
+            setQuickDueTime(time);
+          }}
+        />
+        <ReminderPickerSheet
+          visible={quickReminderPickerOpen}
+          value={quickReminderAt}
+          weekStartsOn={weekStartsOn}
+          onClose={() =>
+            closeQuickPickerAndRefocus(() => setQuickReminderPickerOpen(false))
+          }
+          onConfirm={(ts) => {
+            setQuickReminderAt(ts);
+            if (ts && reminderEnabled) {
+              void ensureNotificationPermissionWithAlert(t).then((st) => {
+                if (st === "granted") {
+                  void syncNotificationsAndBadgeNow(
+                    useMobileStore.getState().db,
+                  );
+                }
+              });
+            }
+          }}
+        />
+        <RepeatPickerSheet
+          visible={quickRepeatPickerOpen}
+          value={quickRecurrence}
+          onClose={() =>
+            closeQuickPickerAndRefocus(() => setQuickRepeatPickerOpen(false))
+          }
+          onConfirm={(rule) => setQuickRecurrence(rule)}
+        />
+      </>
+    );
+  },
+);
+
+const styles = StyleSheet.create({
+  addBarWrap: {
+    paddingHorizontal: 10,
+    paddingTop: 6,
+  },
+  addBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  addBarPlaceholder: {
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  composerSheet: {
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 14,
+    paddingBottom: 20,
+    paddingHorizontal: 16,
+    gap: 14,
+  },
+  composerInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  emptyCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+  },
+  composerInput: {
+    flex: 1,
+    fontSize: 17,
+    paddingVertical: 4,
+  },
+  sendBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  composerToolRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    paddingTop: 2,
+    paddingBottom: 4,
+  },
+  toolBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 38,
+    paddingHorizontal: 6,
+    borderRadius: 9,
+  },
+  toolChipText: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+});

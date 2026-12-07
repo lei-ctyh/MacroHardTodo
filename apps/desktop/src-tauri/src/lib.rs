@@ -5,13 +5,14 @@ mod secret;
 mod storage;
 mod sync;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 static IS_ZH: AtomicBool = AtomicBool::new(false);
+static LAST_BADGE_COUNT: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) fn is_zh() -> bool {
     IS_ZH.load(Ordering::Relaxed)
@@ -160,10 +161,69 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
 }
 
 /// 任务栏叠加图标在 Windows 上以 16 逻辑像素绘制；按 DPI 缩放渲染成物理像素，
-/// 避免系统把 32x32 强行缩放导致边缘发虚。
+/// 避免系统把 32x32 强行缩放导致边缘发虚或不同分辨率下位置偏移。
 #[cfg(windows)]
 fn badge_overlay_size(scale_factor: f64) -> u32 {
     (16.0 * scale_factor).round().clamp(16.0, 64.0) as u32
+}
+
+#[cfg(windows)]
+fn system_small_icon_size_for_dpi(dpi: u32) -> Option<u32> {
+    const SM_CXSMICON: i32 = 49;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetSystemMetricsForDpi(n_index: i32, dpi: u32) -> i32;
+    }
+
+    let px = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, dpi.clamp(96, 384)) };
+    if px > 0 {
+        Some((px as u32).clamp(16, 64))
+    } else {
+        None
+    }
+}
+
+#[cfg(windows)]
+fn taskbar_dpi() -> Option<u32> {
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(lp_class_name: *const u16, lp_window_name: *const u16) -> isize;
+        fn GetDpiForWindow(hwnd: isize) -> u32;
+    }
+
+    let class_name: Vec<u16> = "Shell_TrayWnd\0".encode_utf16().collect();
+    let hwnd = unsafe { FindWindowW(class_name.as_ptr(), std::ptr::null()) };
+    if hwnd == 0 {
+        return None;
+    }
+    let dpi = unsafe { GetDpiForWindow(hwnd) };
+    if dpi >= 96 {
+        Some(dpi)
+    } else {
+        None
+    }
+}
+
+/// 根据当前窗口或任务栏所在屏幕的真实 DPI 计算 Windows 期望的 Overlay 图标像素尺寸。
+#[cfg(windows)]
+fn resolve_badge_overlay_size(window: &tauri::WebviewWindow, scale_override: Option<f64>) -> u32 {
+    if let Some(scale) = scale_override {
+        let dpi = (scale * 96.0).round().clamp(96.0, 384.0) as u32;
+        return system_small_icon_size_for_dpi(dpi).unwrap_or_else(|| badge_overlay_size(scale));
+    }
+    let visible = window.is_visible().unwrap_or(true);
+    let minimized = window.is_minimized().unwrap_or(false);
+    if !visible || minimized {
+        if let Some(dpi) = taskbar_dpi() {
+            if let Some(px) = system_small_icon_size_for_dpi(dpi) {
+                return px;
+            }
+        }
+    }
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let dpi = (scale * 96.0).round().clamp(96.0, 384.0) as u32;
+    system_small_icon_size_for_dpi(dpi).unwrap_or_else(|| badge_overlay_size(scale))
 }
 
 /// 读取系统自带的 Segoe UI 字体用于角标数字，避免点阵字形在高 DPI 下发糊。
@@ -187,7 +247,7 @@ fn badge_font() -> Option<&'static fontdue::Font> {
     .as_ref()
 }
 
-/// 使用系统字体将角标数字抗锯齿地合成到红色圆上。
+/// 使用系统字体将角标数字抗锯齿地合成到红色圆上（基于字形墨水包围盒精确居中）。
 #[cfg(windows)]
 fn draw_badge_text(rgba: &mut [u8], size: u32, label: &str, font: &fontdue::Font) {
     let chars: Vec<char> = label.chars().collect();
@@ -197,40 +257,54 @@ fn draw_badge_text(rgba: &mut [u8], size: u32, label: &str, font: &fontdue::Font
     let max_w = size as f32 * 0.72;
     let max_h = size as f32 * 0.52;
 
-    let measure = |px: f32| -> (f32, f32, i32, i32) {
-        let mut width = 0f32;
-        let mut top = 0i32;
-        let mut bottom = 0i32;
+    let measure = |px: f32| -> Option<(f32, f32, i32, i32)> {
+        let mut cursor_x = 0f32;
+        let mut min_x = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        let mut top = i32::MIN;
+        let mut bottom = i32::MAX;
         for ch in &chars {
             let metrics = font.metrics(*ch, px);
-            width += metrics.advance_width;
-            top = top.max(metrics.ymin + metrics.height as i32);
-            bottom = bottom.min(metrics.ymin);
+            if metrics.width > 0 && metrics.height > 0 {
+                let left = cursor_x + metrics.xmin as f32;
+                let right = left + metrics.width as f32;
+                min_x = min_x.min(left);
+                max_x = max_x.max(right);
+                top = top.max(metrics.ymin + metrics.height as i32);
+                bottom = bottom.min(metrics.ymin);
+            }
+            cursor_x += metrics.advance_width;
         }
-        (width, (top - bottom) as f32, top, bottom)
+        if !min_x.is_finite() || !max_x.is_finite() || top <= bottom {
+            return None;
+        }
+        Some((min_x, max_x, top, bottom))
     };
 
     let mut px = (size as f32 * 0.62).max(7.0);
-    let (mut width, mut height, _, _) = measure(px);
+    let Some((mut min_x, mut max_x, mut top, mut bottom)) = measure(px) else {
+        return;
+    };
+    let width = max_x - min_x;
     if width > max_w && width > 0.0 {
         px *= max_w / width;
-        let (w2, h2, _, _) = measure(px);
-        width = w2;
-        height = h2;
+        if let Some(m) = measure(px) {
+            (min_x, max_x, top, bottom) = m;
+        }
     }
+    let height = (top - bottom) as f32;
     if height > max_h && height > 0.0 {
         px *= max_h / height;
-        let (w3, h3, _, _) = measure(px);
-        width = w3;
-        height = h3;
+        if let Some(m) = measure(px) {
+            (min_x, max_x, top, bottom) = m;
+        }
     }
-    if width <= 0.0 || height <= 0.0 {
+    if max_x <= min_x || top <= bottom {
         return;
     }
 
-    let (_, _, top, bottom) = measure(px);
     let baseline = size as f32 / 2.0 + (top + bottom) as f32 / 2.0;
-    let mut pen_x = (size as f32 - width) / 2.0;
+    let mut pen_x = size as f32 / 2.0 - (min_x + max_x) / 2.0;
 
     for ch in &chars {
         let (metrics, bitmap) = font.rasterize(*ch, px);
@@ -386,24 +460,32 @@ fn render_badge_overlay(count: u32, size: u32) -> tauri::image::Image<'static> {
     tauri::image::Image::new_owned(rgba, size, size)
 }
 
+fn apply_window_badge(
+    window: &tauri::WebviewWindow,
+    count: u32,
+    #[allow(unused_variables)] scale_override: Option<f64>,
+) {
+    #[cfg(windows)]
+    {
+        let size = resolve_badge_overlay_size(window, scale_override);
+        let icon = if count > 0 {
+            Some(render_badge_overlay(count, size))
+        } else {
+            None
+        };
+        let _ = window.set_overlay_icon(icon);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window.set_badge_count(if count > 0 { Some(count as i64) } else { None });
+    }
+}
+
 #[tauri::command]
 fn set_app_badge(app: tauri::AppHandle, count: u32) {
+    LAST_BADGE_COUNT.store(count, Ordering::Relaxed);
     if let Some(window) = app.get_webview_window("main") {
-        #[cfg(windows)]
-        {
-            let scale = window.scale_factor().unwrap_or(1.0);
-            let size = badge_overlay_size(scale);
-            let icon = if count > 0 {
-                Some(render_badge_overlay(count, size))
-            } else {
-                None
-            };
-            let _ = window.set_overlay_icon(icon);
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = window.set_badge_count(if count > 0 { Some(count as i64) } else { None });
-        }
+        apply_window_badge(&window, count, None);
     }
     if let Some(tray) = app.tray_by_id("main-tray") {
         let tip = if count > 0 {
@@ -518,6 +600,11 @@ fn show_main(app: &tauri::AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+        // 从托盘恢复显示时 Windows 会重建任务栏按钮，需按当前屏幕 DPI 重新应用角标
+        let count = LAST_BADGE_COUNT.load(Ordering::Relaxed);
+        if count > 0 {
+            apply_window_badge(&w, count, None);
+        }
     }
 }
 
@@ -581,14 +668,24 @@ pub fn run() {
 
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::CloseRequested { api, .. } => {
                 // 仅在托盘可用时拦截关闭并隐藏到托盘，避免无托盘时窗口关闭后无法唤回。
                 if window.app_handle().tray_by_id("main-tray").is_some() {
                     api.prevent_close();
                     let _ = window.hide();
                 }
             }
+            tauri::WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                // 跨不同分辨率/缩放比显示器移动或修改显示缩放时，按新 DPI 重绘任务栏角标
+                let count = LAST_BADGE_COUNT.load(Ordering::Relaxed);
+                if count > 0 {
+                    if let Some(main_win) = window.app_handle().get_webview_window(window.label()) {
+                        apply_window_badge(&main_win, count, Some(*scale_factor));
+                    }
+                }
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             set_titlebar_theme,
@@ -629,5 +726,79 @@ pub fn run() {
     {
         logging::error(None, "rust.runtime", &format!("Fatal runtime error: {err}"));
         panic!("error while running MacroHard Todo: {err}");
+    }
+}
+
+#[cfg(all(test, windows))]
+mod badge_tests {
+    use super::*;
+
+    #[test]
+    fn badge_overlay_size_scales_with_dpi_and_clamps() {
+        assert_eq!(badge_overlay_size(0.75), 16);
+        assert_eq!(badge_overlay_size(1.0), 16);
+        assert_eq!(badge_overlay_size(1.25), 20);
+        assert_eq!(badge_overlay_size(1.5), 24);
+        assert_eq!(badge_overlay_size(1.75), 28);
+        assert_eq!(badge_overlay_size(2.0), 32);
+        assert_eq!(badge_overlay_size(5.0), 64);
+    }
+
+    #[test]
+    fn rendered_badge_is_centered_across_resolutions_and_counts() {
+        for size in [16u32, 20, 24, 28, 32] {
+            for count in [1u32, 2, 9, 42, 100] {
+                let img = render_badge_overlay(count, size);
+                assert_eq!(img.width(), size);
+                assert_eq!(img.height(), size);
+                let rgba = img.rgba();
+                let mut sum_x = 0f64;
+                let mut sum_y = 0f64;
+                let mut weight = 0f64;
+                let mut white_min_x = size as f64;
+                let mut white_max_x = 0f64;
+                let mut white_min_y = size as f64;
+                let mut white_max_y = 0f64;
+                let mut white_pixels = 0u32;
+
+                for y in 0..size {
+                    for x in 0..size {
+                        let idx = ((y * size + x) * 4) as usize;
+                        let a = rgba[idx + 3] as f64;
+                        if a > 0.0 {
+                            sum_x += (x as f64 + 0.5) * a;
+                            sum_y += (y as f64 + 0.5) * a;
+                            weight += a;
+                        }
+                        // 白色数字像素（G/B 通道显著高于红底 #D13438 的 0x34/0x38）
+                        if rgba[idx + 3] > 200 && rgba[idx + 1] > 120 && rgba[idx + 2] > 120 {
+                            white_pixels += 1;
+                            white_min_x = white_min_x.min(x as f64);
+                            white_max_x = white_max_x.max(x as f64 + 1.0);
+                            white_min_y = white_min_y.min(y as f64);
+                            white_max_y = white_max_y.max(y as f64 + 1.0);
+                        }
+                    }
+                }
+
+                assert!(weight > 0.0, "badge circle missing for size={size} count={count}");
+                assert!(white_pixels > 0, "badge digits missing for size={size} count={count}");
+
+                let center = size as f64 / 2.0;
+                let cx = sum_x / weight;
+                let cy = sum_y / weight;
+                assert!(
+                    (cx - center).abs() < 0.25 && (cy - center).abs() < 0.25,
+                    "circle center drifted for size={size} count={count}: ({cx}, {cy}) vs {center}"
+                );
+
+                let text_cx = (white_min_x + white_max_x) / 2.0;
+                let text_cy = (white_min_y + white_max_y) / 2.0;
+                assert!(
+                    (text_cx - center).abs() <= 1.25 && (text_cy - center).abs() <= 1.25,
+                    "digit ink box drifted for size={size} count={count}: ({text_cx}, {text_cy}) vs {center}"
+                );
+            }
+        }
     }
 }

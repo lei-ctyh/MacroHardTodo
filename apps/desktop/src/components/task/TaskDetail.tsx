@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../../adapter/api";
 import { useI18n } from "../../hooks/useI18n";
@@ -9,6 +24,7 @@ import {
   type Locale,
   type MessageKey,
   type RecurrenceRule,
+  type Step,
   type Task,
 } from "@macrohard-todo/core";
 import { smartTheme, themeAccent } from "../../theme/themes";
@@ -35,12 +51,15 @@ import {
   CalendarRangeIcon,
   CheckIcon,
   CheckSmallIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   ChevronsRightIcon,
   CircleIcon,
   ClockIcon,
   CloseIcon,
   CompletedIcon,
   ArrowRightIcon,
+  GripVerticalIcon,
   MoreVerticalIcon,
   PlusIcon,
   RepeatIcon,
@@ -120,6 +139,7 @@ export function TaskDetail() {
   const updateStep = useStore((s) => s.updateStep);
   const toggleStep = useStore((s) => s.toggleStep);
   const deleteStep = useStore((s) => s.deleteStep);
+  const reorderSteps = useStore((s) => s.reorderSteps);
   const addAttachment = useStore((s) => s.addAttachment);
   const removeAttachment = useStore((s) => s.removeAttachment);
   const ensureAttachment = useStore((s) => s.ensureAttachment);
@@ -141,6 +161,9 @@ export function TaskDetail() {
   const stepInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const stepMenuRef = useRef<HTMLDivElement>(null);
+  const stepSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+  );
 
   useEffect(() => {
     setMenu(null);
@@ -367,47 +390,50 @@ export function TaskDetail() {
           </div>
 
           <div className="steps-list">
-            {steps.map((step) => (
-              <div key={step.id} className="step-row">
-                <button
-                  className={`step-check ${step.completed ? "checked" : ""}`}
-                  onClick={() => toggleStep(task.id, step.id)}
-                  aria-label={step.completed ? t("task.uncompleteStep") : t("task.completeStep")}
-                >
-                  <CheckSmallIcon />
-                </button>
-                <div className="step-body">
-                  <input
-                    className={`step-input ${step.completed ? "done" : ""}`}
-                    value={step.title}
-                    onChange={(e) =>
-                      updateStep(task.id, step.id, { title: e.target.value })
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="step-more"
-                    aria-label={t("task.stepActions")}
-                    aria-haspopup="menu"
-                    aria-expanded={stepMenu?.stepId === step.id}
-                    onClick={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
+            <DndContext
+              sensors={stepSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={(event: DragEndEvent) => {
+                const { active, over } = event;
+                if (!over || active.id === over.id) return;
+                const oldIndex = steps.findIndex((s) => s.id === active.id);
+                const newIndex = steps.findIndex((s) => s.id === over.id);
+                if (oldIndex < 0 || newIndex < 0) return;
+                const nextIds = arrayMove(
+                  steps.map((s) => s.id),
+                  oldIndex,
+                  newIndex,
+                );
+                reorderSteps(task.id, nextIds);
+              }}
+            >
+              <SortableContext
+                items={steps.map((s) => s.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {steps.map((step) => (
+                  <SortableStepRow
+                    key={step.id}
+                    step={step}
+                    canReorder={steps.length > 1}
+                    menuOpen={stepMenu?.stepId === step.id}
+                    onToggle={() => toggleStep(task.id, step.id)}
+                    onRename={(title) => updateStep(task.id, step.id, { title })}
+                    onOpenMenu={(rect) =>
                       setStepMenu(
                         stepMenu?.stepId === step.id
                           ? null
                           : {
                               stepId: step.id,
                               x: Math.max(8, Math.min(rect.right - 204, window.innerWidth - 212)),
-                              y: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 156)),
+                              y: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 240)),
                             },
-                      );
-                    }}
-                  >
-                    <MoreVerticalIcon size={15} strokeWidth={1.6} />
-                  </button>
-                </div>
-              </div>
-            ))}
+                      )
+                    }
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
             {(() => {
               const addStepLabel = steps.length === 0 ? t("task.addStep") : t("task.nextStep");
               return (
@@ -915,8 +941,20 @@ export function TaskDetail() {
     </section>
     {(() => {
       if (!stepMenu) return null;
-      const targetStep = steps.find((s) => s.id === stepMenu.stepId);
-      if (!targetStep) return null;
+      const targetIndex = steps.findIndex((s) => s.id === stepMenu.stepId);
+      if (targetIndex < 0) return null;
+      const targetStep = steps[targetIndex];
+      const canMoveUp = targetIndex > 0;
+      const canMoveDown = targetIndex < steps.length - 1;
+      const moveStepBy = (delta: -1 | 1) => {
+        const nextIds = arrayMove(
+          steps.map((s) => s.id),
+          targetIndex,
+          targetIndex + delta,
+        );
+        reorderSteps(task.id, nextIds);
+        setStepMenu(null);
+      };
       return createPortal(
         <div
           ref={stepMenuRef}
@@ -943,6 +981,26 @@ export function TaskDetail() {
             )}
             <span>{targetStep.completed ? t("task.uncomplete") : t("task.complete")}</span>
           </button>
+          {steps.length > 1 ? (
+            <>
+              <button
+                role="menuitem"
+                disabled={!canMoveUp}
+                onClick={() => canMoveUp && moveStepBy(-1)}
+              >
+                <ChevronUpIcon size={18} strokeWidth={1.4} />
+                <span>{t("task.moveStepUp")}</span>
+              </button>
+              <button
+                role="menuitem"
+                disabled={!canMoveDown}
+                onClick={() => canMoveDown && moveStepBy(1)}
+              >
+                <ChevronDownIcon size={18} strokeWidth={1.4} />
+                <span>{t("task.moveStepDown")}</span>
+              </button>
+            </>
+          ) : null}
           <button
             role="menuitem"
             onClick={() => {
@@ -985,5 +1043,81 @@ export function TaskDetail() {
       />
     ) : null}
     </>
+  );
+}
+
+function SortableStepRow({
+  step,
+  canReorder,
+  menuOpen,
+  onToggle,
+  onRename,
+  onOpenMenu,
+}: {
+  step: Step;
+  canReorder: boolean;
+  menuOpen: boolean;
+  onToggle: () => void;
+  onRename: (title: string) => void;
+  onOpenMenu: (rect: DOMRect) => void;
+}) {
+  const { t } = useI18n();
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: step.id, disabled: !canReorder });
+
+  const style: CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`step-row ${isDragging ? "dragging" : ""}`}
+    >
+      <button
+        className={`step-check ${step.completed ? "checked" : ""}`}
+        onClick={onToggle}
+        aria-label={step.completed ? t("task.uncompleteStep") : t("task.completeStep")}
+      >
+        <CheckSmallIcon />
+      </button>
+      <div className="step-body">
+        <input
+          className={`step-input ${step.completed ? "done" : ""}`}
+          value={step.title}
+          onChange={(e) => onRename(e.target.value)}
+        />
+        {canReorder ? (
+          <button
+            type="button"
+            className="step-drag-handle"
+            aria-label={t("task.reorderStepAria")}
+            title={t("task.dragReorder")}
+            {...attributes}
+            {...listeners}
+          >
+            <GripVerticalIcon size={14} strokeWidth={1.6} />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="step-more"
+          aria-label={t("task.stepActions")}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={(e) => onOpenMenu(e.currentTarget.getBoundingClientRect())}
+        >
+          <MoreVerticalIcon size={15} strokeWidth={1.6} />
+        </button>
+      </div>
+    </div>
   );
 }

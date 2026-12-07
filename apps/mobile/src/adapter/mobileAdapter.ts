@@ -32,14 +32,18 @@ const ATTACHMENTS_DIR = `${ROOT_DIR}attachments/`;
 const WIDGET_SNAPSHOT_PATH = `${ROOT_DIR}widget-snapshot.json`;
 
 let kvCache: Record<string, string> | null = null;
+let dirsEnsured = false;
+let lastBackupDate: string | null = null;
 
 async function ensureDirs(): Promise<void> {
+  if (dirsEnsured) return;
   for (const dir of [ROOT_DIR, BACKUPS_DIR, ATTACHMENTS_DIR]) {
     const info = await FileSystem.getInfoAsync(dir);
     if (!info.exists) {
       await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
     }
   }
+  dirsEnsured = true;
 }
 
 async function readKvStore(): Promise<Record<string, string>> {
@@ -159,17 +163,25 @@ export const mobileAdapter: PlatformAdapter = {
 
   saveDb: async (db) => {
     await ensureDirs();
-    const backupTarget = `${BACKUPS_DIR}todo-${todayISO()}.json`;
-    const dbInfo = await FileSystem.getInfoAsync(DB_PATH);
-    const backupInfo = await FileSystem.getInfoAsync(backupTarget);
-    if (dbInfo.exists && !backupInfo.exists) {
-      await FileSystem.copyAsync({ from: DB_PATH, to: backupTarget }).catch(
-        (backupErr) => {
-          createLogger("mobile.storage").warn("Daily backup copy failed", {
-            error: formatLogError(backupErr),
-          });
-        },
-      );
+    const today = todayISO();
+    if (lastBackupDate !== today) {
+      const backupTarget = `${BACKUPS_DIR}todo-${today}.json`;
+      const [dbInfo, backupInfo] = await Promise.all([
+        FileSystem.getInfoAsync(DB_PATH),
+        FileSystem.getInfoAsync(backupTarget),
+      ]);
+      if (dbInfo.exists && !backupInfo.exists) {
+        await FileSystem.copyAsync({ from: DB_PATH, to: backupTarget }).catch(
+          (backupErr) => {
+            createLogger("mobile.storage").warn("Daily backup copy failed", {
+              error: formatLogError(backupErr),
+            });
+          },
+        );
+      }
+      if (dbInfo.exists || backupInfo.exists) {
+        lastBackupDate = today;
+      }
     }
     const tmpPath = `${DB_PATH}.tmp`;
     await FileSystem.writeAsStringAsync(tmpPath, JSON.stringify(db));

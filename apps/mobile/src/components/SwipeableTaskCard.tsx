@@ -1,4 +1,4 @@
-import { Fragment, useRef, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { RectButton } from "react-native-gesture-handler";
@@ -30,22 +30,24 @@ import { usePalette } from "../theme/colors";
 interface SwipeableTaskCardProps {
   task: Task;
   accentColor: string;
+  today?: string;
   listName?: string;
   showListName?: boolean;
   showMyDay?: boolean;
   includeDueToday?: boolean;
-  onPress: () => void;
-  onLongPress?: () => void;
-  onToggleComplete: () => void;
-  onToggleStar: () => void;
-  onToggleMyDay: () => void;
-  onMoveToList: () => void;
-  onDelete: () => void;
+  onPress: (task: Task) => void;
+  onLongPress?: (task: Task) => void;
+  onToggleComplete: (taskId: string) => void;
+  onToggleStar: (taskId: string) => void;
+  onToggleMyDay: (task: Task) => void;
+  onMoveToList: (task: Task) => void;
+  onDelete: (task: Task) => void;
 }
 
-export function SwipeableTaskCard({
+export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   task,
   accentColor,
+  today: todayProp,
   listName,
   showListName,
   showMyDay = true,
@@ -61,24 +63,134 @@ export function SwipeableTaskCard({
   const palette = usePalette();
   const { locale, t } = useI18n();
   const swipeRef = useRef<SwipeableMethods | null>(null);
-  const today = todayISO();
-  const activeSteps = task.steps.filter((s) => !s.deletedAt);
-  const doneSteps = activeSteps.filter((s) => s.completed).length;
-  const activeAttachments = (task.attachments ?? []).filter(
-    (a) => !a.deletedAt,
+  const today = todayProp ?? todayISO();
+
+  const { activeStepsCount, doneStepsCount } = useMemo(() => {
+    let active = 0;
+    let done = 0;
+    for (const s of task.steps) {
+      if (s.deletedAt) continue;
+      active++;
+      if (s.completed) done++;
+    }
+    return { activeStepsCount: active, doneStepsCount: done };
+  }, [task.steps]);
+
+  const hasAttachments = useMemo(
+    () => (task.attachments ?? []).some((a) => !a.deletedAt),
+    [task.attachments],
   );
-  const dueText = dueDateLabel(task.dueDate, locale);
-  const pastDue = isOverdue(task.dueDate, task.dueTime);
+  const dueText = useMemo(
+    () => dueDateLabel(task.dueDate, locale),
+    [task.dueDate, locale],
+  );
+  const pastDue = useMemo(
+    () => isOverdue(task.dueDate, task.dueTime),
+    [task.dueDate, task.dueTime],
+  );
   const overdue = !task.completed && pastDue;
   const recurringOverdue = overdue && Boolean(task.recurrence);
   const manuallyInMyDay = task.myDay === today;
   const inMyDay = isTaskInMyDay(task, today, includeDueToday);
 
-  const closeAnd = (fn: () => void) => () => {
+  const handlePress = useCallback(() => onPress(task), [onPress, task]);
+  const handleLongPress = useMemo(
+    () =>
+      onLongPress
+        ? () => {
+            void Haptics.impactAsync(
+              Haptics.ImpactFeedbackStyle.Medium,
+            ).catch(() => {});
+            onLongPress(task);
+          }
+        : undefined,
+    [onLongPress, task],
+  );
+  const handleToggleComplete = useCallback(
+    () => onToggleComplete(task.id),
+    [onToggleComplete, task.id],
+  );
+  const handleToggleStar = useCallback(
+    () => onToggleStar(task.id),
+    [onToggleStar, task.id],
+  );
+
+  const handleSwipeMyDay = useCallback(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     swipeRef.current?.close();
-    fn();
-  };
+    onToggleMyDay(task);
+  }, [onToggleMyDay, task]);
+
+  const handleSwipeMove = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    swipeRef.current?.close();
+    onMoveToList(task);
+  }, [onMoveToList, task]);
+
+  const handleSwipeDelete = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    swipeRef.current?.close();
+    onDelete(task);
+  }, [onDelete, task]);
+
+  const renderLeftActions = useCallback(
+    () => (
+      <View style={styles.leftActions}>
+        <RectButton
+          style={[
+            styles.actionBox,
+            { backgroundColor: palette.swipeMyDay },
+          ]}
+          onPress={handleSwipeMyDay}
+          accessibilityLabel={
+            manuallyInMyDay ? t("task.removeFromMyDayShort") : t("task.addToMyDay")
+          }
+        >
+          <Sun size={20} color="#ffffff" />
+          <Text style={styles.actionLabel}>
+            {manuallyInMyDay ? t("task.swipeRemove") : t("view.myday")}
+          </Text>
+        </RectButton>
+        <RectButton
+          style={[
+            styles.actionBox,
+            { backgroundColor: palette.swipeMove },
+          ]}
+          onPress={handleSwipeMove}
+          accessibilityLabel={t("list.moveToList")}
+        >
+          <FolderInput size={20} color="#ffffff" />
+          <Text style={styles.actionLabel}>{t("task.swipeMove")}</Text>
+        </RectButton>
+      </View>
+    ),
+    [
+      palette.swipeMyDay,
+      palette.swipeMove,
+      manuallyInMyDay,
+      handleSwipeMyDay,
+      handleSwipeMove,
+      t,
+    ],
+  );
+
+  const renderRightActions = useCallback(
+    () => (
+      <RectButton
+        style={[
+          styles.actionBox,
+          styles.rightAction,
+          { backgroundColor: palette.swipeDelete },
+        ]}
+        onPress={handleSwipeDelete}
+        accessibilityLabel={t("task.delete")}
+      >
+        <Trash2 size={20} color="#ffffff" />
+        <Text style={styles.actionLabel}>{t("common.delete")}</Text>
+      </RectButton>
+    ),
+    [palette.swipeDelete, handleSwipeDelete, t],
+  );
 
   const metaItems: { key: string; node: ReactNode }[] = [];
 
@@ -107,16 +219,16 @@ export function SwipeableTaskCard({
     });
   }
 
-  if (activeSteps.length > 0) {
+  if (activeStepsCount > 0) {
     metaItems.push({
       key: "steps",
       node: (
         <View style={styles.metaChip}>
-          {doneSteps === activeSteps.length ? (
+          {doneStepsCount === activeStepsCount ? (
             <Check size={12} color={palette.textSecondary} strokeWidth={2.5} />
           ) : null}
           <Text style={[styles.metaText, { color: palette.textSecondary }]}>
-            {doneSteps}/{activeSteps.length}
+            {doneStepsCount}/{activeStepsCount}
           </Text>
         </View>
       ),
@@ -144,7 +256,7 @@ export function SwipeableTaskCard({
     });
   }
 
-  if (activeAttachments.length > 0) {
+  if (hasAttachments) {
     metaItems.push({
       key: "attachments",
       node: <Paperclip size={12} color={palette.textSecondary} />,
@@ -167,50 +279,8 @@ export function SwipeableTaskCard({
         friction={2}
         leftThreshold={40}
         rightThreshold={40}
-        renderLeftActions={() => (
-          <View style={styles.leftActions}>
-            <RectButton
-              style={[
-                styles.actionBox,
-                { backgroundColor: palette.swipeMyDay },
-              ]}
-              onPress={closeAnd(onToggleMyDay)}
-              accessibilityLabel={
-                manuallyInMyDay ? t("task.removeFromMyDayShort") : t("task.addToMyDay")
-              }
-            >
-              <Sun size={20} color="#ffffff" />
-              <Text style={styles.actionLabel}>
-                {manuallyInMyDay ? t("task.swipeRemove") : t("view.myday")}
-              </Text>
-            </RectButton>
-            <RectButton
-              style={[
-                styles.actionBox,
-                { backgroundColor: palette.swipeMove },
-              ]}
-              onPress={closeAnd(onMoveToList)}
-              accessibilityLabel={t("list.moveToList")}
-            >
-              <FolderInput size={20} color="#ffffff" />
-              <Text style={styles.actionLabel}>{t("task.swipeMove")}</Text>
-            </RectButton>
-          </View>
-        )}
-        renderRightActions={() => (
-          <RectButton
-            style={[
-              styles.actionBox,
-              styles.rightAction,
-              { backgroundColor: palette.swipeDelete },
-            ]}
-            onPress={closeAnd(onDelete)}
-            accessibilityLabel={t("task.delete")}
-          >
-            <Trash2 size={20} color="#ffffff" />
-            <Text style={styles.actionLabel}>{t("common.delete")}</Text>
-          </RectButton>
-        )}
+        renderLeftActions={renderLeftActions}
+        renderRightActions={renderRightActions}
       >
         <Pressable
           style={[
@@ -221,17 +291,8 @@ export function SwipeableTaskCard({
               borderBottomColor: palette.dark ? "#8b6d1f" : "#d99a1e",
             },
           ]}
-          onPress={onPress}
-          onLongPress={
-            onLongPress
-              ? () => {
-                  void Haptics.impactAsync(
-                    Haptics.ImpactFeedbackStyle.Medium,
-                  ).catch(() => {});
-                  onLongPress();
-                }
-              : undefined
-          }
+          onPress={handlePress}
+          onLongPress={handleLongPress}
           delayLongPress={320}
         >
           <Pressable
@@ -242,7 +303,7 @@ export function SwipeableTaskCard({
                 backgroundColor: task.completed ? accentColor : "transparent",
               },
             ]}
-            onPress={onToggleComplete}
+            onPress={handleToggleComplete}
             hitSlop={10}
             accessibilityLabel={
               task.completed ? t("task.uncomplete") : t("task.complete")
@@ -288,7 +349,7 @@ export function SwipeableTaskCard({
           </View>
 
           <Pressable
-            onPress={onToggleStar}
+            onPress={handleToggleStar}
             hitSlop={10}
             accessibilityLabel={
               task.importance === "high"
@@ -306,7 +367,7 @@ export function SwipeableTaskCard({
       </ReanimatedSwipeable>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrapper: {

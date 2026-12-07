@@ -1,5 +1,7 @@
 import {
+  memo,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -47,10 +49,19 @@ export function DraggableTaskList({
   const [draggingTask, setDraggingTask] = useState<Task | null>(null);
 
   const layoutsRef = useRef<RowLayout[]>([]);
+  const layoutRafRef = useRef<number | null>(null);
   const layouts = useSharedValue<RowLayout[]>([]);
   const activeIdx = useSharedValue(-1);
   const hoverIdx = useSharedValue(-1);
   const dragY = useSharedValue(0);
+
+  useEffect(() => {
+    return () => {
+      if (layoutRafRef.current !== null) {
+        cancelAnimationFrame(layoutRafRef.current);
+      }
+    };
+  }, []);
 
   // React 提交新顺序后的同一帧重置共享值，零回弹闪烁
   useLayoutEffect(() => {
@@ -69,14 +80,18 @@ export function DraggableTaskList({
     }
   }, [tasks.length, layouts]);
 
+  // 合并同一帧内多行 onLayout 更新，避免挂载时 O(N²) 拷贝和重复桥接 UI 线程
   const handleRowLayout = useCallback(
     (index: number, y: number, height: number) => {
       const prev = layoutsRef.current[index];
       if (prev && prev.y === y && prev.height === height) return;
-      const next = [...layoutsRef.current];
-      next[index] = { y, height };
-      layoutsRef.current = next;
-      layouts.value = next;
+      layoutsRef.current[index] = { y, height };
+      if (layoutRafRef.current === null) {
+        layoutRafRef.current = requestAnimationFrame(() => {
+          layoutRafRef.current = null;
+          layouts.value = layoutsRef.current.slice();
+        });
+      }
     },
     [layouts],
   );
@@ -247,7 +262,7 @@ interface DraggableTaskRowProps {
   children: ReactNode;
 }
 
-function DraggableTaskRow({
+const DraggableTaskRow = memo(function DraggableTaskRow({
   index,
   count,
   layouts,
@@ -352,7 +367,7 @@ function DraggableTaskRow({
       </Animated.View>
     </GestureDetector>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

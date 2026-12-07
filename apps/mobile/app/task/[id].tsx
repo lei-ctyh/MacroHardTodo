@@ -18,7 +18,6 @@ import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  ArrowUpRight,
   Bell,
   Calendar,
   Camera,
@@ -57,6 +56,7 @@ import {
 } from "../../src/adapter/mobileAdapter";
 import { ActionSheet } from "../../src/components/ActionSheet";
 import { DatePickerSheet } from "../../src/components/DatePickerSheet";
+import { DraggableStepList } from "../../src/components/DraggableStepList";
 import { MoveToListSheet } from "../../src/components/MoveToListSheet";
 import { NotesSheetModal } from "../../src/components/NotesSheetModal";
 import { ReminderPickerSheet } from "../../src/components/ReminderPickerSheet";
@@ -91,11 +91,13 @@ export default function TaskDetailScreen() {
   const addStep = useMobileStore((s) => s.addStep);
   const toggleStep = useMobileStore((s) => s.toggleStep);
   const deleteStep = useMobileStore((s) => s.deleteStep);
+  const reorderSteps = useMobileStore((s) => s.reorderSteps);
   const addAttachment = useMobileStore((s) => s.addAttachment);
   const removeAttachment = useMobileStore((s) => s.removeAttachment);
   const ensureAttachment = useMobileStore((s) => s.ensureAttachment);
 
   const [stepDraft, setStepDraft] = useState("");
+  const [isDraggingStep, setIsDraggingStep] = useState(false);
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
   const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
   const [repeatSheetOpen, setRepeatSheetOpen] = useState(false);
@@ -359,6 +361,7 @@ export default function TaskDetailScreen() {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        scrollEnabled={!isDraggingStep}
         keyboardShouldPersistTaps="handled"
       >
         {/* 标题行 */}
@@ -403,52 +406,17 @@ export default function TaskDetailScreen() {
           </Pressable>
         </View>
 
-        {/* 步骤列表（支持勾选、提升为任务、删除） */}
-        {activeSteps.map((step) => (
-          <View
-            key={step.id}
-            style={[styles.stepRow, { borderBottomColor: palette.border }]}
-          >
-            <Pressable
-              style={[
-                styles.stepCheck,
-                {
-                  borderColor: step.completed ? palette.accent : palette.textMuted,
-                  backgroundColor: step.completed ? palette.accent : "transparent",
-                },
-              ]}
-              onPress={() => toggleStep(task.id, step.id)}
-              hitSlop={8}
-            >
-              {step.completed ? (
-                <Check size={12} color="#ffffff" strokeWidth={3} />
-              ) : null}
-            </Pressable>
-            <Text
-              style={[
-                styles.stepTitle,
-                { color: step.completed ? palette.textMuted : palette.text },
-                step.completed && styles.titleDone,
-              ]}
-            >
-              {step.title}
-            </Text>
-            <Pressable
-              onPress={() => handlePromoteStep(step.id, step.title)}
-              hitSlop={8}
-              accessibilityLabel={t("task.promoteStep")}
-            >
-              <ArrowUpRight size={16} color={palette.textMuted} />
-            </Pressable>
-            <Pressable
-              onPress={() => deleteStep(task.id, step.id)}
-              hitSlop={8}
-              accessibilityLabel={t("task.deleteStep")}
-            >
-              <X size={16} color={palette.textMuted} />
-            </Pressable>
-          </View>
-        ))}
+        {/* 步骤列表（支持勾选、拖拽调序、提升为任务、删除） */}
+        {activeSteps.length > 0 ? (
+          <DraggableStepList
+            steps={activeSteps}
+            onToggle={(stepId) => toggleStep(task.id, stepId)}
+            onPromote={handlePromoteStep}
+            onDelete={(stepId) => deleteStep(task.id, stepId)}
+            onDragStateChange={setIsDraggingStep}
+            onReorder={(nextIds) => reorderSteps(task.id, nextIds)}
+          />
+        ) : null}
 
         {/* 添加步骤 */}
         <View style={[styles.attrRow, { borderBottomColor: palette.border }]}>

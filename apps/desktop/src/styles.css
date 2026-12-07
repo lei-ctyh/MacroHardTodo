@@ -2771,6 +2771,48 @@ button.detail-row:hover {
   align-items: center;
   gap: 15px;
   padding: 0 6px 0 7px;
+  border-radius: 4px;
+  background: transparent;
+}
+.step-row.dragging {
+  position: relative;
+  z-index: 4;
+  background: var(--bg-main);
+  box-shadow: var(--shadow);
+  opacity: 0.92;
+}
+.step-drag-handle {
+  width: 24px;
+  height: 26px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  flex: 0 0 auto;
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.step-row:hover .step-drag-handle,
+.step-row:focus-within .step-drag-handle,
+.step-row.dragging .step-drag-handle {
+  opacity: 1;
+}
+.step-drag-handle:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.step-drag-handle:active {
+  cursor: grabbing;
+}
+.menu.step-menu button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.menu.step-menu button:disabled:hover {
+  background: transparent;
 }
 .step-body {
   flex: 1;
