@@ -7,6 +7,7 @@ import {
   type ComponentProps,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -35,7 +36,8 @@ import { useStore } from "../../store/useStore";
 import {
   DEFAULT_LIST_ID,
   DEFAULT_TIMEBLOCK_MINUTES,
-  THEME_COLORS,
+  MAX_DETAIL_PANEL_WIDTH,
+  MIN_DETAIL_PANEL_WIDTH,
   activeLists,
   activeTasks,
   addDaysISO,
@@ -52,6 +54,7 @@ import {
   getTaskSpanDays,
   hasTaskTimeblock,
   isEventTask,
+  isLightThemeColor,
   isSpanTask,
   isoToDate,
   listAccentColor,
@@ -106,6 +109,10 @@ import { DateTimePicker } from "../ui/DateTimePicker";
 import { SuggestionPanel } from "./SuggestionPanel";
 import { ViewMenu } from "./ViewMenu";
 import {
+  ThemeCustomizeDialog,
+  type ThemeCustomizeTab,
+} from "../dialogs/ThemeCustomizeDialog";
+import {
   AllIcon,
   CalendarDaysIcon,
   CalendarIcon,
@@ -135,9 +142,15 @@ const SMART_TITLE_ICONS = {
 export function MainPane({
   onOpenSidebar,
   narrow,
+  rightPanelWidth,
+  onStartRightPanelResize,
+  onResetRightPanelWidth,
 }: {
   onOpenSidebar?: () => void;
   narrow?: boolean;
+  rightPanelWidth?: number;
+  onStartRightPanelResize?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onResetRightPanelWidth?: () => void;
 }) {
   const { locale, t } = useI18n();
   const db = useStore((s) => s.db);
@@ -166,6 +179,8 @@ export function MainPane({
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [skipSuggestAnim, setSkipSuggestAnim] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [themeDialogTab, setThemeDialogTab] =
+    useState<ThemeCustomizeTab | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [calendarDate, setCalendarDate] = useState(() => todayISO());
@@ -558,9 +573,7 @@ export function MainPane({
   const themeKey = JSON.stringify(theme ?? null);
   const hasBanner = Boolean(theme?.preset || theme?.image || theme?.color);
   const themePhoto = Boolean(theme?.preset || theme?.image);
-  const themeColorLight = theme?.color
-    ? (THEME_COLORS.find((c) => c.value === theme.color)?.light ?? false)
-    : false;
+  const themeColorLight = isLightThemeColor(theme?.color);
   const artLight = Boolean(
     theme?.preset && presetTone(theme.preset) === "light",
   );
@@ -630,6 +643,7 @@ export function MainPane({
       (isMyDay || isTomorrow) && !narrow && !weekPlannerOpenRef.current,
     );
     setMenuOpen(false);
+    setThemeDialogTab(null);
     setRenaming(false);
     setTaskMenu(null);
     setDatePickerTarget(null);
@@ -789,6 +803,10 @@ export function MainPane({
             onSort={(key) => {
               setSort(viewKey(view), key);
               setMenuOpen(false);
+            }}
+            onOpenCustomize={(tab = "color") => {
+              setMenuOpen(false);
+              setThemeDialogTab(tab);
             }}
             onRename={() => {
               startRename();
@@ -1425,17 +1443,42 @@ export function MainPane({
     )}
 
     {suggestVisible ? (
-      <SuggestionPanel
-        target={isTomorrow ? "tomorrow" : "myday"}
-        noAnim={skipSuggestAnim}
-        onClose={() => {
-          setSkipSuggestAnim(false);
-          setSuggestOpen(false);
-        }}
-        onOpenTask={(id) => {
-          setSkipSuggestAnim(true);
-          selectTask(id);
-        }}
+      <>
+        {!narrow && onStartRightPanelResize ? (
+          <div
+            className="panel-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-valuemin={MIN_DETAIL_PANEL_WIDTH}
+            aria-valuemax={MAX_DETAIL_PANEL_WIDTH}
+            aria-valuenow={Math.round(rightPanelWidth ?? 375)}
+            title={t("desktop.rightPanelResizeTitle")}
+            onPointerDown={onStartRightPanelResize}
+            onDoubleClick={onResetRightPanelWidth}
+          />
+        ) : null}
+        <SuggestionPanel
+          target={isTomorrow ? "tomorrow" : "myday"}
+          noAnim={skipSuggestAnim}
+          onClose={() => {
+            setSkipSuggestAnim(false);
+            setSuggestOpen(false);
+          }}
+          onOpenTask={(id) => {
+            setSkipSuggestAnim(true);
+            selectTask(id);
+          }}
+        />
+      </>
+    ) : null}
+
+    {themeDialogTab ? (
+      <ThemeCustomizeDialog
+        view={view}
+        list={listForTheme}
+        bgUrl={bgUrl}
+        initialTab={themeDialogTab}
+        onClose={() => setThemeDialogTab(null)}
       />
     ) : null}
 

@@ -36,7 +36,6 @@ import {
 } from "lucide-react-native";
 import {
   DEFAULT_LIST_ID,
-  THEME_COLORS,
   UNGROUPED_SECTION_KEY,
   activeGroups,
   activeLists,
@@ -52,6 +51,7 @@ import {
   getChineseDaySubLabel,
   isoToDate,
   isEventTask,
+  isLightThemeColor,
   listById,
   moveSidebarItem,
   sidebarItems,
@@ -554,10 +554,9 @@ export default function TaskListScreen() {
     }
     const stops = parseGradientStops(theme?.color);
     if (stops) {
-      const matched = THEME_COLORS.find((c) => c.value === theme?.color);
       return {
         colors: stops,
-        light: Boolean(matched?.light),
+        light: isLightThemeColor(theme?.color),
         darkFlat: false,
         accent: themeAccent(theme)?.base ?? palette.accent,
       };

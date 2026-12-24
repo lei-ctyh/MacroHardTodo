@@ -646,6 +646,7 @@ export const zhCN = {
 
   // Misc Desktop
   "desktop.sidebarResizeTitle": "拖动调整侧栏宽度，双击恢复默认",
+  "desktop.rightPanelResizeTitle": "拖动调整面板宽度，双击恢复默认",
   "desktop.sidebarCollapse": "收起侧栏",
   "desktop.sidebarExpand": "展开侧栏",
   "desktop.sidebarToggleShortcut": "切换侧栏 (Ctrl+B)",
@@ -747,6 +748,14 @@ export const zhCN = {
   "theme.gradientAria": "渐变主题 {name}",
   "theme.deleteBackground": "删除背景",
   "theme.uploadBackground": "上传背景图片",
+  "theme.customizeTitle": "自定义主题",
+  "theme.customizeTileTitle": "自定义主题颜色或背景图片",
+  "theme.pickImage": "选择本地图片",
+  "theme.replaceImage": "更换图片",
+  "theme.customColor": "自定义颜色",
+  "theme.customColorTitle": "自定义主题颜色 (RGB / Hex)",
+  "theme.customColorApply": "应用",
+  "theme.customColorInvalid": "请输入有效的十六进制颜色（如 #2564cf）",
 
   "date.hourAria": "小时",
   "date.minuteAria": "分钟",

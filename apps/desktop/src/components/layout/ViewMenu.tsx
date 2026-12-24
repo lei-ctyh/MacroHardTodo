@@ -11,14 +11,13 @@ import {
   useHover,
   useInteractions,
 } from "@floating-ui/react";
-import { open } from "@tauri-apps/plugin-dialog";
-import { api } from "../../adapter/api";
 import {
   DEFAULT_LIST_ID,
-  LIST_ACCENT_COLORS,
   THEME_COLORS,
   displayListName,
   getSortOptions,
+  isCustomThemeColor,
+  normalizeHexColor,
   themeColorName,
   themePresetName,
   type ListTheme,
@@ -35,6 +34,7 @@ import {
 } from "../../theme/themes";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
+import type { ThemeCustomizeTab } from "../dialogs/ThemeCustomizeDialog";
 import {
   CalendarIcon,
   CalendarPlusIcon,
@@ -66,6 +66,7 @@ export function ViewMenu({
   fixed = false,
   bgUrl,
   onSort,
+  onOpenCustomize,
   onRename,
   onDelete,
   onClose,
@@ -77,6 +78,7 @@ export function ViewMenu({
   fixed?: boolean;
   bgUrl?: string;
   onSort: (sort: SortKey) => void;
+  onOpenCustomize: (tab?: ThemeCustomizeTab) => void;
   onRename: () => void;
   onDelete: () => void;
   onClose: () => void;
@@ -86,8 +88,6 @@ export function ViewMenu({
   const setListTheme = useStore((s) => s.setListTheme);
   const setShared = useStore((s) => s.setShared);
   const [sortOpen, setSortOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const {
     refs: submenuRefs,
@@ -118,6 +118,9 @@ export function ViewMenu({
   const fixedIcon =
     view.type === "smart" || (isList && list?.id === DEFAULT_LIST_ID);
   const theme = isList ? list?.theme : smartTheme(db, view.id);
+  const activeCustomHex = isCustomThemeColor(theme?.color)
+    ? normalizeHexColor(theme?.color?.match(/#[0-9a-fA-F]{6}/)?.[0] ?? "")
+    : undefined;
 
   const applyTheme = (next: ListTheme | undefined) => {
     const normalized =
@@ -134,43 +137,6 @@ export function ViewMenu({
     if (isList && list) setListTheme(list.id, cleaned);
     else if (view.type === "smart") {
       setShared(smartThemeKey(view.id), cleaned ?? null);
-    }
-  };
-
-  const pickImage = async () => {
-    setUploadError(null);
-    setUploading(true);
-    try {
-      const path = await open({
-        multiple: false,
-        directory: false,
-        filters: [
-          {
-            name: t("theme.imageFilter"),
-            extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"],
-          },
-        ],
-      });
-      if (typeof path !== "string") return;
-      const info = await api.attachmentAdd(path);
-      applyTheme({
-        ...theme,
-        preset: undefined,
-        color: undefined,
-        image: {
-          relPath: info.relPath,
-          mime: info.mime,
-          name: info.name,
-          size: info.size,
-        },
-      });
-      if (info.size > 12 * 1024 * 1024) {
-        setUploadError(t("theme.largeImageWarn"));
-      }
-    } catch (err) {
-      setUploadError(String(err));
-    } finally {
-      setUploading(false);
     }
   };
 
@@ -205,6 +171,7 @@ export function ViewMenu({
       <div className="menu main-menu-panel">
         <button
           ref={submenuRefs.setReference}
+          type="button"
           role="menuitem"
           aria-haspopup="menu"
           aria-expanded={sortOpen}
@@ -216,57 +183,7 @@ export function ViewMenu({
           </span>
         </button>
 
-        {isList ? (
-          <>
-            <div className="sep" />
-            <div className="menu-accent-section">
-              <div className="menu-section-title">{t("theme.listAccent")}</div>
-              <div className="menu-accent-hint">{t("theme.listAccentHint")}</div>
-              <div
-                className="menu-accent-grid"
-                role="radiogroup"
-                aria-label={t("theme.listAccent")}
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={!theme?.accent}
-                  title={t("theme.listAccentAutoTitle")}
-                  className={`menu-accent-tile none ${
-                    !theme?.accent ? "active" : ""
-                  }`}
-                  onClick={() => applyTheme({ ...theme, accent: undefined })}
-                >
-                  {t("theme.listAccentAuto")}
-                </button>
-                {LIST_ACCENT_COLORS.map((opt) => {
-                  const active =
-                    theme?.accent?.toLowerCase() === opt.hex.toLowerCase();
-                  const label = t(opt.labelKey);
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      aria-label={label}
-                      title={label}
-                      className={`menu-accent-tile ${active ? "active" : ""}`}
-                      style={{ backgroundColor: opt.hex }}
-                      onClick={() =>
-                        applyTheme({
-                          ...theme,
-                          accent: active ? undefined : opt.hex,
-                        })
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            <div className="sep" />
-          </>
-        ) : null}
+        <div className="sep" />
 
         <div className="menu-theme-section">
           <div className="menu-section-title">{t("theme.mode")}</div>
@@ -335,6 +252,35 @@ export function ViewMenu({
                 />
               );
             })}
+            {activeCustomHex ? (
+              <div className="theme-tile-wrap">
+                <button
+                  type="button"
+                  className="theme-tile active"
+                  style={{ background: activeCustomHex }}
+                  title={`${t("theme.customColor")} ${activeCustomHex.toUpperCase()}`}
+                  aria-label={t("theme.customColor")}
+                  onClick={() => onOpenCustomize("color")}
+                />
+                <button
+                  type="button"
+                  className="theme-tile-delete"
+                  title={t("theme.deleteBackground")}
+                  aria-label={t("theme.deleteBackground")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    applyTheme({
+                      ...theme,
+                      preset: undefined,
+                      image: undefined,
+                      color: undefined,
+                    });
+                  }}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+            ) : null}
             {theme?.image ? (
               <div className="theme-tile-wrap">
                 <button
@@ -347,7 +293,7 @@ export function ViewMenu({
                   }}
                   title={theme.image.name}
                   aria-label={theme.image.name}
-                  onClick={() => applyTheme(theme)}
+                  onClick={() => onOpenCustomize("image")}
                 />
                 <button
                   type="button"
@@ -371,26 +317,23 @@ export function ViewMenu({
             <button
               type="button"
               className="theme-tile add"
-              title={t("theme.uploadBackground")}
-              aria-label={t("theme.uploadBackground")}
-              disabled={uploading}
-              onClick={pickImage}
+              title={t("theme.customizeTileTitle")}
+              aria-label={t("theme.customizeTitle")}
+              onClick={() => onOpenCustomize("color")}
             >
-              {uploading ? <span className="spinner" /> : <PlusIcon />}
+              <PlusIcon />
             </button>
           </div>
-          {uploadError ? (
-            <div className="menu-theme-error">{uploadError}</div>
-          ) : null}
         </div>
 
         {showListActions ? (
           <>
             <div className="sep" />
-            <button role="menuitem" onClick={onRename}>
+            <button type="button" role="menuitem" onClick={onRename}>
               <EditIcon /> {t("common.rename")}
             </button>
             <button
+              type="button"
               role="menuitem"
               className="danger"
               disabled={!canDelete}
@@ -418,6 +361,7 @@ export function ViewMenu({
               return (
                 <button
                   key={option.key}
+                  type="button"
                   role="menuitemradio"
                   aria-checked={active}
                   className={active ? "active" : ""}

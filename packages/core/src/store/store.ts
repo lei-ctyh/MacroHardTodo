@@ -15,8 +15,10 @@ import {
 } from "../domain/search";
 import {
   DEFAULT_LIST_ID,
+  DEFAULT_DETAIL_PANEL_WIDTH,
   DEFAULT_SETTINGS,
   SHARED_PROFILE_KEY,
+  clampDetailPanelWidth,
   activeGroups,
   activeLists,
   activeTasks,
@@ -254,6 +256,11 @@ export function normalizeDb(raw: Partial<DB>): DB {
       typeof raw.settings?.sidebarCollapsed === "boolean"
         ? raw.settings.sidebarCollapsed
         : DEFAULT_SETTINGS.sidebarCollapsed,
+    detailPanelWidth:
+      typeof raw.settings?.detailPanelWidth === "number" &&
+      Number.isFinite(raw.settings.detailPanelWidth)
+        ? clampDetailPanelWidth(raw.settings.detailPanelWidth)
+        : DEFAULT_DETAIL_PANEL_WIDTH,
     hapticsEnabled:
       typeof raw.settings?.hapticsEnabled === "boolean"
         ? raw.settings.hapticsEnabled

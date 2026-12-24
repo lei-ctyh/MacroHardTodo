@@ -16,6 +16,10 @@ import { useStore } from "./store/useStore";
 import { api } from "./adapter/api";
 import { applyDesktopSystemLocale, useI18n } from "./hooks/useI18n";
 import {
+  DEFAULT_DETAIL_PANEL_WIDTH,
+  MAX_DETAIL_PANEL_WIDTH,
+  MIN_DETAIL_PANEL_WIDTH,
+  clampDetailPanelWidth,
   computeAppBadgeCount,
   createDesktopWidgetInstance,
   createLogger,
@@ -107,6 +111,16 @@ export default function App() {
     null,
   );
 
+  const savedDetailPanelWidth = db.settings.detailPanelWidth;
+  const [detailPanelWidth, setDetailPanelWidth] = useState(
+    savedDetailPanelWidth ?? DEFAULT_DETAIL_PANEL_WIDTH,
+  );
+  const [detailPanelResizing, setDetailPanelResizing] = useState(false);
+  const detailResizeDrag = useRef<{
+    startX: number;
+    startWidth: number;
+  } | null>(null);
+
   const clampSidebarWidth = (value: number) =>
     Math.min(420, Math.max(200, Math.round(value)));
 
@@ -115,6 +129,63 @@ export default function App() {
       setSidebarWidth(savedSidebarWidth);
     }
   }, [savedSidebarWidth]);
+
+  useEffect(() => {
+    if (typeof savedDetailPanelWidth === "number") {
+      setDetailPanelWidth(clampDetailPanelWidth(savedDetailPanelWidth));
+    }
+  }, [savedDetailPanelWidth]);
+
+  const startDetailPanelResize = (
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    event.preventDefault();
+    detailResizeDrag.current = {
+      startX: event.clientX,
+      startWidth: detailPanelWidth,
+    };
+    setDetailPanelResizing(true);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (e: PointerEvent) => {
+      if (!detailResizeDrag.current) return;
+      setDetailPanelWidth(
+        clampDetailPanelWidth(
+          detailResizeDrag.current.startWidth -
+            (e.clientX - detailResizeDrag.current.startX),
+        ),
+      );
+    };
+    const cleanup = () => {
+      detailResizeDrag.current = null;
+      setDetailPanelResizing(false);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", cleanup);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    const onUp = (e: PointerEvent) => {
+      const drag = detailResizeDrag.current;
+      if (drag) {
+        const width = clampDetailPanelWidth(
+          drag.startWidth - (e.clientX - drag.startX),
+        );
+        setDetailPanelWidth(width);
+        updateSettings({ detailPanelWidth: width });
+      }
+      cleanup();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", cleanup);
+  };
+
+  const resetDetailPanelWidth = () => {
+    setDetailPanelWidth(DEFAULT_DETAIL_PANEL_WIDTH);
+    updateSettings({ detailPanelWidth: DEFAULT_DETAIL_PANEL_WIDTH });
+  };
 
   const startSidebarResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -886,11 +957,12 @@ export default function App() {
       className={`app-shell ${sidebarOpen ? "sidebar-open" : ""} ${
         sidebarCollapsed ? "sidebar-collapsed" : ""
       } ${sidebarResizing ? "sidebar-resizing" : ""} ${
-        settingsOpen ? "settings-mode" : ""
-      }`}
+        detailPanelResizing ? "detail-resizing" : ""
+      } ${settingsOpen ? "settings-mode" : ""}`}
       style={
         {
           "--sidebar-w": `${sidebarCollapsed ? SIDEBAR_RAIL_WIDTH : sidebarWidth}px`,
+          "--detail-w": `${detailPanelWidth}px`,
         } as CSSProperties
       }
     >
@@ -925,8 +997,28 @@ export default function App() {
           <MainPane
             onOpenSidebar={() => setSidebarOpen(true)}
             narrow={narrow}
+            rightPanelWidth={detailPanelWidth}
+            onStartRightPanelResize={startDetailPanelResize}
+            onResetRightPanelWidth={resetDetailPanelWidth}
           />
-          {selectedTaskId ? <TaskDetail /> : null}
+          {selectedTaskId ? (
+            <>
+              {narrow ? null : (
+                <div
+                  className="panel-resizer"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-valuemin={MIN_DETAIL_PANEL_WIDTH}
+                  aria-valuemax={MAX_DETAIL_PANEL_WIDTH}
+                  aria-valuenow={Math.round(detailPanelWidth)}
+                  title={t("desktop.rightPanelResizeTitle")}
+                  onPointerDown={startDetailPanelResize}
+                  onDoubleClick={resetDetailPanelWidth}
+                />
+              )}
+              <TaskDetail />
+            </>
+          ) : null}
         </>
       )}
 

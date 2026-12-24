@@ -892,6 +892,8 @@ export interface Settings {
   collapsedSections?: Record<string, string[]>;
   /** 侧栏宽度（px）；仅本地保存 */
   sidebarWidth?: number;
+  /** 右侧面板（建议/详情）宽度（px）；仅本地保存 */
+  detailPanelWidth?: number;
   /** 侧栏是否收起为图标栏；仅本地保存 */
   sidebarCollapsed?: boolean;
   /** 本地头像；仅本地保存 */
@@ -1046,6 +1048,17 @@ export function themeColorName(color: ThemeColor, locale?: Locale): string {
   return t(color.labelKey, undefined, locale);
 }
 
+export const DEFAULT_DETAIL_PANEL_WIDTH = 375;
+export const MIN_DETAIL_PANEL_WIDTH = 260;
+export const MAX_DETAIL_PANEL_WIDTH = 560;
+
+export function clampDetailPanelWidth(value: number): number {
+  return Math.min(
+    MAX_DETAIL_PANEL_WIDTH,
+    Math.max(MIN_DETAIL_PANEL_WIDTH, Math.round(value)),
+  );
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   language: "system",
@@ -1059,6 +1072,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sortBy: {},
   collapsedGroups: [],
   sidebarWidth: 240,
+  detailPanelWidth: DEFAULT_DETAIL_PANEL_WIDTH,
   sidebarCollapsed: false,
   addTasksOnTop: true,
   moveStarredToTop: true,

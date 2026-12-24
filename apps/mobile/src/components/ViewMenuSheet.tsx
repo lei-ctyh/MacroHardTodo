@@ -36,6 +36,8 @@ import {
   createLogger,
   formatLogError,
   getSortOptions,
+  isCustomThemeColor,
+  isLightThemeColor,
   parseGradientStops,
   themeColorName,
   themePresetName,
@@ -450,6 +452,40 @@ export function ViewMenuSheet({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.swatchRow}
               >
+                {isCustomThemeColor(currentTheme?.color) ? (() => {
+                  const customStops =
+                    parseGradientStops(currentTheme?.color) ?? ["#2564cf", "#2564cf"];
+                  const customLight = isLightThemeColor(currentTheme?.color);
+                  return (
+                    <Pressable
+                      key="custom-color"
+                      style={styles.swatchItem}
+                      onPress={() =>
+                        applyThemePreservingEmoji({ color: currentTheme?.color })
+                      }
+                    >
+                      <LinearGradient
+                        colors={customStops}
+                        style={[
+                          styles.colorCircle,
+                          { borderWidth: 2.5, borderColor: palette.accent },
+                        ]}
+                      >
+                        <Check
+                          size={16}
+                          color={customLight ? "#1c1c1e" : "#ffffff"}
+                          strokeWidth={3}
+                        />
+                      </LinearGradient>
+                      <Text
+                        style={[styles.swatchLabel, { color: palette.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {t("theme.customColor")}
+                      </Text>
+                    </Pressable>
+                  );
+                })() : null}
                 {THEME_COLORS.map((c) => {
                   const stops = parseGradientStops(c.value) ?? ["#5f7dc6", "#7d97dd"];
                   const selected = currentTheme?.color === c.value;

@@ -1,5 +1,10 @@
 import { t, type Locale, type MessageKey } from "../i18n";
-import type { DB, ListTheme, SmartViewId } from "../domain/model";
+import {
+  THEME_COLORS,
+  type DB,
+  type ListTheme,
+  type SmartViewId,
+} from "../domain/model";
 
 export const MYDAY_THEME_KEY = "mydayTheme";
 
@@ -113,9 +118,238 @@ function hexLuminance(hex: string): number {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 }
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const SHORT_HEX_RE = /^#[0-9a-fA-F]{3}$/;
+
+/** 规范化任意用户输入为标准小写 `#rrggbb`（支持 `#rgb` / `rgb` / `#rrggbb` / `rrggbb`） */
+export function normalizeHexColor(input: string): string | undefined {
+  const trimmed = input.trim();
+  if (!trimmed) return undefined;
+  const withHash = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+  if (HEX_COLOR_RE.test(withHash)) return withHash.toLowerCase();
+  if (SHORT_HEX_RE.test(withHash)) {
+    const [, r, g, b] = withHash.toLowerCase();
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  return undefined;
+}
+
+export function hexToRgb(
+  hex: string,
+): { r: number; g: number; b: number } | undefined {
+  const normalized = normalizeHexColor(hex);
+  if (!normalized) return undefined;
+  const value = Number.parseInt(normalized.slice(1), 16);
+  return {
+    r: (value >> 16) & 255,
+    g: (value >> 8) & 255,
+    b: value & 255,
+  };
+}
+
+function clampChannel(channel: number): number {
+  if (!Number.isFinite(channel)) return 0;
+  return Math.min(255, Math.max(0, Math.round(channel)));
+}
+
+export function rgbToHex(r: number, g: number, b: number): string {
+  const rr = clampChannel(r);
+  const gg = clampChannel(g);
+  const bb = clampChannel(b);
+  return `#${((rr << 16) | (gg << 8) | bb).toString(16).padStart(6, "0")}`;
+}
+
+export interface HsvColor {
+  /** 色相 0..360 */
+  h: number;
+  /** 饱和度 0..1 */
+  s: number;
+  /** 明度 0..1 */
+  v: number;
+}
+
+export function rgbToHsv(r: number, g: number, b: number): HsvColor {
+  const rn = clampChannel(r) / 255;
+  const gn = clampChannel(g) / 255;
+  const bn = clampChannel(b) / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+  const s = max === 0 ? 0 : d / max;
+  let h = 0;
+  if (d !== 0) {
+    if (max === rn) {
+      h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+    } else if (max === gn) {
+      h = ((bn - rn) / d + 2) * 60;
+    } else {
+      h = ((rn - gn) / d + 4) * 60;
+    }
+  }
+  return { h: ((h % 360) + 360) % 360, s, v: max };
+}
+
+export function hsvToRgb(
+  h: number,
+  s: number,
+  v: number,
+): { r: number; g: number; b: number } {
+  const hue = ((Number.isFinite(h) ? h : 0) % 360 + 360) % 360;
+  const sat = Math.min(1, Math.max(0, Number.isFinite(s) ? s : 0));
+  const val = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+  const c = val * sat;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = val - c;
+  let rn = 0;
+  let gn = 0;
+  let bn = 0;
+  if (hue < 60) {
+    rn = c;
+    gn = x;
+  } else if (hue < 120) {
+    rn = x;
+    gn = c;
+  } else if (hue < 180) {
+    gn = c;
+    bn = x;
+  } else if (hue < 240) {
+    gn = x;
+    bn = c;
+  } else if (hue < 300) {
+    rn = x;
+    bn = c;
+  } else {
+    rn = c;
+    bn = x;
+  }
+  return {
+    r: clampChannel((rn + m) * 255),
+    g: clampChannel((gn + m) * 255),
+    b: clampChannel((bn + m) * 255),
+  };
+}
+
+export function hexToHsv(hex: string): HsvColor | undefined {
+  const rgb = hexToRgb(hex);
+  return rgb ? rgbToHsv(rgb.r, rgb.g, rgb.b) : undefined;
+}
+
+export function hsvToHex(h: number, s: number, v: number): string {
+  const { r, g, b } = hsvToRgb(h, s, v);
+  return rgbToHex(r, g, b);
+}
+
+function rgbToHsl(
+  r: number,
+  g: number,
+  b: number,
+): { h: number; s: number; l: number } {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return { h: 0, s: 0, l };
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h: number;
+  if (max === rn) {
+    h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+  } else if (max === gn) {
+    h = ((bn - rn) / d + 2) * 60;
+  } else {
+    h = ((rn - gn) / d + 4) * 60;
+  }
+  return { h, s, l };
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const hue = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = l - c / 2;
+  let rn = 0;
+  let gn = 0;
+  let bn = 0;
+  if (hue < 60) {
+    rn = c;
+    gn = x;
+  } else if (hue < 120) {
+    rn = x;
+    gn = c;
+  } else if (hue < 180) {
+    gn = c;
+    bn = x;
+  } else if (hue < 240) {
+    gn = x;
+    bn = c;
+  } else if (hue < 300) {
+    rn = x;
+    bn = c;
+  } else {
+    rn = c;
+    bn = x;
+  }
+  return rgbToHex((rn + m) * 255, (gn + m) * 255, (bn + m) * 255);
+}
+
 /**
- * 主题强调色（星标、已完成勾选圆点、添加步骤等）：
- * 浅色模式取颜色主题最深色标 / 图片主题中性灰 `#687681`；
+ * 保证浅色主题/自定义高亮色在浅色侧栏与白底卡片上具备足够对比度，同时保持原色相。
+ * 中深色（亮度 <= 0.58）直接原样返回，不影响现有常规色主题与手动标识色。
+ */
+function ensureReadableLightAccent(hex: string): string {
+  if (hexLuminance(hex) <= 0.58) return hex;
+  const rgb = hexToRgb(hex);
+  if (!rgb) return hex;
+  const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  const targetS =
+    s <= 0.04 ? s : Math.max(s, Math.min(0.62, s * 1.25 + 0.12));
+  let lo = 0.24;
+  let hi = Math.min(l, 0.58);
+  let best = hslToHex(h, targetS, lo);
+  for (let i = 0; i < 12; i += 1) {
+    const mid = (lo + hi) / 2;
+    const candidate = hslToHex(h, targetS, mid);
+    if (hexLuminance(candidate) <= 0.46) {
+      best = candidate;
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return best;
+}
+
+/** 判断颜色主题是否为浅色背景（预设优先沿用显式标记，自定义 RGB 按感知亮度自动判断） */
+export function isLightThemeColor(color: string | undefined): boolean {
+  if (!color) return false;
+  const matched = THEME_COLORS.find((c) => c.value === color);
+  if (matched) return Boolean(matched.light);
+  const stops = color.match(/#[0-9a-fA-F]{6}/g);
+  if (!stops || stops.length === 0) return false;
+  const avgLum =
+    stops.reduce((sum, stop) => sum + hexLuminance(stop), 0) / stops.length;
+  return avgLum >= 0.65;
+}
+
+/** 判断 `theme.color` 是否为非预置的自定义颜色 */
+export function isCustomThemeColor(color: string | undefined): boolean {
+  if (!color) return false;
+  if (THEME_COLORS.some((c) => c.value === color)) return false;
+  return Boolean(color.match(/#[0-9a-fA-F]{6}/));
+}
+
+function resolveAccentShade(hex: string, dark: boolean): string {
+  if (!dark) return hex;
+  const lum = hexLuminance(hex);
+  if (lum < 0.22) return lightenHex(hex, 0.52);
+  return lum < 0.52 ? lightenHex(hex, 0.36) : hex;
+}
+
+/**
+ * 主题强调色（星标、已完成勾选圆点、添加步骤、侧栏清单图标等）：
+ * 浅色模式取颜色主题最深色标（若过浅则保持色相加深以确保可读性）/ 图片主题中性灰 `#687681`；
  * 深色模式自动提亮低亮度色标，图片主题对应提亮为中性浅灰蓝 `#94a1ac`（不回退成默认亮蓝）。
  */
 export function themeAccent(
@@ -126,9 +360,10 @@ export function themeAccent(
   let darkBase: string | undefined;
   if (theme.color) {
     const stops = theme.color.match(/#[0-9a-fA-F]{6}/g);
-    base = stops?.length ? stops[stops.length - 1] : undefined;
-    if (base) {
-      darkBase = hexLuminance(base) < 0.52 ? lightenHex(base, 0.36) : base;
+    const rawBase = stops?.length ? stops[stops.length - 1] : undefined;
+    if (rawBase) {
+      base = ensureReadableLightAccent(rawBase);
+      darkBase = resolveAccentShade(rawBase, true);
     }
   } else if (theme.preset || theme.image) {
     base = "#687681";
@@ -141,13 +376,6 @@ export function themeAccent(
     darkBase,
     darkHover: lightenHex(darkBase, 0.12),
   };
-}
-
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-
-function resolveAccentShade(hex: string, dark: boolean): string {
-  if (!dark) return hex;
-  return hexLuminance(hex) < 0.52 ? lightenHex(hex, 0.36) : hex;
 }
 
 /**

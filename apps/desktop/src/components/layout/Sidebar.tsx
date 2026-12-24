@@ -19,11 +19,13 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   DEFAULT_LIST_ID,
+  LIST_ACCENT_COLORS,
   activeGroups,
   activeLists,
   displayListName,
   listAccentColor,
   profileDisplay,
+  type ListTheme,
   type MessageKey,
   type TaskGroup,
   type TaskList,
@@ -59,6 +61,7 @@ import {
   HomeIcon,
   ListLinesIcon,
   NewGroupIcon,
+  PaletteIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PlusIcon,
@@ -153,6 +156,7 @@ export function Sidebar({
   const syncNow = useStore((s) => s.syncNow);
   const addList = useStore((s) => s.addList);
   const renameList = useStore((s) => s.renameList);
+  const setListTheme = useStore((s) => s.setListTheme);
   const deleteList = useStore((s) => s.deleteList);
   const addGroup = useStore((s) => s.addGroup);
   const renameGroup = useStore((s) => s.renameGroup);
@@ -171,11 +175,22 @@ export function Sidebar({
     () => allLists.find((l) => l.id === DEFAULT_LIST_ID),
     [allLists],
   );
+  const [systemDark, setSystemDark] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => setSystemDark(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   const isDark =
     db.settings.theme === "dark" ||
-    (db.settings.theme === "system" &&
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches);
+    (db.settings.theme === "system" && systemDark);
   const defaultListAccent =
     defaultList?.theme?.accent ||
     defaultList?.theme?.color ||
@@ -373,17 +388,31 @@ export function Sidebar({
     if (moved) reorganizeSidebar(moved);
   };
 
+  const setListAccent = (list: TaskList, accent: string | undefined) => {
+    const next: ListTheme = {
+      ...(list.theme ?? {}),
+      accent,
+    };
+    if (!accent) delete next.accent;
+    const hasAny = Boolean(
+      next.preset || next.image || next.emoji || next.color || next.accent,
+    );
+    setListTheme(list.id, hasAny ? next : undefined);
+  };
+
   const listRow = (list: TaskList) => (
     <SortableListRow
       key={list.id}
       list={list}
       count={perList[list.id] ?? 0}
       active={view.type === "list" && view.id === list.id}
+      isDark={isDark}
       showAccentDot={
         db.settings.showListAccentDots !== false && Boolean(list.theme?.accent)
       }
       groups={groups}
       onRename={(name) => renameList(list.id, name)}
+      onSetAccent={(accent) => setListAccent(list, accent)}
       onDelete={() =>
         confirmDelete({
           title: t("list.deleteTitle"),
@@ -476,7 +505,11 @@ export function Sidebar({
                 : undefined
             }
           >
-            <HomeIcon size={16} strokeWidth={1.5} />
+            <HomeIcon
+              size={16}
+              strokeWidth={1.5}
+              style={defaultListAccent ? { color: defaultListAccent } : undefined}
+            />
           </button>
           {SMART_ITEMS.filter(({ id }) =>
             isSmartViewVisible(db, id, counts, view),
@@ -752,7 +785,11 @@ export function Sidebar({
             className="nav-icon"
             style={defaultListAccent ? { color: defaultListAccent } : undefined}
           >
-            <HomeIcon size={16} strokeWidth={1.5} />
+            <HomeIcon
+              size={16}
+              strokeWidth={1.5}
+              style={defaultListAccent ? { color: defaultListAccent } : undefined}
+            />
           </span>
           <span className="nav-label">
             {defaultList ? displayListName(defaultList, locale) : t("list.defaultName")}
@@ -952,20 +989,24 @@ function SortableListRow({
   list,
   count,
   active,
+  isDark,
   showAccentDot,
   groups,
   onSelect,
   onRename,
+  onSetAccent,
   onDelete,
   onMoveToGroup,
 }: {
   list: TaskList;
   count: number;
   active: boolean;
+  isDark: boolean;
   showAccentDot: boolean;
   groups: TaskGroup[];
   onSelect: () => void;
   onRename: (name: string) => void;
+  onSetAccent: (accent: string | undefined) => void;
   onDelete: () => void;
   onMoveToGroup: (groupId?: string) => void;
 }) {
@@ -974,12 +1015,16 @@ function SortableListRow({
     useSortable({ id: list.id });
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [accentOpen, setAccentOpen] = useState(false);
   const [submenuTop, setSubmenuTop] = useState(-4);
+  const [accentSubmenuTop, setAccentSubmenuTop] = useState(-4);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(list.name);
   const menuRef = useRef<HTMLDivElement>(null);
   const flyoutRef = useRef<HTMLDivElement>(null);
   const submenuRef = useRef<HTMLDivElement>(null);
+  const accentFlyoutRef = useRef<HTMLDivElement>(null);
+  const accentSubmenuRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     if (!moveOpen || !flyoutRef.current || !submenuRef.current) return;
@@ -993,6 +1038,21 @@ function SortableListRow({
     );
     setSubmenuTop(clampedTop - flyRect.top);
   }, [moveOpen, groups.length, list.groupId]);
+
+  useLayoutEffect(() => {
+    if (!accentOpen || !accentFlyoutRef.current || !accentSubmenuRef.current) {
+      return;
+    }
+    const flyRect = accentFlyoutRef.current.getBoundingClientRect();
+    const subHeight = accentSubmenuRef.current.offsetHeight;
+    const margin = 8;
+    const desiredTop = flyRect.top - 4;
+    const clampedTop = Math.max(
+      margin,
+      Math.min(desiredTop, window.innerHeight - subHeight - margin),
+    );
+    setAccentSubmenuTop(clampedTop - flyRect.top);
+  }, [accentOpen]);
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -1005,15 +1065,18 @@ function SortableListRow({
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setMenuPos(null);
         setMoveOpen(false);
+        setAccentOpen(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMenuPos(null);
         setMoveOpen(false);
+        setAccentOpen(false);
       } else if (event.key === "Delete") {
         setMenuPos(null);
         setMoveOpen(false);
+        setAccentOpen(false);
         onDelete();
       }
     };
@@ -1028,6 +1091,7 @@ function SortableListRow({
   const closeMenu = () => {
     setMenuPos(null);
     setMoveOpen(false);
+    setAccentOpen(false);
   };
 
   const startRename = () => {
@@ -1059,6 +1123,7 @@ function SortableListRow({
           const width = 240;
           const height = 200;
           setMoveOpen(false);
+          setAccentOpen(false);
           setMenuPos({
             x: Math.min(event.clientX, window.innerWidth - width),
             y: Math.min(event.clientY, window.innerHeight - height),
@@ -1074,10 +1139,7 @@ function SortableListRow({
             <span
               className="nav-list-glyph"
               style={{
-                color: listAccentColor(
-                  list.theme,
-                  document.documentElement.dataset.theme === "dark",
-                ),
+                color: listAccentColor(list.theme, isDark),
               }}
             >
               <ListLinesIcon size={16} strokeWidth={1.5} />
@@ -1112,10 +1174,7 @@ function SortableListRow({
             <span
               className="nav-accent-dot"
               style={{
-                backgroundColor: listAccentColor(
-                  list.theme,
-                  document.documentElement.dataset.theme === "dark",
-                ),
+                backgroundColor: listAccentColor(list.theme, isDark),
               }}
               aria-hidden="true"
             />
@@ -1142,11 +1201,98 @@ function SortableListRow({
               <button role="menuitem" onClick={startRename}>
                 <EditIcon /> {t("list.rename")}
               </button>
+              <div
+                ref={accentFlyoutRef}
+                className="list-menu-flyout"
+                onMouseEnter={() => {
+                  setAccentOpen(true);
+                  setMoveOpen(false);
+                }}
+                onMouseLeave={() => setAccentOpen(false)}
+              >
+                <button
+                  role="menuitem"
+                  aria-haspopup="menu"
+                  aria-expanded={accentOpen}
+                  onClick={() => {
+                    setAccentOpen((open) => !open);
+                    setMoveOpen(false);
+                  }}
+                >
+                  <PaletteIcon /> {t("theme.listAccent")}
+                  <span className="menu-row-trailing">
+                    {list.theme?.accent ? (
+                      <span
+                        className="menu-swatch-dot"
+                        style={{ backgroundColor: list.theme.accent }}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="menu-caret">
+                      <ChevronRightIcon size={16} strokeWidth={1.5} />
+                    </span>
+                  </span>
+                </button>
+                {accentOpen ? (
+                  <div
+                    ref={accentSubmenuRef}
+                    className="menu list-submenu list-accent-submenu"
+                    style={{ top: accentSubmenuTop }}
+                    role="menu"
+                    aria-label={t("theme.listAccent")}
+                  >
+                    <div
+                      className="list-accent-grid"
+                      role="radiogroup"
+                      aria-label={t("theme.listAccent")}
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={!list.theme?.accent}
+                        title={t("theme.listAccentAutoTitle")}
+                        className={`menu-accent-tile none ${
+                          !list.theme?.accent ? "active" : ""
+                        }`}
+                        onClick={() => onSetAccent(undefined)}
+                      >
+                        {t("theme.listAccentAuto")}
+                      </button>
+                      {LIST_ACCENT_COLORS.map((opt) => {
+                        const isSelected =
+                          list.theme?.accent?.toLowerCase() ===
+                          opt.hex.toLowerCase();
+                        const colorLabel = t(opt.labelKey);
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            aria-label={colorLabel}
+                            title={colorLabel}
+                            className={`menu-accent-tile ${
+                              isSelected ? "active" : ""
+                            }`}
+                            style={{ backgroundColor: opt.hex }}
+                            onClick={() =>
+                              onSetAccent(isSelected ? undefined : opt.hex)
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
               {groups.length > 0 ? (
                 <div
                   ref={flyoutRef}
                   className="list-menu-flyout"
-                  onMouseEnter={() => setMoveOpen(true)}
+                  onMouseEnter={() => {
+                    setMoveOpen(true);
+                    setAccentOpen(false);
+                  }}
                   onMouseLeave={() => setMoveOpen(false)}
                 >
                   <button

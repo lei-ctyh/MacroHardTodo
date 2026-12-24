@@ -648,6 +648,7 @@ export const en: MessageDictionary = {
 
   // Misc Desktop
   "desktop.sidebarResizeTitle": "Drag to resize sidebar, double-click to reset",
+  "desktop.rightPanelResizeTitle": "Drag to resize panel, double-click to reset",
   "desktop.sidebarCollapse": "Collapse sidebar",
   "desktop.sidebarExpand": "Expand sidebar",
   "desktop.sidebarToggleShortcut": "Toggle sidebar (Ctrl+B)",
@@ -749,6 +750,14 @@ export const en: MessageDictionary = {
   "theme.gradientAria": "Gradient theme {name}",
   "theme.deleteBackground": "Remove background",
   "theme.uploadBackground": "Upload background image",
+  "theme.customizeTitle": "Customize theme",
+  "theme.customizeTileTitle": "Customize theme color or background image",
+  "theme.pickImage": "Choose local image",
+  "theme.replaceImage": "Replace image",
+  "theme.customColor": "Custom color",
+  "theme.customColorTitle": "Custom theme color (RGB / Hex)",
+  "theme.customColorApply": "Apply",
+  "theme.customColorInvalid": "Enter a valid hex color (e.g. #2564cf)",
 
   "date.hourAria": "Hours",
   "date.minuteAria": "Minutes",
