@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -38,6 +39,7 @@ import {
   getSortOptions,
   isCustomThemeColor,
   isLightThemeColor,
+  normalizeHexColor,
   parseGradientStops,
   themeColorName,
   themePresetName,
@@ -53,6 +55,7 @@ import {
 import { useI18n } from "../hooks/useI18n";
 import { PRESET_BACKGROUNDS } from "../theme/backgrounds";
 import { usePalette } from "../theme/colors";
+import { MobileColorPicker } from "./MobileColorPicker";
 import { NameCard } from "./NameCard";
 
 interface ViewMenuSheetProps {
@@ -74,7 +77,7 @@ interface ViewMenuSheetProps {
   onDeleteList?: () => void;
 }
 
-type SubMode = "main" | "rename" | "sort" | "theme" | "group";
+type SubMode = "main" | "rename" | "sort" | "theme" | "customColor" | "group";
 
 export function ViewMenuSheet({
   visible,
@@ -101,10 +104,42 @@ export function ViewMenuSheet({
   const [mode, setMode] = useState<SubMode>(initialMode);
   const [draftName, setDraftName] = useState(title);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [customHexDraft, setCustomHexDraft] = useState("#2564cf");
+  const [customHexError, setCustomHexError] = useState<string | null>(null);
+  const [draggingColorPicker, setDraggingColorPicker] = useState(false);
 
   useEffect(() => {
-    if (visible) setMode(initialMode);
+    if (visible) {
+      setMode(initialMode);
+      setCustomHexError(null);
+      setDraggingColorPicker(false);
+    }
   }, [visible, initialMode]);
+
+  const activeCustomHex = isCustomThemeColor(currentTheme?.color)
+    ? normalizeHexColor(currentTheme?.color?.match(/#[0-9a-fA-F]{6}/)?.[0] ?? "")
+    : undefined;
+
+  const openCustomColorPicker = () => {
+    const seed =
+      activeCustomHex ??
+      currentTheme?.color?.match(/#[0-9a-fA-F]{6}/g)?.slice(-1)[0] ??
+      "#2564cf";
+    setCustomHexDraft(seed);
+    setCustomHexError(null);
+    setMode("customColor");
+  };
+
+  const commitCustomColor = () => {
+    const normalized = normalizeHexColor(customHexDraft);
+    if (!normalized) {
+      setCustomHexError(t("theme.customColorInvalid"));
+      return;
+    }
+    applyThemePreservingEmoji({ color: normalized });
+    setCustomHexError(null);
+    setMode("theme");
+  };
 
   const applyThemePreservingEmoji = (
     next: Omit<ListTheme, "emoji" | "accent"> | undefined,
@@ -231,9 +266,11 @@ export function ViewMenuSheet({
       ? t("sort.label")
       : mode === "theme"
         ? t("theme.change")
-        : mode === "group"
-          ? t("list.moveToGroup")
-          : t("list.options");
+        : mode === "customColor"
+          ? t("theme.customColor")
+          : mode === "group"
+            ? t("list.moveToGroup")
+            : t("list.options");
 
   if (!visible) return null;
 
@@ -271,44 +308,77 @@ export function ViewMenuSheet({
       animationType="slide"
       onRequestClose={closeAll}
     >
-      <Pressable style={styles.backdrop} onPress={closeAll}>
-        <Pressable
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: palette.card,
-              paddingBottom: insets.bottom + 24,
-              maxHeight: Math.round(windowHeight * 0.75),
-            },
-          ]}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <View style={[styles.handle, { backgroundColor: palette.border }]} />
-          <View style={styles.headerRow}>
-            {mode !== "main" && initialMode === "main" ? (
-              <Pressable
-                style={styles.headerLeft}
-                onPress={() => setMode("main")}
-                hitSlop={10}
-              >
-                <ChevronLeft size={22} color={palette.accent} />
-              </Pressable>
-            ) : (
-              <View style={styles.headerLeft} />
-            )}
-            <Text style={[styles.headerTitle, { color: palette.text }]}>
-              {headerLabel}
-            </Text>
-            <Pressable
-              style={styles.headerRight}
-              onPress={closeAll}
-              hitSlop={10}
-            >
-              <Text style={{ color: palette.accent, fontSize: 16, fontWeight: "600" }}>
-                {t("common.done")}
+      <KeyboardAvoidingView behavior="padding" style={styles.kavWrap}>
+        <Pressable style={styles.backdrop} onPress={closeAll}>
+          <Pressable
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: palette.card,
+                paddingBottom: insets.bottom + 24,
+                maxHeight: Math.round(windowHeight * 0.78),
+              },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={[styles.handle, { backgroundColor: palette.border }]} />
+            <View style={styles.headerRow}>
+              {mode === "customColor" ? (
+                <Pressable
+                  style={styles.headerLeft}
+                  onPress={() => setMode("theme")}
+                  hitSlop={10}
+                >
+                  <ChevronLeft size={22} color={palette.accent} />
+                </Pressable>
+              ) : mode !== "main" && initialMode === "main" ? (
+                <Pressable
+                  style={styles.headerLeft}
+                  onPress={() => setMode("main")}
+                  hitSlop={10}
+                >
+                  <ChevronLeft size={22} color={palette.accent} />
+                </Pressable>
+              ) : (
+                <View style={styles.headerLeft} />
+              )}
+              <Text style={[styles.headerTitle, { color: palette.text }]}>
+                {headerLabel}
               </Text>
-            </Pressable>
-          </View>
+              {mode === "customColor" ? (
+                <Pressable
+                  style={styles.headerRight}
+                  onPress={commitCustomColor}
+                  hitSlop={10}
+                >
+                  <Text
+                    style={{
+                      color: palette.accent,
+                      fontSize: 16,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {t("theme.customColorApply")}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  style={styles.headerRight}
+                  onPress={closeAll}
+                  hitSlop={10}
+                >
+                  <Text
+                    style={{
+                      color: palette.accent,
+                      fontSize: 16,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {t("common.done")}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
 
           {mode === "sort" ? (
             <ScrollView
@@ -452,40 +522,55 @@ export function ViewMenuSheet({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.swatchRow}
               >
-                {isCustomThemeColor(currentTheme?.color) ? (() => {
-                  const customStops =
-                    parseGradientStops(currentTheme?.color) ?? ["#2564cf", "#2564cf"];
-                  const customLight = isLightThemeColor(currentTheme?.color);
-                  return (
-                    <Pressable
-                      key="custom-color"
-                      style={styles.swatchItem}
-                      onPress={() =>
-                        applyThemePreservingEmoji({ color: currentTheme?.color })
+                <Pressable
+                  key="custom-color"
+                  style={styles.swatchItem}
+                  onPress={openCustomColorPicker}
+                >
+                  {activeCustomHex ? (
+                    <LinearGradient
+                      colors={
+                        parseGradientStops(activeCustomHex) ?? [
+                          activeCustomHex,
+                          activeCustomHex,
+                        ]
                       }
+                      style={[
+                        styles.colorCircle,
+                        { borderWidth: 2.5, borderColor: palette.accent },
+                      ]}
                     >
-                      <LinearGradient
-                        colors={customStops}
-                        style={[
-                          styles.colorCircle,
-                          { borderWidth: 2.5, borderColor: palette.accent },
-                        ]}
-                      >
-                        <Check
-                          size={16}
-                          color={customLight ? "#1c1c1e" : "#ffffff"}
-                          strokeWidth={3}
-                        />
-                      </LinearGradient>
-                      <Text
-                        style={[styles.swatchLabel, { color: palette.textSecondary }]}
-                        numberOfLines={1}
-                      >
-                        {t("theme.customColor")}
-                      </Text>
-                    </Pressable>
-                  );
-                })() : null}
+                      <Check
+                        size={16}
+                        color={
+                          isLightThemeColor(activeCustomHex)
+                            ? "#1c1c1e"
+                            : "#ffffff"
+                        }
+                        strokeWidth={3}
+                      />
+                    </LinearGradient>
+                  ) : (
+                    <View
+                      style={[
+                        styles.colorCircle,
+                        {
+                          backgroundColor: palette.bgGrouped,
+                          borderWidth: 1,
+                          borderColor: palette.border,
+                        },
+                      ]}
+                    >
+                      <Palette size={18} color={palette.accent} />
+                    </View>
+                  )}
+                  <Text
+                    style={[styles.swatchLabel, { color: palette.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {t("theme.customColor")}
+                  </Text>
+                </Pressable>
                 {THEME_COLORS.map((c) => {
                   const stops = parseGradientStops(c.value) ?? ["#5f7dc6", "#7d97dd"];
                   const selected = currentTheme?.color === c.value;
@@ -627,6 +712,23 @@ export function ViewMenuSheet({
                 })}
               </ScrollView>
             </ScrollView>
+          ) : mode === "customColor" ? (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              scrollEnabled={!draggingColorPicker}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.themeBody}
+            >
+              <MobileColorPicker
+                value={customHexDraft}
+                error={customHexError}
+                onChange={(next) => {
+                  setCustomHexDraft(next);
+                  setCustomHexError(null);
+                }}
+                onDragChange={setDraggingColorPicker}
+              />
+            </ScrollView>
           ) : mode === "group" ? (
             <ScrollView
               showsVerticalScrollIndicator={false}
@@ -767,13 +869,17 @@ export function ViewMenuSheet({
               ) : null}
             </ScrollView>
           )}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  kavWrap: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
