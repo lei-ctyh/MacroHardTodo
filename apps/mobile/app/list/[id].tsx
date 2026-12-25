@@ -22,7 +22,8 @@ import {
 } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import { LinearGradient } from "expo-linear-gradient";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ChevronDown,
@@ -574,6 +575,22 @@ export default function TaskListScreen() {
 
   const headerFg =
     visual.light || visual.darkFlat ? visual.accent : "#ffffff";
+  const statusBarStyle = visual.light ? "dark" : "light";
+  const wasMenuOpenRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(statusBarStyle);
+      return () => {
+        setStatusBarStyle(palette.dark ? "light" : "dark");
+      };
+    }, [statusBarStyle, palette.dark]),
+  );
+  useEffect(() => {
+    if (wasMenuOpenRef.current && !menuOpen) {
+      setStatusBarStyle(statusBarStyle);
+    }
+    wasMenuOpenRef.current = menuOpen;
+  }, [menuOpen, statusBarStyle]);
   const pillBg = visual.darkFlat
     ? "#1c1c1e"
     : visual.light

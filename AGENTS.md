@@ -40,3 +40,8 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 - **日志规范**：统一使用 `@macrohard-todo/core` 的 `createLogger(scope)`、Rust `logging::{info,warn,error}`（自动脱敏并轮转写入 `<app_data_dir>/logs/app.log`）或 `apps/agent-bridge` 的 `stderr` 日志器；严禁记录明文密码/token、严禁污染 MCP `stdout`、严禁对持久化/备份错误使用静默 `.catch(() => {})`。详见 [.trellis/spec/frontend/logging.md](.trellis/spec/frontend/logging.md)。
 - **测试与门禁**：新功能与 Bug 修复必须在同一次提交中附带单测或回归测试；`packages/core/src/{domain,sync,logging}` 启用渐进式覆盖率阈值门禁（`npm run test:coverage`），PR / 发版前统一执行 `npm run verify`。详见 [.trellis/spec/frontend/testing.md](.trellis/spec/frontend/testing.md)。
+
+## Cross-Platform Parity (PC & Mobile)
+
+- **默认一致原则**：PC 端（`apps/desktop`）与移动端（`apps/mobile`）的功能能力、信息架构与设计理念、交互语义及中英文文案（共用 `packages/core/src/i18n` 词条）**默认应当保持一致**；任一端新增或重构面向用户的功能时，需同步评估并对齐另一端，不得无故各自演进造成概念割裂或术语漂移。
+- **差异必附理由**：仅当存在明确的平台人体工学、操作系统能力或容器语境差异（如桌面右键菜单/内联网格 vs 移动底部抽屉/动作列表、移动端无“侧栏”等）时，才允许偏离；**任何有意保留的双端差异必须在设计/交付说明中明确给出理由，并将长期约定沉淀到 [.trellis/spec/frontend/component-guidelines.md](.trellis/spec/frontend/component-guidelines.md)**，同时避免将一端专属术语原样照搬到另一端。详见 [.trellis/spec/frontend/quality-guidelines.md](.trellis/spec/frontend/quality-guidelines.md)。

@@ -61,6 +61,14 @@ These guides help you **ask the right questions before coding**.
 
 → Read [Release, Versioning & Hotfix Guide](./release-and-hotfix-guide.md)
 
+### When Implementing or Modifying Desktop / Mobile Features
+
+- [ ] Does this feature, interaction model, or copy belong on **both** `apps/desktop` and `apps/mobile`?
+- [ ] Are both platforms reusing the same `packages/core` domain helpers and `packages/core/src/i18n` keys?
+- [ ] If the UI structure or wording intentionally differs between PC and Mobile, is there a concrete platform/ergonomics reason—and is that reason documented (not silent drift or leaked terms like "侧栏" on mobile)?
+
+→ Read [Quality Guidelines](../frontend/quality-guidelines.md) and [Component Guidelines](../frontend/component-guidelines.md)
+
 ### When Adding Error Handling, Logging, or Tests
 
 - [ ] Use `@macrohard-todo/core` `createLogger(...)` / Rust `logging::{info,warn,error}` — never log raw credentials or write diagnostics to MCP `stdout`

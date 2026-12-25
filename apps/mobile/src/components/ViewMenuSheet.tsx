@@ -20,13 +20,16 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleDot,
   Edit3,
   Folder,
   FolderMinus,
   ImagePlus,
   Palette,
+  Plus,
   RotateCcw,
   Trash2,
+  Upload,
   X,
 } from "lucide-react-native";
 import {
@@ -46,6 +49,7 @@ import {
   type ListTheme,
   type SortKey,
   type TaskGroup,
+  type ThemeImage,
 } from "@macrohard-todo/core";
 import {
   mobileAdapter,
@@ -77,7 +81,15 @@ interface ViewMenuSheetProps {
   onDeleteList?: () => void;
 }
 
-type SubMode = "main" | "rename" | "sort" | "theme" | "customColor" | "group";
+type SubMode =
+  | "main"
+  | "rename"
+  | "sort"
+  | "theme"
+  | "accent"
+  | "customize"
+  | "group";
+type CustomizeTab = "color" | "image";
 
 export function ViewMenuSheet({
   visible,
@@ -102,8 +114,14 @@ export function ViewMenuSheet({
   const palette = usePalette();
   const { locale, t } = useI18n();
   const [mode, setMode] = useState<SubMode>(initialMode);
+  const [customizeTab, setCustomizeTab] = useState<CustomizeTab>("color");
   const [draftName, setDraftName] = useState(title);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  /** undefined = 未修改当前背景图；null = 准备移除背景图；ThemeImage = 准备应用的新图 */
+  const [stagedImage, setStagedImage] = useState<ThemeImage | null | undefined>(
+    undefined,
+  );
   const [customHexDraft, setCustomHexDraft] = useState("#2564cf");
   const [customHexError, setCustomHexError] = useState<string | null>(null);
   const [draggingColorPicker, setDraggingColorPicker] = useState(false);
@@ -111,7 +129,10 @@ export function ViewMenuSheet({
   useEffect(() => {
     if (visible) {
       setMode(initialMode);
+      setCustomizeTab("color");
       setCustomHexError(null);
+      setUploadError(null);
+      setStagedImage(undefined);
       setDraggingColorPicker(false);
     }
   }, [visible, initialMode]);
@@ -120,26 +141,62 @@ export function ViewMenuSheet({
     ? normalizeHexColor(currentTheme?.color?.match(/#[0-9a-fA-F]{6}/)?.[0] ?? "")
     : undefined;
 
-  const openCustomColorPicker = () => {
+  const activeAccentOption = currentTheme?.accent
+    ? LIST_ACCENT_COLORS.find(
+        (opt) => opt.hex.toLowerCase() === currentTheme.accent?.toLowerCase(),
+      )
+    : undefined;
+
+  const displayedCustomImage =
+    stagedImage === undefined ? currentTheme?.image : stagedImage;
+
+  const openCustomize = (tab: CustomizeTab) => {
     const seed =
       activeCustomHex ??
       currentTheme?.color?.match(/#[0-9a-fA-F]{6}/g)?.slice(-1)[0] ??
       "#2564cf";
     setCustomHexDraft(seed);
     setCustomHexError(null);
-    setMode("customColor");
+    setUploadError(null);
+    setStagedImage(undefined);
+    setDraggingColorPicker(false);
+    setCustomizeTab(tab);
+    setMode("customize");
   };
 
-  const commitCustomColor = () => {
-    const normalized = normalizeHexColor(customHexDraft);
-    if (!normalized) {
-      setCustomHexError(t("theme.customColorInvalid"));
+  const commitCustomize = () => {
+    if (customizeTab === "color") {
+      const normalized = normalizeHexColor(customHexDraft);
+      if (!normalized) {
+        setCustomHexError(t("theme.customColorInvalid"));
+        return;
+      }
+      applyThemePreservingEmoji({ color: normalized });
+      setCustomHexError(null);
+      setMode("theme");
       return;
     }
-    applyThemePreservingEmoji({ color: normalized });
-    setCustomHexError(null);
-    setMode("theme");
+
+    if (stagedImage === null) {
+      applyThemePreservingEmoji(undefined);
+      setStagedImage(undefined);
+      setMode("theme");
+      return;
+    }
+    if (stagedImage) {
+      applyThemePreservingEmoji({ image: stagedImage });
+      setStagedImage(undefined);
+      setMode("theme");
+      return;
+    }
+    if (currentTheme?.image) {
+      setMode("theme");
+    }
   };
+
+  const applyCustomizeDisabled =
+    customizeTab === "image" &&
+    (uploadingImage || (stagedImage === undefined && !currentTheme?.image));
 
   const applyThemePreservingEmoji = (
     next: Omit<ListTheme, "emoji" | "accent"> | undefined,
@@ -171,6 +228,7 @@ export function ViewMenuSheet({
 
   const handlePickCustomBackground = async () => {
     if (uploadingImage) return;
+    setUploadError(null);
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
@@ -186,25 +244,20 @@ export function ViewMenuSheet({
       setUploadingImage(true);
       setPendingAttachmentMeta(asset.uri, asset.fileName, asset.mimeType);
       const info = await mobileAdapter.attachmentAdd(asset.uri);
-      applyThemePreservingEmoji({
-        image: {
-          relPath: info.relPath,
-          mime: info.mime,
-          name: info.name,
-          size: info.size,
-        },
+      setStagedImage({
+        relPath: info.relPath,
+        mime: info.mime,
+        name: info.name,
+        size: info.size,
       });
       if (info.size > 12 * 1024 * 1024) {
-        Alert.alert(t("theme.change"), t("theme.largeImageWarn"));
+        setUploadError(t("theme.largeImageWarn"));
       }
     } catch (err) {
       createLogger("mobile.theme").warn("Pick custom theme background failed", {
         error: formatLogError(err),
       });
-      Alert.alert(
-        t("theme.change"),
-        err instanceof Error ? err.message : String(err),
-      );
+      setUploadError(err instanceof Error ? err.message : String(err));
     } finally {
       setUploadingImage(false);
     }
@@ -266,11 +319,13 @@ export function ViewMenuSheet({
       ? t("sort.label")
       : mode === "theme"
         ? t("theme.change")
-        : mode === "customColor"
-          ? t("theme.customColor")
-          : mode === "group"
-            ? t("list.moveToGroup")
-            : t("list.options");
+        : mode === "accent"
+          ? t("theme.listAccent")
+          : mode === "customize"
+            ? t("theme.customizeTitle")
+            : mode === "group"
+              ? t("list.moveToGroup")
+              : t("list.options");
 
   if (!visible) return null;
 
@@ -323,7 +378,7 @@ export function ViewMenuSheet({
           >
             <View style={[styles.handle, { backgroundColor: palette.border }]} />
             <View style={styles.headerRow}>
-              {mode === "customColor" ? (
+              {mode === "customize" ? (
                 <Pressable
                   style={styles.headerLeft}
                   onPress={() => setMode("theme")}
@@ -345,10 +400,11 @@ export function ViewMenuSheet({
               <Text style={[styles.headerTitle, { color: palette.text }]}>
                 {headerLabel}
               </Text>
-              {mode === "customColor" ? (
+              {mode === "customize" ? (
                 <Pressable
                   style={styles.headerRight}
-                  onPress={commitCustomColor}
+                  disabled={applyCustomizeDisabled}
+                  onPress={commitCustomize}
                   hitSlop={10}
                 >
                   <Text
@@ -356,6 +412,7 @@ export function ViewMenuSheet({
                       color: palette.accent,
                       fontSize: 16,
                       fontWeight: "600",
+                      opacity: applyCustomizeDisabled ? 0.4 : 1,
                     }}
                   >
                     {t("theme.customColorApply")}
@@ -414,92 +471,78 @@ export function ViewMenuSheet({
                 );
               })}
             </ScrollView>
+          ) : mode === "accent" ? (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.themeBody}
+            >
+              {/* 对齐 PC 端纯色块网格与反冗余小字原则：移动端无“侧栏”概念，不展示额外说明文案 */}
+              <View style={styles.accentGrid}>
+                <Pressable
+                  style={[
+                    styles.accentTile,
+                    styles.accentTileNone,
+                    {
+                      backgroundColor: palette.bgGrouped,
+                      borderColor: !currentTheme?.accent
+                        ? palette.accent
+                        : palette.border,
+                      borderStyle: !currentTheme?.accent ? "solid" : "dashed",
+                      borderWidth: !currentTheme?.accent ? 2 : 1,
+                    },
+                  ]}
+                  onPress={() => applyListAccent(undefined)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: !currentTheme?.accent }}
+                >
+                  <Text
+                    style={[
+                      styles.accentNoneText,
+                      {
+                        color: !currentTheme?.accent
+                          ? palette.accent
+                          : palette.textSecondary,
+                      },
+                    ]}
+                  >
+                    {t("theme.listAccentAuto")}
+                  </Text>
+                </Pressable>
+                {LIST_ACCENT_COLORS.map((opt) => {
+                  const selected =
+                    currentTheme?.accent?.toLowerCase() ===
+                    opt.hex.toLowerCase();
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      style={[
+                        styles.accentTile,
+                        { backgroundColor: opt.hex },
+                        selected && {
+                          borderWidth: 2,
+                          borderColor: palette.accent,
+                        },
+                      ]}
+                      onPress={() =>
+                        applyListAccent(selected ? undefined : opt.hex)
+                      }
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      accessibilityLabel={t(opt.labelKey)}
+                    >
+                      {selected ? (
+                        <Check size={14} color="#ffffff" strokeWidth={3} />
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
           ) : mode === "theme" ? (
             <ScrollView
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.themeBody}
             >
-              {listId ? (
-                <View style={styles.accentSection}>
-                  <Text
-                    style={[
-                      styles.sectionTitle,
-                      { color: palette.textSecondary, marginBottom: 4 },
-                    ]}
-                  >
-                    {t("theme.listAccent")}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.accentHint,
-                      { color: palette.textMuted },
-                    ]}
-                  >
-                    {t("theme.listAccentHint")}
-                  </Text>
-                  <View style={styles.accentGrid}>
-                    <Pressable
-                      style={[
-                        styles.accentTile,
-                        styles.accentTileNone,
-                        {
-                          backgroundColor: palette.bgGrouped,
-                          borderColor: !currentTheme?.accent
-                            ? palette.accent
-                            : palette.border,
-                          borderStyle: !currentTheme?.accent ? "solid" : "dashed",
-                          borderWidth: !currentTheme?.accent ? 2 : 1,
-                        },
-                      ]}
-                      onPress={() => applyListAccent(undefined)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: !currentTheme?.accent }}
-                    >
-                      <Text
-                        style={[
-                          styles.accentNoneText,
-                          {
-                            color: !currentTheme?.accent
-                              ? palette.accent
-                              : palette.textSecondary,
-                          },
-                        ]}
-                      >
-                        {t("theme.listAccentAuto")}
-                      </Text>
-                    </Pressable>
-                    {LIST_ACCENT_COLORS.map((opt) => {
-                      const selected =
-                        currentTheme?.accent?.toLowerCase() ===
-                        opt.hex.toLowerCase();
-                      return (
-                        <Pressable
-                          key={opt.id}
-                          style={[
-                            styles.accentTile,
-                            { backgroundColor: opt.hex },
-                            selected && {
-                              borderWidth: 2,
-                              borderColor: palette.accent,
-                            },
-                          ]}
-                          onPress={() =>
-                            applyListAccent(selected ? undefined : opt.hex)
-                          }
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: selected }}
-                          accessibilityLabel={t(opt.labelKey)}
-                        >
-                          {selected ? (
-                            <Check size={14} color="#ffffff" strokeWidth={3} />
-                          ) : null}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-              ) : null}
-
               <View style={styles.sectionHeader}>
                 <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
                   {t("theme.colorsTitle")}
@@ -522,12 +565,13 @@ export function ViewMenuSheet({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.swatchRow}
               >
-                <Pressable
-                  key="custom-color"
-                  style={styles.swatchItem}
-                  onPress={openCustomColorPicker}
-                >
-                  {activeCustomHex ? (
+                {activeCustomHex ? (
+                  <Pressable
+                    key="custom-color"
+                    style={styles.swatchItemWide}
+                    onPress={() => openCustomize("color")}
+                    accessibilityLabel={t("theme.customColor")}
+                  >
                     <LinearGradient
                       colors={
                         parseGradientStops(activeCustomHex) ?? [
@@ -550,27 +594,14 @@ export function ViewMenuSheet({
                         strokeWidth={3}
                       />
                     </LinearGradient>
-                  ) : (
-                    <View
-                      style={[
-                        styles.colorCircle,
-                        {
-                          backgroundColor: palette.bgGrouped,
-                          borderWidth: 1,
-                          borderColor: palette.border,
-                        },
-                      ]}
+                    <Text
+                      style={[styles.swatchLabel, { color: palette.textSecondary }]}
+                      numberOfLines={1}
                     >
-                      <Palette size={18} color={palette.accent} />
-                    </View>
-                  )}
-                  <Text
-                    style={[styles.swatchLabel, { color: palette.textSecondary }]}
-                    numberOfLines={1}
-                  >
-                    {t("theme.customColor")}
-                  </Text>
-                </Pressable>
+                      {activeCustomHex.toUpperCase()}
+                    </Text>
+                  </Pressable>
+                ) : null}
                 {THEME_COLORS.map((c) => {
                   const stops = parseGradientStops(c.value) ?? ["#5f7dc6", "#7d97dd"];
                   const selected = currentTheme?.color === c.value;
@@ -621,59 +652,48 @@ export function ViewMenuSheet({
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.swatchRow}
               >
-                {/* 自定义背景图片上传/预览 */}
-                <Pressable
-                  style={styles.wallItem}
-                  disabled={uploadingImage}
-                  onPress={() => void handlePickCustomBackground()}
-                >
-                  <View
-                    style={[
-                      styles.wallThumbWrap,
-                      styles.customWallBox,
-                      {
-                        backgroundColor: palette.bgGrouped,
-                        borderColor: currentTheme?.image
-                          ? palette.accent
-                          : palette.border,
-                        borderWidth: currentTheme?.image ? 2.5 : 1,
-                      },
-                    ]}
+                {currentTheme?.image ? (
+                  <Pressable
+                    style={styles.wallItem}
+                    onPress={() => openCustomize("image")}
+                    accessibilityLabel={t("theme.customImage")}
                   >
-                    {uploadingImage ? (
-                      <ActivityIndicator size="small" color={palette.accent} />
-                    ) : currentTheme?.image ? (
-                      <>
-                        <Image
-                          source={{
-                            uri: resolveAttachmentUri(currentTheme.image.relPath),
-                          }}
-                          style={styles.wallThumb}
-                          resizeMode="cover"
-                        />
-                        <Pressable
-                          style={styles.wallRemoveBtn}
-                          hitSlop={6}
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            applyThemePreservingEmoji(undefined);
-                          }}
-                          accessibilityLabel={t("theme.deleteBackground")}
-                        >
-                          <X size={12} color="#ffffff" strokeWidth={3} />
-                        </Pressable>
-                      </>
-                    ) : (
-                      <ImagePlus size={20} color={palette.accent} />
-                    )}
-                  </View>
-                  <Text
-                    style={[styles.swatchLabel, { color: palette.textSecondary }]}
-                    numberOfLines={1}
-                  >
-                    {t("theme.customImage")}
-                  </Text>
-                </Pressable>
+                    <View
+                      style={[
+                        styles.wallThumbWrap,
+                        {
+                          borderColor: palette.accent,
+                          borderWidth: 2.5,
+                        },
+                      ]}
+                    >
+                      <Image
+                        source={{
+                          uri: resolveAttachmentUri(currentTheme.image.relPath),
+                        }}
+                        style={styles.wallThumb}
+                        resizeMode="cover"
+                      />
+                      <Pressable
+                        style={styles.wallRemoveBtn}
+                        hitSlop={6}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          applyThemePreservingEmoji(undefined);
+                        }}
+                        accessibilityLabel={t("theme.deleteBackground")}
+                      >
+                        <X size={12} color="#ffffff" strokeWidth={3} />
+                      </Pressable>
+                    </View>
+                    <Text
+                      style={[styles.swatchLabel, { color: palette.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {t("theme.customImage")}
+                    </Text>
+                  </Pressable>
+                ) : null}
 
                 {THEME_PRESETS.map((preset) => {
                   const selected = currentTheme?.preset === preset.id;
@@ -711,23 +731,237 @@ export function ViewMenuSheet({
                   );
                 })}
               </ScrollView>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.customizeEntry,
+                  {
+                    backgroundColor: palette.bgGrouped,
+                    borderColor: palette.border,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+                onPress={() =>
+                  openCustomize(currentTheme?.image ? "image" : "color")
+                }
+              >
+                <View
+                  style={[
+                    styles.customizeEntryIcon,
+                    { backgroundColor: palette.card, borderColor: palette.border },
+                  ]}
+                >
+                  <Plus size={18} color={palette.accent} />
+                </View>
+                <Text
+                  style={[styles.customizeEntryTitle, { color: palette.text }]}
+                  numberOfLines={1}
+                >
+                  {t("theme.customizeTitle")}
+                </Text>
+                {activeCustomHex ? (
+                  <View
+                    style={[
+                      styles.menuAccentDot,
+                      { backgroundColor: activeCustomHex, borderColor: palette.border },
+                    ]}
+                  />
+                ) : null}
+                <ChevronRight size={18} color={palette.textMuted} />
+              </Pressable>
             </ScrollView>
-          ) : mode === "customColor" ? (
+          ) : mode === "customize" ? (
             <ScrollView
               showsVerticalScrollIndicator={false}
               scrollEnabled={!draggingColorPicker}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.themeBody}
             >
-              <MobileColorPicker
-                value={customHexDraft}
-                error={customHexError}
-                onChange={(next) => {
-                  setCustomHexDraft(next);
-                  setCustomHexError(null);
-                }}
-                onDragChange={setDraggingColorPicker}
-              />
+              <View
+                style={[
+                  styles.segmented,
+                  { backgroundColor: palette.bgGrouped },
+                ]}
+                accessibilityRole="tablist"
+              >
+                <Pressable
+                  style={[
+                    styles.segmentedItem,
+                    customizeTab === "color" && [
+                      styles.segmentedItemActive,
+                      { backgroundColor: palette.card },
+                    ],
+                  ]}
+                  onPress={() => setCustomizeTab("color")}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: customizeTab === "color" }}
+                >
+                  <Text
+                    style={[
+                      styles.segmentedText,
+                      {
+                        color:
+                          customizeTab === "color"
+                            ? palette.text
+                            : palette.textSecondary,
+                        fontWeight: customizeTab === "color" ? "600" : "500",
+                      },
+                    ]}
+                  >
+                    {t("theme.customColor")}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.segmentedItem,
+                    customizeTab === "image" && [
+                      styles.segmentedItemActive,
+                      { backgroundColor: palette.card },
+                    ],
+                  ]}
+                  onPress={() => setCustomizeTab("image")}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: customizeTab === "image" }}
+                >
+                  <Text
+                    style={[
+                      styles.segmentedText,
+                      {
+                        color:
+                          customizeTab === "image"
+                            ? palette.text
+                            : palette.textSecondary,
+                        fontWeight: customizeTab === "image" ? "600" : "500",
+                      },
+                    ]}
+                  >
+                    {t("theme.customImage")}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {customizeTab === "color" ? (
+                <MobileColorPicker
+                  value={customHexDraft}
+                  error={customHexError}
+                  onChange={(next) => {
+                    setCustomHexDraft(next);
+                    setCustomHexError(null);
+                  }}
+                  onDragChange={setDraggingColorPicker}
+                />
+              ) : (
+                <View style={styles.customImagePanel}>
+                  {displayedCustomImage ? (
+                    <View
+                      style={[
+                        styles.customImageCard,
+                        {
+                          backgroundColor: palette.bgGrouped,
+                          borderColor: palette.border,
+                        },
+                      ]}
+                    >
+                      <Image
+                        source={{
+                          uri: resolveAttachmentUri(displayedCustomImage.relPath),
+                        }}
+                        style={styles.customImagePreview}
+                        resizeMode="cover"
+                      />
+                      <View style={styles.customImageFooter}>
+                        <Text
+                          style={[
+                            styles.customImageName,
+                            { color: palette.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {displayedCustomImage.name}
+                        </Text>
+                        <View style={styles.customImageActions}>
+                          <Pressable
+                            style={[
+                              styles.customImageBtn,
+                              {
+                                backgroundColor: palette.card,
+                                borderColor: palette.border,
+                              },
+                            ]}
+                            disabled={uploadingImage}
+                            onPress={() => void handlePickCustomBackground()}
+                          >
+                            <Upload size={14} color={palette.text} />
+                            <Text
+                              style={[
+                                styles.customImageBtnText,
+                                { color: palette.text },
+                              ]}
+                            >
+                              {t("theme.replaceImage")}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            style={[
+                              styles.customImageBtn,
+                              {
+                                backgroundColor: palette.card,
+                                borderColor: palette.border,
+                              },
+                            ]}
+                            disabled={uploadingImage}
+                            onPress={() => {
+                              setStagedImage(null);
+                              setUploadError(null);
+                            }}
+                          >
+                            <Trash2 size={14} color={palette.danger} />
+                            <Text
+                              style={[
+                                styles.customImageBtnText,
+                                { color: palette.danger },
+                              ]}
+                            >
+                              {t("theme.deleteBackground")}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  ) : (
+                    <Pressable
+                      style={[
+                        styles.customImageDrop,
+                        {
+                          backgroundColor: palette.bgGrouped,
+                          borderColor: palette.border,
+                        },
+                      ]}
+                      disabled={uploadingImage}
+                      onPress={() => void handlePickCustomBackground()}
+                    >
+                      {uploadingImage ? (
+                        <ActivityIndicator size="small" color={palette.accent} />
+                      ) : (
+                        <ImagePlus size={28} color={palette.accent} />
+                      )}
+                      <Text
+                        style={[
+                          styles.customImageDropText,
+                          { color: palette.textSecondary },
+                        ]}
+                      >
+                        {t("theme.pickImage")}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {uploadError ? (
+                    <Text style={[styles.uploadErrorText, { color: palette.danger }]}>
+                      {uploadError}
+                    </Text>
+                  ) : null}
+                </View>
+              )}
             </ScrollView>
           ) : mode === "group" ? (
             <ScrollView
@@ -828,6 +1062,47 @@ export function ViewMenuSheet({
                 </Text>
                 <ChevronRight size={18} color={palette.textMuted} />
               </Pressable>
+
+              {listId ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.menuRow,
+                    pressed && { backgroundColor: palette.bgGrouped },
+                  ]}
+                  onPress={() => setMode("accent")}
+                >
+                  <CircleDot size={20} color={palette.textSecondary} />
+                  <Text
+                    style={[styles.menuRowText, { color: palette.text, flex: 1 }]}
+                  >
+                    {t("theme.listAccent")}
+                  </Text>
+                  <View style={styles.menuRowAccentWrap}>
+                    {currentTheme?.accent ? (
+                      <View
+                        style={[
+                          styles.menuAccentDot,
+                          {
+                            backgroundColor: currentTheme.accent,
+                            borderColor: palette.border,
+                          },
+                        ]}
+                      />
+                    ) : null}
+                    <Text
+                      style={[styles.menuRowValue, { color: palette.textMuted }]}
+                      numberOfLines={1}
+                    >
+                      {activeAccentOption
+                        ? t(activeAccentOption.labelKey)
+                        : currentTheme?.accent
+                          ? currentTheme.accent.toUpperCase()
+                          : t("theme.listAccentAuto")}
+                    </Text>
+                  </View>
+                  <ChevronRight size={18} color={palette.textMuted} />
+                </Pressable>
+              ) : null}
 
               {canManageList && groups.length > 0 && onMoveToGroup ? (
                 <Pressable
@@ -956,14 +1231,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
-  accentSection: {
-    marginBottom: 16,
-  },
-  accentHint: {
-    fontSize: 12,
-    lineHeight: 17,
-    marginBottom: 10,
-  },
   accentGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -992,6 +1259,11 @@ const styles = StyleSheet.create({
     width: 48,
     gap: 5,
   },
+  swatchItemWide: {
+    alignItems: "center",
+    minWidth: 62,
+    gap: 5,
+  },
   colorCircle: {
     width: 42,
     height: 42,
@@ -1018,10 +1290,6 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-  customWallBox: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
   wallRemoveBtn: {
     position: "absolute",
     top: 3,
@@ -1043,5 +1311,115 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(37, 100, 207, 0.9)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  menuRowAccentWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  menuAccentDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  customizeEntry: {
+    marginTop: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  customizeEntryIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  customizeEntryTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  segmented: {
+    flexDirection: "row",
+    padding: 3,
+    borderRadius: 10,
+    marginBottom: 16,
+  },
+  segmentedItem: {
+    width: "50%",
+    height: 34,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segmentedItemActive: {
+    shadowColor: "#000000",
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segmentedText: {
+    fontSize: 14,
+  },
+  customImagePanel: {
+    gap: 12,
+  },
+  customImageCard: {
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  customImagePreview: {
+    width: "100%",
+    height: 164,
+  },
+  customImageFooter: {
+    padding: 12,
+    gap: 10,
+  },
+  customImageName: {
+    fontSize: 13,
+  },
+  customImageActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  customImageBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    height: 38,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  customImageBtnText: {
+    fontSize: 13.5,
+    fontWeight: "500",
+  },
+  customImageDrop: {
+    height: 156,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  customImageDropText: {
+    fontSize: 14.5,
+    fontWeight: "500",
+  },
+  uploadErrorText: {
+    fontSize: 12.5,
   },
 });
