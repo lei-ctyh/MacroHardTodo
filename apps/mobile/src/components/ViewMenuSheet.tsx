@@ -61,6 +61,7 @@ import { PRESET_BACKGROUNDS } from "../theme/backgrounds";
 import { usePalette } from "../theme/colors";
 import { MobileColorPicker } from "./MobileColorPicker";
 import { NameCard } from "./NameCard";
+import { PickerValueRow } from "./PickerValueRow";
 
 interface ViewMenuSheetProps {
   visible: boolean;
@@ -541,234 +542,215 @@ export function ViewMenuSheet({
           ) : mode === "theme" ? (
             <ScrollView
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.themeBody}
+              contentContainerStyle={styles.themeScrollBody}
             >
-              <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
-                  {t("theme.colorsTitle")}
-                </Text>
-                {hasVisualTheme ? (
-                  <Pressable
-                    style={styles.resetBtn}
-                    onPress={() => applyThemePreservingEmoji(undefined)}
-                    hitSlop={8}
-                  >
-                    <RotateCcw size={13} color={palette.accent} />
-                    <Text style={{ color: palette.accent, fontSize: 13 }}>
-                      {t("theme.resetShort")}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.swatchRow}
-              >
-                {activeCustomHex ? (
-                  <Pressable
-                    key="custom-color"
-                    style={styles.swatchItemWide}
-                    onPress={() => openCustomize("color")}
-                    accessibilityLabel={t("theme.customColor")}
-                  >
-                    <LinearGradient
-                      colors={
-                        parseGradientStops(activeCustomHex) ?? [
-                          activeCustomHex,
-                          activeCustomHex,
-                        ]
-                      }
-                      style={[
-                        styles.colorCircle,
-                        { borderWidth: 2.5, borderColor: palette.accent },
-                      ]}
-                    >
-                      <Check
-                        size={16}
-                        color={
-                          isLightThemeColor(activeCustomHex)
-                            ? "#1c1c1e"
-                            : "#ffffff"
-                        }
-                        strokeWidth={3}
-                      />
-                    </LinearGradient>
-                    <Text
-                      style={[styles.swatchLabel, { color: palette.textSecondary }]}
-                      numberOfLines={1}
-                    >
-                      {activeCustomHex.toUpperCase()}
-                    </Text>
-                  </Pressable>
-                ) : null}
-                {THEME_COLORS.map((c) => {
-                  const stops = parseGradientStops(c.value) ?? ["#5f7dc6", "#7d97dd"];
-                  const selected = currentTheme?.color === c.value;
-                  return (
+              <View style={styles.themeSection}>
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+                    {t("theme.colorsTitle")}
+                  </Text>
+                  {hasVisualTheme ? (
                     <Pressable
-                      key={c.value}
-                      style={styles.swatchItem}
-                      onPress={() =>
-                        applyThemePreservingEmoji({ color: c.value })
-                      }
+                      style={styles.resetBtn}
+                      onPress={() => applyThemePreservingEmoji(undefined)}
+                      hitSlop={8}
+                    >
+                      <RotateCcw size={13} color={palette.accent} />
+                      <Text style={{ color: palette.accent, fontSize: 13 }}>
+                        {t("theme.resetShort")}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.swatchRow}
+                >
+                  {activeCustomHex ? (
+                    <Pressable
+                      key="custom-color"
+                      style={styles.swatchItemWide}
+                      onPress={() => openCustomize("color")}
+                      accessibilityLabel={t("theme.customColor")}
                     >
                       <LinearGradient
-                        colors={stops}
+                        colors={
+                          parseGradientStops(activeCustomHex) ?? [
+                            activeCustomHex,
+                            activeCustomHex,
+                          ]
+                        }
                         style={[
                           styles.colorCircle,
-                          selected && { borderWidth: 2.5, borderColor: palette.accent },
+                          { borderWidth: 2.5, borderColor: palette.accent },
                         ]}
                       >
-                        {selected ? (
-                          <Check
-                            size={16}
-                            color={c.light ? "#1c1c1e" : "#ffffff"}
-                            strokeWidth={3}
-                          />
-                        ) : null}
+                        <Check
+                          size={16}
+                          color={
+                            isLightThemeColor(activeCustomHex)
+                              ? "#1c1c1e"
+                              : "#ffffff"
+                          }
+                          strokeWidth={3}
+                        />
                       </LinearGradient>
                       <Text
                         style={[styles.swatchLabel, { color: palette.textSecondary }]}
                         numberOfLines={1}
                       >
-                        {themeColorName(c, locale)}
+                        {activeCustomHex.toUpperCase()}
                       </Text>
                     </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              <Text
-                style={[
-                  styles.sectionTitle,
-                  { color: palette.textSecondary, marginTop: 16, marginBottom: 8 },
-                ]}
-              >
-                {t("theme.photos")}
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.swatchRow}
-              >
-                {currentTheme?.image ? (
-                  <Pressable
-                    style={styles.wallItem}
-                    onPress={() => openCustomize("image")}
-                    accessibilityLabel={t("theme.customImage")}
-                  >
-                    <View
-                      style={[
-                        styles.wallThumbWrap,
-                        {
-                          borderColor: palette.accent,
-                          borderWidth: 2.5,
-                        },
-                      ]}
-                    >
-                      <Image
-                        source={{
-                          uri: resolveAttachmentUri(currentTheme.image.relPath),
-                        }}
-                        style={styles.wallThumb}
-                        resizeMode="cover"
-                      />
+                  ) : null}
+                  {THEME_COLORS.map((c) => {
+                    const stops = parseGradientStops(c.value) ?? ["#5f7dc6", "#7d97dd"];
+                    const selected = currentTheme?.color === c.value;
+                    return (
                       <Pressable
-                        style={styles.wallRemoveBtn}
-                        hitSlop={6}
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          applyThemePreservingEmoji(undefined);
-                        }}
-                        accessibilityLabel={t("theme.deleteBackground")}
+                        key={c.value}
+                        style={styles.swatchItem}
+                        onPress={() =>
+                          applyThemePreservingEmoji({ color: c.value })
+                        }
                       >
-                        <X size={12} color="#ffffff" strokeWidth={3} />
+                        <LinearGradient
+                          colors={stops}
+                          style={[
+                            styles.colorCircle,
+                            selected && { borderWidth: 2.5, borderColor: palette.accent },
+                          ]}
+                        >
+                          {selected ? (
+                            <Check
+                              size={16}
+                              color={c.light ? "#1c1c1e" : "#ffffff"}
+                              strokeWidth={3}
+                            />
+                          ) : null}
+                        </LinearGradient>
+                        <Text
+                          style={[styles.swatchLabel, { color: palette.textSecondary }]}
+                          numberOfLines={1}
+                        >
+                          {themeColorName(c, locale)}
+                        </Text>
                       </Pressable>
-                    </View>
-                    <Text
-                      style={[styles.swatchLabel, { color: palette.textSecondary }]}
-                      numberOfLines={1}
-                    >
-                      {t("theme.customImage")}
-                    </Text>
-                  </Pressable>
-                ) : null}
+                    );
+                  })}
+                </ScrollView>
 
-                {THEME_PRESETS.map((preset) => {
-                  const selected = currentTheme?.preset === preset.id;
-                  const src = PRESET_BACKGROUNDS[preset.id];
-                  return (
+                <Text
+                  style={[
+                    styles.sectionTitle,
+                    { color: palette.textSecondary, marginTop: 16, marginBottom: 8 },
+                  ]}
+                >
+                  {t("theme.photos")}
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.swatchRow}
+                >
+                  {currentTheme?.image ? (
                     <Pressable
-                      key={preset.id}
                       style={styles.wallItem}
-                      onPress={() =>
-                        applyThemePreservingEmoji({ preset: preset.id })
-                      }
+                      onPress={() => openCustomize("image")}
+                      accessibilityLabel={t("theme.customImage")}
                     >
                       <View
                         style={[
                           styles.wallThumbWrap,
-                          selected && { borderWidth: 2.5, borderColor: palette.accent },
+                          {
+                            borderColor: palette.accent,
+                            borderWidth: 2.5,
+                          },
                         ]}
                       >
-                        {src ? (
-                          <Image source={src} style={styles.wallThumb} resizeMode="cover" />
-                        ) : null}
-                        {selected ? (
-                          <View style={styles.wallCheck}>
-                            <Check size={14} color="#ffffff" strokeWidth={3} />
-                          </View>
-                        ) : null}
+                        <Image
+                          source={{
+                            uri: resolveAttachmentUri(currentTheme.image.relPath),
+                          }}
+                          style={styles.wallThumb}
+                          resizeMode="cover"
+                        />
+                        <Pressable
+                          style={styles.wallRemoveBtn}
+                          hitSlop={6}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            applyThemePreservingEmoji(undefined);
+                          }}
+                          accessibilityLabel={t("theme.deleteBackground")}
+                        >
+                          <X size={12} color="#ffffff" strokeWidth={3} />
+                        </Pressable>
                       </View>
                       <Text
                         style={[styles.swatchLabel, { color: palette.textSecondary }]}
                         numberOfLines={1}
                       >
-                        {themePresetName(preset, locale)}
+                        {t("theme.customImage")}
                       </Text>
                     </Pressable>
-                  );
-                })}
-              </ScrollView>
+                  ) : null}
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.customizeEntry,
-                  {
-                    backgroundColor: palette.bgGrouped,
-                    borderColor: palette.border,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                ]}
+                  {THEME_PRESETS.map((preset) => {
+                    const selected = currentTheme?.preset === preset.id;
+                    const src = PRESET_BACKGROUNDS[preset.id];
+                    return (
+                      <Pressable
+                        key={preset.id}
+                        style={styles.wallItem}
+                        onPress={() =>
+                          applyThemePreservingEmoji({ preset: preset.id })
+                        }
+                      >
+                        <View
+                          style={[
+                            styles.wallThumbWrap,
+                            selected && { borderWidth: 2.5, borderColor: palette.accent },
+                          ]}
+                        >
+                          {src ? (
+                            <Image source={src} style={styles.wallThumb} resizeMode="cover" />
+                          ) : null}
+                          {selected ? (
+                            <View style={styles.wallCheck}>
+                              <Check size={14} color="#ffffff" strokeWidth={3} />
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text
+                          style={[styles.swatchLabel, { color: palette.textSecondary }]}
+                          numberOfLines={1}
+                        >
+                          {themePresetName(preset, locale)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              <PickerValueRow
+                mode="navigate"
+                divider="top"
+                icon={<Plus size={20} color={palette.textSecondary} />}
+                label={t("theme.customizeTitle")}
+                value={
+                  activeCustomHex
+                    ? activeCustomHex.toUpperCase()
+                    : currentTheme?.image
+                      ? t("theme.customImage")
+                      : ""
+                }
                 onPress={() =>
                   openCustomize(currentTheme?.image ? "image" : "color")
                 }
-              >
-                <View
-                  style={[
-                    styles.customizeEntryIcon,
-                    { backgroundColor: palette.card, borderColor: palette.border },
-                  ]}
-                >
-                  <Plus size={18} color={palette.accent} />
-                </View>
-                <Text
-                  style={[styles.customizeEntryTitle, { color: palette.text }]}
-                  numberOfLines={1}
-                >
-                  {t("theme.customizeTitle")}
-                </Text>
-                {activeCustomHex ? (
-                  <View
-                    style={[
-                      styles.menuAccentDot,
-                      { backgroundColor: activeCustomHex, borderColor: palette.border },
-                    ]}
-                  />
-                ) : null}
-                <ChevronRight size={18} color={palette.textMuted} />
-              </Pressable>
+              />
             </ScrollView>
           ) : mode === "customize" ? (
             <ScrollView
@@ -1216,6 +1198,14 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 16,
   },
+  themeScrollBody: {
+    paddingBottom: 4,
+  },
+  themeSection: {
+    paddingHorizontal: 18,
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1322,29 +1312,6 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  customizeEntry: {
-    marginTop: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  customizeEntryIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  customizeEntryTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: "500",
   },
   segmented: {
     flexDirection: "row",

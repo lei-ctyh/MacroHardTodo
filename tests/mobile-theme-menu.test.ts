@@ -33,6 +33,8 @@ describe("mobile theme menu parity with desktop (#38)", () => {
   it("merges custom color and custom image into one segmented customize mode", () => {
     expect(sheetSrc).toContain('| "customize"');
     expect(sheetSrc).toContain('t("theme.customizeTitle")');
+    expect(sheetSrc).toContain("<PickerValueRow");
+    expect(sheetSrc).toContain('divider="top"');
 
     const customizeStart = sheetSrc.indexOf(') : mode === "customize" ? (');
     const groupStart = sheetSrc.indexOf(') : mode === "group" ? (');
