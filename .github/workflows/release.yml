@@ -332,6 +332,7 @@ jobs:
           fi
           mkdir -p Payload
           cp -R "$APP" Payload/
+          node ../scripts/verify-ios-min-version.mjs Payload --max-ios 16.2
           zip -r "${OUT}" Payload
           gh release upload "${TAG}" "${OUT}" -R "${{ github.repository }}" --clobber
 
