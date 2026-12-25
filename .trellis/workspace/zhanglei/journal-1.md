@@ -1195,3 +1195,25 @@ Added shared agentBridgeGuide pure logic and tests in packages/core, bilingual z
 ### Status
 
 [OK] **Completed**
+
+
+## Session 40: Lower iOS minimum deployment target to 16.2
+<!-- trellis-session: v=2 fp=9898cfdccca5aa33 -->
+
+**Date**: 2026-12-25
+**Task**: Lower iOS minimum deployment target to 16.2
+**Branch**: `master`
+
+### Summary
+
+Added withIosDeploymentTargetCompat Expo config plugin (disabling prebuilt 16.4 Expo XCFrameworks while keeping prebuilt RN 15.1 core and lowering Expo podspec/Package.swift floors to 16.2), added verify-ios-min-version.mjs Mach-O & Info.plist CI gate across iOS workflows, added unit tests, and kept public 16.4+ docs unchanged pending iOS 16.2 device verification.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `eb6f6cd` | feat(mobile): lower iOS deployment target to 16.2 and verify Mach-O minos in CI |
+
+### Status
+
+[OK] **Completed**
