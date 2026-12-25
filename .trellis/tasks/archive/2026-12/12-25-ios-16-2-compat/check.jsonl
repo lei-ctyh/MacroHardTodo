@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/index.md", "reason": "Quality check commands across mobile, core, desktop, and tests"}
+{"file": ".trellis/spec/frontend/mobile-builds.md", "reason": "Mobile CNG and iOS build contracts"}
+{"file": ".trellis/spec/frontend/testing.md", "reason": "Testing standards and regression test requirements"}
+{"file": ".trellis/tasks/12-25-ios-16-2-compat/research/ios-16-2-compatibility.md", "reason": "Reference evidence for iOS 16.2 build floor and unmodified 16.4 public docs"}

@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/index.md", "reason": "Frontend and mobile pre-development checklist and quality commands"}
+{"file": ".trellis/spec/frontend/mobile-builds.md", "reason": "CNG prebuild policy, unsigned iOS IPA build contract, and validation commands"}
+{"file": ".trellis/spec/frontend/testing.md", "reason": "Vitest testing pyramid and determinism rules for cross-package tests"}
+{"file": ".trellis/tasks/12-25-ios-16-2-compat/research/ios-16-2-compatibility.md", "reason": "Verified Mach-O prebuild inspection, podspec/SPM floors, and autolinking hooks"}
