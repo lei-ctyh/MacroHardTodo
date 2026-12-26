@@ -69,7 +69,7 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
   Apple Developer Program. Do not declare `com.apple.security.application-groups` in
   `app.config.ts` until an iOS widget extension exists with a paid account, as some
   sideloading tools leave the entitlement intact and trigger a launch-time crash.
-- Native minimum deployment target is lowered to **iOS 16.2** via `apps/mobile/app.config.ts` (`ios.deploymentTarget: "16.2"`) and `apps/mobile/plugins/withIosDeploymentTargetCompat.js` (disabling `EXPO_USE_PRECOMPILED_MODULES` because Expo SDK 58 prebuilt XCFrameworks carry Mach-O `minos = 16.4.0`, while keeping `RCT_USE_PREBUILT_RNCORE=1` at `15.1` and normalizing Expo `.podspec` / `Package.swift` floors `> 16.2` down to `16.2` before autolinking). Public user-facing documentation and release copy remain labeled **iOS 16.4+** until an iOS 16.2 physical device verifies the unsigned release IPA.
+- Keep `ios.deploymentTarget` at **16.4**. ExpoModulesJSI imports C++ `IRuntime` as a Swift reference type, which requires iOS 16.4. Preserve Expo's native dependency targets and precompiled modules.
 - Release builds keep ATS strict: configure WebDAV over `https://`.
 
 ---
@@ -97,58 +97,10 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 ## Validation
 
 - `npm --prefix apps/mobile run typecheck`
-- `npx expo config --type public` (icon/plugins present, `ios.deploymentTarget: "16.2"`, no ATS override)
-- `node apps/mobile/scripts/verify-ios-min-version.mjs <Payload-or-App.app> --max-ios 16.2` (enforced in `mobile-build.yml`, `mobile-release.yml`, and `release.yml` before zipping `.ipa`; checks `Info.plist MinimumOSVersion` and all main/framework Mach-O `LC_BUILD_VERSION` / `LC_VERSION_MIN_IPHONEOS` `minos <= 16.2.0`)
+- `npx expo config --type public` (icon/plugins present, `ios.deploymentTarget: "16.4"`, no ATS override)
+- `node apps/mobile/scripts/verify-ios-min-version.mjs <Payload-or-App.app> --max-ios 16.4` (enforced in `mobile-build.yml`, `mobile-release.yml`, and `release.yml` before zipping `.ipa`; checks `Info.plist MinimumOSVersion` and all main/framework Mach-O `LC_BUILD_VERSION` / `LC_VERSION_MIN_IPHONEOS` `minos <= 16.4.0`)
 - CI run produces the expected artifacts
 - Device smoke: install, launch; dev client connects to the printed HTTPS tunnel URL
-
----
-
-## Scenario: Lowering iOS Deployment Target Below Expo SDK Prebuilt Floor (`16.2`)
-
-### 1. Scope / Trigger
-- Trigger: Modifying `ios.deploymentTarget`, upgrading Expo SDK / `expo-modules-jsi`, or changing iOS CI packaging steps in `.github/workflows/{mobile-build,mobile-release,release}.yml`.
-
-### 2. Signatures
-- Config plugin (`apps/mobile/plugins/withIosDeploymentTargetCompat.js`):
-  - `withIosDeploymentTargetCompat(config, options?: { deploymentTarget?: string }): ExpoConfig`
-  - Pure helpers: `applyPodfileProperties(props, targetVersion?)`, `clampXcodeProjectDeploymentTarget(project, targetVersion?)`, `lowerPodspecIosTarget(content, targetVersion?)`, `lowerPackageSwiftIosTarget(content, targetVersion?)`, `applyPodfile(podfileContent, targetVersion?)`
-- Binary gate (`apps/mobile/scripts/verify-ios-min-version.mjs`):
-  - CLI: `node ../scripts/verify-ios-min-version.mjs <Payload-or-App.app> [--max-ios 16.2]`
-  - Library: `verifyIosAppBundle(inputPath, { maxIos?: string }): { ok, appDir, maxIos, minimumOsVersion, binaries, violations }`
-
-### 3. Contracts
-- `Podfile.properties.json` keys:
-  - `"ios.deploymentTarget": "16.2"` (string)
-  - `"EXPO_USE_PRECOMPILED_MODULES": "false"` (string `"false"`, required by Expo template `Podfile` equality check; keeps `RCT_USE_PREBUILT_RNCORE` at default `"1"`)
-- `Podfile` hooks:
-  - `# macrohard-todo: ios-deployment-target-compat-pre` must appear **before** `require ... "scripts/autolinking"` so `Expo::PackagePod#supports_platform?` and `Expo::Installer#reconcile_expo_module_deployment_targets` observe `:ios => '16.2'` on `ExpoModulesCore` and all autolinked Expo pods, and `expo-modules-jsi/apple/Package.swift` builds `.iOS("16.2")` slices.
-  - `# macrohard-todo: ios-deployment-target-compat-post` must appear **after** the outer closing `)` of `react_native_post_install(...)`.
-
-### 4. Validation & Error Matrix
-- Missing `post_install` or `react_native_post_install(...)` in `Podfile` → `applyPodfile` throws an explicit `Error`.
-- `Info.plist` `MinimumOSVersion` missing or `> 16.2` → `verify-ios-min-version.mjs` exits `1`.
-- Any Mach-O slice (`0xfeedfacf`, `0xfeedface`, `0xcafebabe`, `0xcafebabf`) with iOS `minos > 16.2.0` (e.g. an accidentally linked prebuilt `16.4.0` Expo framework) → `verify-ios-min-version.mjs` logs the offending relative binary path and exits `1`.
-- Zero Mach-O binaries found inside `*.app` → `verify-ios-min-version.mjs` exits `1`.
-
-### 5. Good / Base / Bad Cases
-- **Good**: `EXPO_USE_PRECOMPILED_MODULES="false"` + `RCT_USE_PREBUILT_RNCORE=1`; Expo modules + `ExpoModulesJSI` compile at `16.2` while React Native Core links prebuilt `15.1` slices, verified by `verify-ios-min-version.mjs`.
-- **Base**: Pods already declaring `<= 16.2` (`React-Core` `15.1`, `RNReanimated` `13.4`) keep their native floor untouched.
-- **Bad**: Setting `ios.deploymentTarget: "16.2"` alone — leaves `EXPO_USE_PRECOMPILED_MODULES=1` (`minos=16.4.0`), causes `use_expo_modules!` to skip linking Expo pods requiring `16.4`, and leaves `ExpoModulesJSI/apple/Package.swift` at `.iOS("16.4")`.
-
-### 6. Tests Required
-- `tests/ios-deployment-target-compat.test.ts` (run via `npm test` / `npm run verify`): asserts idempotency of `Podfile.properties.json`, `project.pbxproj`, `Podfile` (with nested `ccache_enabled?(...)`), `.podspec` / `Package.swift` lowering, and 64-bit + fat Mach-O `minos` pass/fail detection.
-
-### 7. Wrong vs Correct
-```ts
-// Wrong: only setting deploymentTarget in app.config.ts without disabling prebuilt Expo XCFrameworks (minos=16.4.0)
-ios: { deploymentTarget: "16.2" }
-```
-```ts
-// Correct: pair deploymentTarget with withIosDeploymentTargetCompat + CI Mach-O verification
-ios: { deploymentTarget: "16.2" },
-plugins: [..., "./plugins/withIosDeploymentTargetCompat"]
-```
 
 ---
 

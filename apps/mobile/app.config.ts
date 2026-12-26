@@ -11,7 +11,7 @@ const config: ExpoConfig = {
   ios: {
     buildNumber: "6",
     bundleIdentifier: "com.macrohardtodo.app",
-    deploymentTarget: "16.2",
+    deploymentTarget: "16.4",
     supportsTablet: true,
     // Omit App Group entitlements until an iOS widget extension exists with a paid
     // developer account; free-account sideloading rejects unstripped App Groups.
@@ -73,7 +73,6 @@ const config: ExpoConfig = {
     "./plugins/withAndroidTodoWidget",
     "./plugins/withAndroidCmakeVersion",
     "./plugins/withAndroidBuildOptimization",
-    "./plugins/withIosDeploymentTargetCompat",
   ],
   experiments: {
     typedRoutes: true,

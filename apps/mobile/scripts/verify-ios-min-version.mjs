@@ -259,7 +259,7 @@ function walkAppFiles(dir, out = []) {
   return out;
 }
 
-export function verifyIosAppBundle(inputPath, { maxIos = "16.2" } = {}) {
+export function verifyIosAppBundle(inputPath, { maxIos = "16.4" } = {}) {
   const appDir = resolveAppBundleDir(inputPath);
   const infoPlistPath = path.join(appDir, "Info.plist");
   const minimumOsVersion = parseInfoPlistMinimumOs(infoPlistPath);
@@ -321,7 +321,7 @@ export function verifyIosAppBundle(inputPath, { maxIos = "16.2" } = {}) {
 
 function parseCliArgs(argv) {
   let targetPath = null;
-  let maxIos = "16.2";
+  let maxIos = "16.4";
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--max-ios") {
@@ -335,7 +335,7 @@ function parseCliArgs(argv) {
   }
   if (!targetPath) {
     throw new Error(
-      "Usage: node verify-ios-min-version.mjs <Payload-or-App.app> [--max-ios 16.2]",
+      "Usage: node verify-ios-min-version.mjs <Payload-or-App.app> [--max-ios 16.4]",
     );
   }
   return { targetPath, maxIos };
