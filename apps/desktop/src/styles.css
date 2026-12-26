@@ -162,7 +162,8 @@ select {
   width: var(--sidebar-w);
   flex: 0 0 var(--sidebar-w);
   background: var(--bg-sidebar);
-  border-right: 1px solid var(--border);
+  /* 保留原有占位，让主面板圆角与侧栏底色连成一体。 */
+  border-right: 1px solid transparent;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -179,12 +180,11 @@ select {
 }
 
 .sidebar-collapse-btn {
-  position: absolute;
-  top: 22px;
-  right: 10px;
-  z-index: 2;
-  width: 26px;
-  height: 26px;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  /* 与账号区上下内边距之差对齐，保持头像和按钮同一中心线。 */
+  margin: 6px 6px 0 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -310,6 +310,7 @@ select {
 }
 .sidebar-resizer:hover::after,
 .sidebar-resizer:active::after,
+.app-shell.sidebar-resizing .sidebar-resizer::after,
 .panel-resizer:hover::after,
 .panel-resizer:active::after {
   background: var(--border-strong);
@@ -317,14 +318,18 @@ select {
 
 .brand-wrap {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 18px 18px 12px;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  padding: 18px 0 12px 8px;
   text-align: left;
   border-radius: 0;
   cursor: pointer;
@@ -5713,6 +5718,7 @@ button.detail-row:hover {
     z-index: 90;
     width: min(320px, 84vw);
     flex: none;
+    border-right-color: var(--border);
     transform: translateX(-100%);
     transition: transform 0.18s ease;
     box-shadow: 12px 0 32px rgba(0, 0, 0, 0.18);
@@ -5725,6 +5731,11 @@ button.detail-row:hover {
   .sidebar-resizer,
   .panel-resizer {
     display: none;
+  }
+
+  .brand {
+    gap: 12px;
+    padding-inline: 18px;
   }
 
   .sidebar-collapse-btn {
