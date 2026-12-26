@@ -1229,7 +1229,7 @@ select {
   display: flex;
   flex-direction: column;
   background: var(--bg-main);
-  border-top-left-radius: 6px;
+  border-top-left-radius: 8px;
 }
 
 .main-header {
@@ -1512,20 +1512,6 @@ select {
   background: rgba(255, 255, 255, 0.92);
 }
 
-.main.on-image.on-light .task-scroll {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-}
-
-.main.on-image.on-light .task-scroll::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  background-clip: content-box;
-}
-
-.main.on-image.on-light .task-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-  background-clip: content-box;
-}
-
 /* 浅色调预设背景：无论界面明暗模式，直接叠在图上的文字都用深色 */
 .main.on-image.on-art-light .main-title {
   color: #1f1f1f;
@@ -1642,17 +1628,6 @@ select {
 }
 :root[data-theme="dark"] .main.on-color .section-title:hover {
   background: var(--nav-hover);
-}
-:root[data-theme="dark"] .main.on-color .task-scroll {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-}
-:root[data-theme="dark"] .main.on-color .task-scroll::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  background-clip: content-box;
-}
-:root[data-theme="dark"] .main.on-color .task-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-  background-clip: content-box;
 }
 :root[data-theme="dark"] .main.on-color .quick-add {
   background: var(--bg-sidebar);
@@ -2107,42 +2082,49 @@ select {
   overflow-y: auto;
   padding: 6px 28px 8px 40px;
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-.task-scroll::-webkit-scrollbar {
-  width: 12px;
+/* 在容器上过渡颜色，滑块继承。始终保留滚动条热区和布局宽度。 */
+@property --panel-thumb {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
 }
 
-.task-scroll::-webkit-scrollbar-track {
-  background: transparent;
+.main.on-image:not(.on-light) .task-scroll {
+  --scrollbar-thumb: rgba(255, 255, 255, 0.55);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.75);
 }
 
-.task-scroll::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border: 3px solid transparent;
-  border-radius: 8px;
-  background-clip: content-box;
+:root[data-theme="dark"] .main.on-color .task-scroll {
+  --scrollbar-thumb: inherit;
+  --scrollbar-thumb-hover: inherit;
 }
 
-.task-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
-  background-clip: content-box;
+:is(.sidebar-scroll, .task-scroll, .detail-scroll, .suggest-scroll) {
+  --panel-thumb: var(--scrollbar-thumb);
 }
 
-.main.on-image .task-scroll {
-  scrollbar-color: rgba(255, 255, 255, 0.55) transparent;
+@media (hover: hover) and (forced-colors: none) {
+  :is(.sidebar-scroll, .task-scroll, .detail-scroll, .suggest-scroll):not(:hover, :focus-visible, :has(:focus-visible)) {
+    --panel-thumb: transparent;
+    transition: --panel-thumb var(--thumb-fade, 0s) ease-out;
+  }
 }
 
-.main.on-image .task-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.55);
-  background-clip: content-box;
+@media (prefers-reduced-motion: no-preference) {
+  :is(.sidebar-scroll, .task-scroll, .detail-scroll, .suggest-scroll) {
+    --thumb-fade: 180ms;
+  }
 }
 
-.main.on-image .task-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.75);
-  background-clip: content-box;
+.app-shell :is(.sidebar-scroll, .task-scroll, .detail-scroll, .suggest-scroll)::-webkit-scrollbar-thumb {
+  background-color: var(--panel-thumb);
+}
+
+.app-shell :is(.sidebar-scroll, .task-scroll, .detail-scroll, .suggest-scroll)::-webkit-scrollbar-thumb:hover,
+.app-shell :is(.sidebar-scroll, .task-scroll, .detail-scroll, .suggest-scroll)::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-hover);
 }
 
 .task-group-title {

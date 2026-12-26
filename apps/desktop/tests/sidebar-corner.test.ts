@@ -26,7 +26,7 @@ describe("desktop sidebar seam", () => {
     const sidebar = css.match(/^\.sidebar\s*\{([^}]*)\}/m)?.[1];
     expect(sidebar).toContain("background: var(--bg-sidebar)");
     expect(sidebar).toContain("border-right: 1px solid transparent");
-    expect(css).toMatch(/^\.main\s*\{[^}]*border-top-left-radius:\s*6px/m);
+    expect(css).toMatch(/^\.main\s*\{[^}]*border-top-left-radius:\s*8px/m);
   });
 
   it("shows the divider on hover and throughout sidebar resizing", () => {
