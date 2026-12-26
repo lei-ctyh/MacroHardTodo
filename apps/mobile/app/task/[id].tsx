@@ -545,6 +545,7 @@ export default function TaskDetailScreen() {
             value={task.title}
             onChangeText={(text) => updateTask(task.id, { title: text })}
             multiline
+            submitBehavior="newline"
             scrollEnabled={false}
             textAlignVertical="top"
             style={[

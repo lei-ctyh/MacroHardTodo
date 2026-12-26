@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { isTitleCommit, useTitleTextarea } from "./useTitleTextarea";
 import { useI18n } from "../../hooks/useI18n";
 import { useStore } from "../../store/useStore";
 import { todayISO, type TaskKind } from "@macrohard-todo/core";
@@ -30,7 +31,7 @@ export function QuickAdd({
   const [editing, setEditing] = useState(false);
   const addTask = useStore((s) => s.addTask);
   const nonce = useStore((s) => s.quickAddNonce);
-  const ref = useRef<HTMLInputElement>(null);
+  const ref = useTitleTextarea(editing ? value : undefined);
 
   useEffect(() => {
     if (nonce > 0) setEditing(true);
@@ -121,19 +122,20 @@ export function QuickAdd({
           ) : (
             <span className="checkbox add-task-checkbox" aria-hidden />
           )}
-          <input
+          <textarea
+            rows={1}
             ref={ref}
             value={value}
             placeholder={labelText}
             disabled={!listId}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (isTitleCommit(e.nativeEvent)) {
                 e.preventDefault();
                 submit();
               } else if (e.key === "Escape") {
                 e.stopPropagation();
-                cancel();
+                if (!e.nativeEvent.isComposing) cancel();
               }
             }}
             onBlur={() => {

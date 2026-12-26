@@ -1558,11 +1558,11 @@ select {
 }
 
 .main.on-image .quick-add .quick-add-trigger,
-.main.on-image .quick-add input {
+.main.on-image .quick-add textarea {
   color: #202020;
 }
 
-.main.on-image .quick-add input::placeholder {
+.main.on-image .quick-add textarea::placeholder {
   color: #605e5c;
 }
 
@@ -1583,11 +1583,11 @@ select {
 }
 
 :root[data-theme="dark"] .main.on-photo .quick-add .quick-add-trigger,
-:root[data-theme="dark"] .main.on-photo .quick-add input {
+:root[data-theme="dark"] .main.on-photo .quick-add textarea {
   color: var(--text);
 }
 
-:root[data-theme="dark"] .main.on-photo .quick-add input::placeholder,
+:root[data-theme="dark"] .main.on-photo .quick-add textarea::placeholder,
 :root[data-theme="dark"] .main.on-photo .quick-add .hint,
 :root[data-theme="dark"] .main.on-photo .quick-add .plus {
   color: var(--text-secondary);
@@ -1644,7 +1644,7 @@ select {
 :root[data-theme="dark"] .main.on-color .quick-add.editing:hover {
   background: var(--task-card-bg);
 }
-:root[data-theme="dark"] .main.on-color .quick-add.editing input {
+:root[data-theme="dark"] .main.on-color .quick-add.editing textarea {
   color: var(--text);
 }
 :root[data-theme="dark"] .main.on-color .welcome-card {
@@ -1660,11 +1660,11 @@ select {
   color: var(--on-accent);
 }
 
-.main.on-image .quick-add.editing input {
+.main.on-image .quick-add.editing textarea {
   color: var(--text);
 }
 
-.main.on-image .quick-add.editing input::placeholder,
+.main.on-image .quick-add.editing textarea::placeholder,
 .main.on-image .quick-add.editing .hint {
   color: var(--text-tertiary);
 }
@@ -2030,15 +2030,19 @@ select {
   justify-content: center;
   width: 20px;
 }
-.quick-add input {
+.quick-add textarea {
   flex: 1;
+  min-width: 0;
+  resize: none;
+  max-height: min(30vh, 144px);
+  line-height: 20px;
   font-size: 14px;
   padding: 2px 0;
 }
-.quick-add input::placeholder {
+.quick-add textarea::placeholder {
   color: var(--text-tertiary);
 }
-.quick-add input:focus-visible,
+.quick-add textarea:focus-visible,
 .step-input:focus-visible,
 .add-step-row input:focus-visible,
 .detail-title:focus-visible,
@@ -2289,6 +2293,7 @@ select {
 .task-title {
   font-size: 14px;
   line-height: 20px;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .task-title.completed {
@@ -2536,6 +2541,8 @@ select {
 .detail-scroll {
   flex: 1;
   overflow-y: auto;
+  /* Measuring a collapsed textarea must preserve the final wrapping width. */
+  scrollbar-gutter: stable;
   padding: 14px 12px 24px;
 }
 
@@ -2692,6 +2699,7 @@ select {
 
 .detail-title {
   flex: 1;
+  min-width: 0;
   font-size: 20px;
   line-height: 27px;
   font-weight: 600;

@@ -508,7 +508,6 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
 
           <View style={styles.body}>
             <Text
-              numberOfLines={2}
               style={[
                 styles.title,
                 { color: isDone ? palette.textMuted : palette.text },

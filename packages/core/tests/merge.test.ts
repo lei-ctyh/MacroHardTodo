@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeDB, fingerprint } from "@macrohard-todo/core";
+import { mergeDB, fingerprint, normalizeDb } from "@macrohard-todo/core";
 import {
   DEFAULT_SETTINGS,
   type DB,
@@ -70,6 +70,15 @@ function db(
 }
 
 describe("mergeDB", () => {
+  it("preserves multiline titles and blank lines across storage and sync", () => {
+    const title = "第一段\n第二行\n\n第三段 " + "长文本".repeat(100);
+    const local = db("A", [task({ title: "旧标题" })]);
+    const remote = db("B", [task({ title, updatedAt: now, updatedBy: "B" })]);
+    const restored = normalizeDb(JSON.parse(JSON.stringify(remote)));
+    const merged = mergeDB(local, restored).db;
+    expect(merged.tasks.find((item) => item.id === "t1")?.title).toBe(title);
+  });
+
   it("同一任务按 updatedAt 取较新者", () => {
     const local = db("A", [task({ title: "本地", updatedAt: now - 1000 })]);
     const remote = db("B", [task({ title: "远端", updatedAt: now, updatedBy: "B" })]);

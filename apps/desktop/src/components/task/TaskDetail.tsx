@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { isTitleCommit, useTitleTextarea } from "./useTitleTextarea";
 import { createPortal } from "react-dom";
 import {
   DndContext,
@@ -187,7 +188,6 @@ export function TaskDetail() {
   const [savedCustomReminders, setSavedCustomReminders] = useState<TaskReminder[]>([]);
   const tagInputRef = useRef<HTMLInputElement>(null);
   const tagComposingRef = useRef(false);
-  const titleRef = useRef<HTMLTextAreaElement>(null);
   const stepInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const stepMenuRef = useRef<HTMLDivElement>(null);
@@ -249,12 +249,7 @@ export function TaskDetail() {
     };
   }, [menu]);
 
-  useEffect(() => {
-    const el = titleRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [task?.title, selectedId]);
+  const titleRef = useTitleTextarea(task?.title);
 
   if (!task) return null;
 
@@ -529,7 +524,7 @@ export function TaskDetail() {
               value={task.title}
               onChange={(e) => updateTask(task.id, { title: e.target.value })}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (isTitleCommit(e.nativeEvent)) {
                   e.preventDefault();
                   e.currentTarget.blur();
                 }

@@ -349,9 +349,8 @@ export const QuickAddBar = forwardRef<QuickAddBarHandle, QuickAddBarProps>(
                       : t("task.addPlaceholder")
                 }
                 placeholderTextColor={palette.textMuted}
-                returnKeyType="done"
-                submitBehavior="submit"
-                onSubmitEditing={handleQuickAdd}
+                multiline
+                submitBehavior="newline"
                 style={[styles.composerInput, { color: palette.text }]}
               />
               {quickTitle.trim() ? (
@@ -677,6 +676,8 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     paddingVertical: 4,
+    // 长标题在输入框内滚动，避免把发送按钮和日期栏顶出屏幕。
+    maxHeight: 128,
   },
   sendBtn: {
     width: 32,
