@@ -1,0 +1,1 @@
+沿用 Task.title 和已有同步协议。store 创建时 trim 首尾，保留内部空行，编辑继续使用 updateTask。桌面 QuickAdd 改用多行输入，详情移除组合键拦截，TaskRow 保留段落。移动端 SwipeableTaskCard 解除两行限制，QuickAddBar 用多行输入并保留发送按钮，详情已有多行编辑。快速添加框可限高滚动，任务卡始终自然增长。输入方式差异来自桌面物理键盘与移动软键盘。

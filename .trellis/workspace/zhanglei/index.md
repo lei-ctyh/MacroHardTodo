@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 40
-- **Last Active**: 2026-12-25
+- **Total Sessions**: 41
+- **Last Active**: 2026-12-26
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1219 | Active |
+| `journal-1.md` | ~1245 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 41 | 2026-12-26 | 任务标题多行编辑与全文展示（#39） | `47e76ea` | `master` |
 | 40 | 2026-12-25 | Lower iOS minimum deployment target to 16.2 | `eb6f6cd` | `master` |
 | 39 | 2026-12-21 | v0.4.0~v0.4.2 发版收尾：同步/混排/微软一键导入/小组件拖拽重构/更新弹窗精修与 Beta 通道 | `e6518f2`, `b4c91a3`, `1ecffb0`, `271a42f`, `ac1e870`, `f55fe5c`, `3d85264`, `d656456`, `07180c9`, `4d11f97`, `7c45efe`, `f383641`, `4cb2c2d`, `42aeadf` | `master` |
 | 38 | 2026-12-20 | v0.3.0 官网产品展示重构与视觉文案精修 | `2f88b70`, `ca4dfef` | `master` |

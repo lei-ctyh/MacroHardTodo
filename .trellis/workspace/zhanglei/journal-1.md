@@ -1217,3 +1217,29 @@ Added withIosDeploymentTargetCompat Expo config plugin (disabling prebuilt 16.4 
 ### Status
 
 [OK] **Completed**
+
+
+## Session 41: 任务标题多行编辑与全文展示（#39）
+<!-- trellis-session: v=2 fp=b0671ea25f0a33e4 -->
+
+**Date**: 2026-12-26
+**Task**: 任务标题多行编辑与全文展示（#39）
+**Branch**: `master`
+
+### Summary
+
+桌面与移动端任务标题保留换行，列表完整展示。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `47e76ea` | feat: support multiline task titles and show full text on desktop and mobile (#39) |
+
+### Testing
+
+- [OK] 625 项 Vitest 通过，桌面浏览器及 MuMu Android 15 验证通过。未实测 iOS、中文软键盘和跨设备同步。
+
+### Status
+
+[OK] **Completed**
