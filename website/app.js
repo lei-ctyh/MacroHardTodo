@@ -165,23 +165,26 @@
       "dl.android": "Standalone APK (arm64 & ABI splits)",
       "dl.ios": "iOS 16.4+ sources and unsigned IPA",
       "ios.options": "View install options",
-      "ios.title": "Install on iPhone or iPad",
+      "ios.title": "Install on iOS",
+      "ios.requires": "Requires iOS 16.4 or later",
       "ios.stable": "Stable",
       "ios.join": "Join the Beta",
-      "ios.leave": "View stable version",
+      "ios.leave": "View stable",
       "ios.loading": "Checking version…",
-      "ios.error": "Couldn’t load the version.",
+      "ios.error": "Version unavailable",
       "ios.empty": "No Beta builds available.",
       "ios.warning": "Public Beta includes development builds published by the maintainer. Back up first and subscribe to one channel only. Switching here won’t change your subscription.",
       "ios.return": "The stable release has caught up. To leave the Beta, check your installed version and follow the guide to switch sources.",
-      "ios.hint": "Source subscriptions are in testing. Install one of these tools first. If it doesn’t open, copy the URL and add it manually.",
+      "ios.more": "More options",
+      "ios.close": "Close installation options",
       "ios.side": "Add to SideStore",
       "ios.alt": "Add to AltStore Classic",
       "ios.copy": "Copy URL",
       "ios.copied": "Copied",
       "ios.manual": "Copy manually",
-      "ios.guide": "First-time setup",
+      "ios.guide": "Setup guide",
       "ios.download": "Download IPA",
+      "ios.unsigned": "Download unsigned IPA",
       "ios.releases": "Stable release",
       "ios.history": "Release history",
       "ios.retry": "Retry",
@@ -221,7 +224,7 @@
       "os.macos": "Download for macOS",
       "os.linux": "Download for Linux",
       "os.android": "Download for Android",
-      "os.ios": "Download for iOS",
+      "os.ios": "iOS install options",
     },
     zh: {
       "nav.highlights": "核心亮点",
@@ -386,27 +389,30 @@
       "dl.android": "独立 APK（含多架构分包）",
       "dl.ios": "iOS 16.4+ 软件源与未签名 IPA",
       "ios.options": "查看安装方式",
-      "ios.title": "在 iPhone 或 iPad 上安装",
+      "ios.title": "安装 iOS 版",
+      "ios.requires": "支持 iOS 16.4 及以上",
       "ios.stable": "正式版",
-      "ios.join": "参与 Beta 测试",
+      "ios.join": "参与 Beta",
       "ios.leave": "查看正式版",
       "ios.loading": "正在获取版本…",
-      "ios.error": "暂时无法获取版本。",
+      "ios.error": "版本获取失败",
       "ios.empty": "暂无可用的 Beta 版本。",
       "ios.warning": "公开测试，含维护者手动发布的开发构建。切换前请备份，只订阅一个渠道。切换此页面不会改变现有订阅。",
       "ios.return": "相同或更高版本的正式版已发布。退出测试前，请核对已安装的版本，再按教程切换软件源。",
-      "ios.hint": "软件源订阅正在测试中。请先安装以下任一工具。若无法跳转，可复制源地址手动添加。",
+      "ios.more": "更多选项",
+      "ios.close": "关闭安装方式",
       "ios.side": "添加到 SideStore",
       "ios.alt": "添加到 AltStore Classic",
-      "ios.copy": "复制地址",
+      "ios.copy": "复制软件源地址",
       "ios.copied": "已复制",
       "ios.manual": "请手动复制",
-      "ios.guide": "首次安装教程",
-      "ios.download": "直接下载 IPA",
+      "ios.guide": "安装教程",
+      "ios.download": "下载 IPA",
+      "ios.unsigned": "下载未签名 IPA",
       "ios.releases": "正式版下载页",
       "ios.history": "历史发布记录",
-      "ios.retry": "重新加载",
-      "ios.scan": "扫码打开安装页",
+      "ios.retry": "重试",
+      "ios.scan": "用 iPhone 扫码打开",
       "dl.get": "立即下载",
       "dl.note":
         "未购买商业签名，Windows / macOS 首次打开放行即可，可用 <code>SHA256SUMS.txt</code> 校验。",
@@ -442,7 +448,7 @@
       "os.macos": "下载 macOS 版",
       "os.linux": "下载 Linux 版",
       "os.android": "下载 Android 版",
-      "os.ios": "下载 iOS 版",
+      "os.ios": "查看 iOS 安装方式",
     },
   };
 
@@ -887,32 +893,45 @@ todo add "Call Mom" --remind-in 30m`,
   const iosSite = "https://lei-ctyh.github.io/MacroHardTodo/";
   const iosReleases = "https://github.com/lei-ctyh/MacroHardTodo/releases";
   const iosElement = (id) => document.getElementById("ios-" + id);
+  const iosDialog = iosElement("install");
   let ios;
 
   function renderIOS() {
+    if (!ios) return;
     const dict = I18N[currentLang];
+    iosElement("close").setAttribute("aria-label", dict["ios.close"]);
     const { beta, source, release, status, copy } = ios;
-    const channel = beta ? "Beta" : dict["ios.stable"];
     const switchLink = iosElement("switch");
     switchLink.hidden = false;
-    switchLink.href = beta ? "./#ios-install" : "?channel=beta#ios-install";
+    const nextChannel = new URL(window.location.href);
+    if (beta) nextChannel.searchParams.delete("channel");
+    else nextChannel.searchParams.set("channel", "beta");
+    switchLink.href = nextChannel.href;
     switchLink.textContent = dict[beta ? "ios.leave" : "ios.join"];
     iosElement("warning").hidden = !beta;
     iosElement("return").hidden = !ios.canReturn;
-    iosElement("status").textContent = channel + " · " + (release?.label ?? dict[status]);
+    iosElement("status").textContent = beta
+      ? "Beta · " + (release?.label ?? dict[status])
+      : release ? "v" + release.version : dict[status];
+    iosElement("status").title = beta ? "" : dict["ios.stable"] + " · " + dict["ios.requires"];
+    iosElement("body").hidden = status === "ios.empty";
     iosElement("actions").hidden = status === "ios.empty";
     iosElement("sidestore").href = "sidestore://source?url=" + encodeURIComponent(source);
     iosElement("altstore").href = "altstore://source?url=" + encodeURIComponent(source);
+    iosElement("sidestore").setAttribute("aria-label", dict["ios.side"]);
+    iosElement("altstore").setAttribute("aria-label", dict["ios.alt"]);
     const address = iosElement("address");
     if (address.textContent !== source) address.textContent = source;
     iosElement("copy").hidden = false;
     iosElement("copy").textContent = dict[copy];
-    iosElement("page").hidden = false;
+    iosElement("page").hidden = detectOS() === "ios";
+    iosElement("page").setAttribute("aria-label", dict["ios.scan"]);
     iosElement("page").href = iosSite + (beta ? "?channel=beta" : "") + "#ios-install";
     iosElement("qr").src = beta ? "./ios-beta.svg" : "./ios-stable.svg";
     const download = iosElement("download");
     download.href = release?.url ?? (beta ? iosReleases : iosReleases + "/latest");
     download.textContent = dict[release ? "ios.download" : beta ? "ios.history" : "ios.releases"];
+    download.title = release ? dict["ios.unsigned"] : "";
     iosElement("retry").hidden = status !== "ios.error";
   }
 
@@ -944,6 +963,7 @@ todo add "Call Mom" --remind-in 30m`,
     const path = beta ? "ios/beta.json" : "ios/source.json";
     const view = { beta, source: iosSite + path, status: "ios.loading", copy: "ios.copy" };
     ios = view;
+    iosElement("address").hidden = true;
     renderIOS();
     try {
       const { apps } = await readIOSSource(path);
@@ -972,28 +992,77 @@ todo add "Call Mom" --remind-in 30m`,
     }
   }
 
+  function showIOSOptions(visible) {
+    iosElement("options").hidden = !visible;
+    iosElement("more").setAttribute("aria-expanded", String(visible));
+  }
+
+  iosElement("more").addEventListener("click", () => {
+    showIOSOptions(iosElement("options").hidden);
+  });
+
+  // Keep the existing QR codes and shared links usable without expanding the download grid.
+  function syncIOSDialog() {
+    if (window.location.hash !== "#ios-install") {
+      ios = undefined;
+      if (iosDialog.open) iosDialog.close();
+      return;
+    }
+    const beta = new URLSearchParams(window.location.search).get("channel") === "beta";
+    if (ios?.beta !== beta) {
+      loadIOS();
+    }
+    if (!iosDialog.open) {
+      showIOSOptions(false);
+      iosDialog.showModal();
+      iosDialog.scrollTop = 0;
+    }
+  }
+
+  function closeIOSDialog() {
+    if (window.history.state?.iosInstall) {
+      window.history.back();
+      return;
+    }
+    // Direct visits have no in-site history entry to return to.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("channel");
+    url.hash = "download";
+    window.history.replaceState(null, "", url.href);
+    syncIOSDialog();
+    document.querySelector('[data-platform="ios"]')?.focus();
+  }
+
+  iosElement("close").addEventListener("click", closeIOSDialog);
+  iosDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeIOSDialog();
+  });
+  iosDialog.addEventListener("click", (event) => {
+    if (event.target === iosDialog) closeIOSDialog();
+  });
   iosElement("switch").addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    window.history.pushState(null, "", event.currentTarget.href);
-    loadIOS();
+    window.history.replaceState(window.history.state, "", event.currentTarget.href);
+    syncIOSDialog();
   });
-  window.addEventListener("popstate", () => {
-    const beta = new URLSearchParams(window.location.search).get("channel") === "beta";
-    if (ios.beta !== beta) loadIOS();
-  });
+  window.addEventListener("popstate", syncIOSDialog);
+  window.addEventListener("hashchange", syncIOSDialog);
   iosElement("retry").addEventListener("click", loadIOS);
   iosElement("copy").addEventListener("click", async () => {
     const view = ios;
     try {
       await navigator.clipboard.writeText(view.source);
+      if (ios !== view) return;
+      iosElement("address").hidden = true;
       view.copy = "ios.copied";
     } catch {
       if (ios !== view) return;
       view.copy = "ios.manual";
+      iosElement("address").hidden = false;
       window.getSelection()?.selectAllChildren(iosElement("address"));
     }
-    if (ios !== view) return;
     iosElement("copy").textContent = I18N[currentLang][view.copy];
     setTimeout(() => {
       if (ios !== view) return;
@@ -1001,7 +1070,6 @@ todo add "Call Mom" --remind-in 30m`,
       iosElement("copy").textContent = I18N[currentLang][view.copy];
     }, 2500);
   });
-  loadIOS();
 
   // Hydrate latest GitHub Release links dynamically (gracefully falls back to /releases/latest)
   fetch("https://api.github.com/repos/lei-ctyh/MacroHardTodo/releases/latest")
@@ -1342,5 +1410,15 @@ todo add "Call Mom" --remind-in 30m`,
   }
 
   applyLanguage(currentLang);
+  document.querySelectorAll('a[href="#ios-install"]').forEach((link) => {
+    link.setAttribute("aria-haspopup", "dialog");
+    link.addEventListener("click", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      window.history.pushState({ iosInstall: true }, "", "#ios-install");
+      syncIOSDialog();
+    });
+  });
+  syncIOSDialog();
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) runMigAutoplay();
 })();
