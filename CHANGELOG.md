@@ -5,6 +5,18 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3-beta.3] - 2026-12-28
+
+### Added
+- 桌面端开启「开机自动启动」后，可选择「静默启动」。登录时应用只在托盘运行，手动打开时仍显示主窗口（#40）。
+- 桌面端和移动端支持自定义 RGB 或 Hex 主题色，可随清单同步到其他设备（#38）。
+- iOS 新增适配主屏幕深色外观的应用图标（#41）。官网提供正式版和公开 Beta 软件源入口，仍支持下载未签名 IPA。
+
+### Changed
+- 桌面端编辑任务标题时可按 Shift + Enter 换行，按 Enter 保存。移动端点击任务可查看完整长标题（#39）。
+- 桌面端右侧建议和详情面板支持拖动调整宽度，自动记住上次设置，双击分隔线恢复默认宽度（#38）。
+- 优化桌面端主面板圆角、侧栏衔接和滚动条显示。浅色主题下，自动跟随主题的清单图标更易辨认，手动设置的标识色保持不变（#38）。
+
 ## [0.4.3-beta.2] - 2026-12-23
 
 ### Changed
