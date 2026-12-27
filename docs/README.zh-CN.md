@@ -6,7 +6,7 @@
 
 安装后，先在「我的一天」里添加一条待办，设置截止日期，再打开「计划内」查看。只在本机使用时，可以跳过同步和 AI 配置。
 
-- **在 iPhone 上安装**　[选择软件源](https://lei-ctyh.github.io/MacroHardTodo/#ios-install)或手动下载 IPA。请按 [iOS 侧载指南](ios-sideload.zh-CN.md) 完成签名、安装、更新和续签。
+- **在 iPhone 上安装**　[选择软件源](https://lei-ctyh.github.io/MacroHardTodo/#ios-install)或手动下载 IPA。软件源地址和换源注意事项见 [iOS 侧载说明](ios-sideload.zh-CN.md)。
 - **从 Microsoft To Do 搬过来**　先准备 Microsoft Entra 应用客户端 ID，再按[迁移指南](migration.zh-CN.md)导入并核对清单。
 - **在第二台设备上使用**　先在已有数据的设备上配置 [WebDAV 同步](webdav.zh-CN.md)，再连接其他设备。
 

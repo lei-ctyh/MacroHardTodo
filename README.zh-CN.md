@@ -133,7 +133,7 @@
 
 Windows 和 macOS 首次打开未签名安装包时可能会提示拦截，可将文件 SHA-256 与发布页的 `SHA256SUMS.txt` 对照（软件内更新会自动校验）。
 
-iPhone 安装步骤见 [iOS 侧载安装与续签指南](docs/ios-sideload.zh-CN.md)。
+软件源地址和换源注意事项见 [iOS 侧载说明](docs/ios-sideload.zh-CN.md)。
 
 ## 快速上手
 

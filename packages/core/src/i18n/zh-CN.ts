@@ -404,7 +404,7 @@ export const zhCN = {
   "settings.autoHideEmptySmartLists": "自动隐藏空的智能列表",
   "settings.reminderEnabled": "任务提醒通知",
   "settings.autostart": "开机自动启动",
-  "settings.startMinimized": "启动时最小化到托盘",
+  "settings.startMinimized": "静默启动",
   "settings.closeToTray": "关闭窗口时最小化到托盘",
   "settings.globalShortcut": "全局快速添加快捷键",
   "settings.desktopWidget": "桌面悬浮小组件",

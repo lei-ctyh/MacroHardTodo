@@ -4,7 +4,7 @@
  * - 共享 Logo：packages/assets/logo.png（256×256 透明底）
  * - Windows / Linux：apps/desktop/src-tauri/icons/{*.png, icon.ico}（透明底，无底板）
  * - macOS：apps/desktop/src-tauri/icons/icon.icns（Apple HIG 白底连续圆角矩形 + 轻投影）
- * - 移动端：apps/mobile/assets/{icon,adaptive-icon,splash-icon}.png（直接从 SVG 渲染，无二次留白）
+ * - 移动端：apps/mobile/assets/{icon,icon-dark,adaptive-icon,splash-icon}.png（直接从 SVG 渲染，无二次留白）
  *
  * 注意：请勿直接运行 `npm run tauri icon`，否则会用透明裸图覆盖 macOS 的 icon.icns。
  *
@@ -207,7 +207,8 @@ export async function renderMastersFromSvg(svgBuffer) {
   const tightMark = await rasterizeTightMark(svgBuffer, 2048);
   const macPlate = await renderMacSquirclePlate();
 
-  const [desktopMaster, sharedLogo, macMaster, iosIcon, androidForeground, splashIcon] =
+  const iosLayout = { canvas: 1024, widthRatio: 0.75, cyRatio: 0.488 };
+  const [desktopMaster, sharedLogo, macMaster, iosIcon, iosDarkIcon, androidForeground, splashIcon] =
     await Promise.all([
       // Windows / Linux 透明母图：尽量铺满（97.5%），保留极小抗锯齿余量
       placeMark(tightMark, { canvas: 1024, widthRatio: 0.975, cyRatio: 0.49 }),
@@ -221,16 +222,18 @@ export async function renderMastersFromSvg(svgBuffer) {
         baseImage: macPlate,
       }),
       // iOS：不透明白底（Apple 不接受 alpha），对勾实宽 75%
-      placeMark(tightMark, { canvas: 1024, widthRatio: 0.75, cyRatio: 0.488, background: WHITE }).then(
+      placeMark(tightMark, { ...iosLayout, background: WHITE }).then(
         (buf) => sharp(buf).flatten({ background: WHITE }).removeAlpha().png().toBuffer(),
       ),
+      // iOS 深色外观由系统绘制底色，保留透明前景。
+      placeMark(tightMark, iosLayout),
       // Android 自适应前景：实宽 52%（约占 72dp 可见框 78%，在圆形启动器下四周保留与 iOS 一致的呼吸留白）
       placeMark(tightMark, { canvas: 1024, widthRatio: 0.52, cyRatio: 0.492 }),
       // 启动图：透明底，由 expo-splash-screen 叠加在白底上
       placeMark(tightMark, { canvas: 1024, widthRatio: 0.62, cyRatio: 0.49 }),
     ]);
 
-  return { desktopMaster, sharedLogo, macMaster, iosIcon, androidForeground, splashIcon };
+  return { desktopMaster, sharedLogo, macMaster, iosIcon, iosDarkIcon, androidForeground, splashIcon };
 }
 
 async function resizePng(buffer, size) {
@@ -242,7 +245,7 @@ async function resizePng(buffer, size) {
 
 export async function generateAllIcons(sourcePath = DEFAULT_SOURCE) {
   const svgBuffer = await readFile(sourcePath);
-  const { desktopMaster, sharedLogo, macMaster, iosIcon, androidForeground, splashIcon } =
+  const { desktopMaster, sharedLogo, macMaster, iosIcon, iosDarkIcon, androidForeground, splashIcon } =
     await renderMastersFromSvg(svgBuffer);
 
   await Promise.all([
@@ -293,6 +296,7 @@ export async function generateAllIcons(sourcePath = DEFAULT_SOURCE) {
   // 5. 移动端图标与启动图
   await Promise.all([
     writeFile(path.join(MOBILE_ASSETS_DIR, "icon.png"), iosIcon),
+    writeFile(path.join(MOBILE_ASSETS_DIR, "icon-dark.png"), iosDarkIcon),
     writeFile(path.join(MOBILE_ASSETS_DIR, "adaptive-icon.png"), androidForeground),
     writeFile(path.join(MOBILE_ASSETS_DIR, "splash-icon.png"), splashIcon),
   ]);
@@ -303,7 +307,7 @@ export async function generateAllIcons(sourcePath = DEFAULT_SOURCE) {
     "  desktop:",
     `${DESKTOP_PNG_TARGETS.length} PNGs + icon.ico (${ICO_SIZES.join(",")}) + icon.icns (${ICNS_ENTRIES.length} entries)`,
   );
-  console.log("  mobile : icon.png, adaptive-icon.png, splash-icon.png");
+  console.log("  mobile : icon.png, icon-dark.png, adaptive-icon.png, splash-icon.png");
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;

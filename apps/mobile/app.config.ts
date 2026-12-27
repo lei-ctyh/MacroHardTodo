@@ -9,6 +9,10 @@ const config: ExpoConfig = {
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   ios: {
+    icon: {
+      light: "./assets/icon.png",
+      dark: "./assets/icon-dark.png",
+    },
     buildNumber: "6",
     bundleIdentifier: "com.macrohardtodo.app",
     deploymentTarget: "16.4",

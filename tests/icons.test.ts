@@ -116,6 +116,19 @@ describe("app icons", () => {
     expect(types).toContain("ic10");
   });
 
+  it("pairs the default iOS icon with a transparent dark appearance at the same scale", async () => {
+    // The root test suite also runs without the separate Expo dependency tree.
+    const config = readFileSync(join(MOBILE_DIR, "..", "app.config.ts"), "utf8");
+    const ios = config.split("ios: {")[1]?.split("android: {")[0];
+    expect(ios).toContain('light: "./assets/icon.png"');
+    expect(ios).toContain('dark: "./assets/icon-dark.png"');
+    const dark = join(MOBILE_DIR, "icon-dark.png");
+    expect(await sharp(dark).metadata()).toMatchObject({ width: 1024, height: 1024, hasAlpha: true });
+    expect(await solidBBoxWidthRatio(dark)).toBeCloseTo(0.75, 2);
+    const alpha = (await sharp(dark).stats()).channels[3];
+    expect([alpha.min, alpha.max]).toEqual([0, 255]);
+  });
+
   it("keeps mobile icons properly sized without double padding", async () => {
     const iosPath = join(MOBILE_DIR, "icon.png");
     const iosMeta = await sharp(iosPath).metadata();

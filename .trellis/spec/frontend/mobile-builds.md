@@ -53,8 +53,9 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 
 ## Icons & splash
 
-- `apps/mobile/assets/icon.png` — 1024×1024, **opaque** (no alpha); Apple rejects
-  transparent icons.
+- `apps/mobile/assets/icon.png` — 1024×1024, **opaque** default and `ios.icon.light`.
+- `icon-dark.png` — 1024×1024 transparent foreground for `ios.icon.dark`.
+  Generate both from the same SVG via `npm run gen:icons` so the mark stays aligned.
 - `adaptive-icon.png` — transparent foreground, content inside the Android safe zone.
 - `splash-icon.png` — transparent, rendered by `expo-splash-screen` on a white background.
 - `app.config.ts` must keep `icon`, `android.adaptiveIcon.foregroundImage`, and the

@@ -133,7 +133,7 @@ Download the build for your device from the [latest release](https://github.com/
 
 Windows and macOS may warn about unsigned builds. Compare your download’s SHA-256 digest with `SHA256SUMS.txt` on the release page (in-app updates verify it automatically).
 
-For iPhone, see the [iOS sideload guide](docs/ios-sideload.md).
+For iPhone, see the [iOS sideloading notes](docs/ios-sideload.md).
 
 ## Quick start
 

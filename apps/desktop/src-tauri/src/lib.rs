@@ -3,6 +3,7 @@ mod graph;
 mod logging;
 mod secret;
 mod shortcuts;
+mod startup;
 mod storage;
 mod sync;
 mod updater;
@@ -1269,13 +1270,15 @@ pub fn run() {
     logging::install_panic_hook();
 
     if let Err(err) = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !startup::background_launch(app, args) {
+                show_main(app);
+            }
         }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
+            Some(vec![startup::FLAG]),
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
@@ -1304,6 +1307,11 @@ pub fn run() {
             #[cfg(windows)]
             if let Some(window) = app.get_webview_window("main") {
                 apply_caption_theme(&window, false);
+            }
+
+            // Start hidden to avoid flashing the main window before the tray is ready.
+            if !startup::background_launch(app.handle(), std::env::args_os()) {
+                show_main(app.handle());
             }
 
             Ok(())
@@ -1399,6 +1407,8 @@ pub fn run() {
             set_widget_window_bounds,
             widget_glass_active,
             show_main_window,
+            startup::get_background_start,
+            startup::set_background_start,
             shortcuts::get_shortcuts,
             shortcuts::set_shortcut,
             logging::log_write,

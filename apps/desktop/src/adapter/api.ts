@@ -56,6 +56,8 @@ export type GlobalShortcuts = Record<"quick" | "widget", string>;
 type ShortcutStatus = GlobalShortcuts & { unavailable: boolean };
 
 export const api = {
+  getBackgroundStart: () => invoke<boolean>("get_background_start"),
+  setBackgroundStart: (enabled: boolean) => invoke<void>("set_background_start", { enabled }),
   getShortcuts: () => invoke<ShortcutStatus>("get_shortcuts"),
   setShortcut: (action: keyof GlobalShortcuts, key: string) =>
     invoke<ShortcutStatus>("set_shortcut", { quick: action === "quick", key }),

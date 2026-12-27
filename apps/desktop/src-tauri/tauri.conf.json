@@ -14,6 +14,7 @@
     "windows": [
       {
         "label": "main",
+        "visible": false,
         "title": "MacroHard Todo",
         "width": 1180,
         "height": 780,

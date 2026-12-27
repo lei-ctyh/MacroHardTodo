@@ -6,7 +6,7 @@
 
 Add a task to **My Day**, set a due date, then open **Planned** to see it on your schedule. If you only use one device, you can skip sync and AI setup.
 
-- **Installing on an iPhone?** [Choose your iOS source](https://lei-ctyh.github.io/MacroHardTodo/#ios-install) or download the IPA. The [iOS sideloading guide](ios-sideload.md) covers signing, updates, and renewal.
+- **Installing on an iPhone?** [Choose your iOS source](https://lei-ctyh.github.io/MacroHardTodo/#ios-install) or download the IPA. See the [iOS sideloading notes](ios-sideload.md) for source URLs and advice on switching channels.
 - **Moving from Microsoft To Do?** Prepare a Microsoft Entra application client ID, then [import and check your lists](migration.md).
 - **Adding another device?** Set up [WebDAV sync](webdav.md) on the device that already holds your tasks before connecting the others.
 

@@ -86,6 +86,7 @@ import { applyWidgetEdit, selectedWidgetSources, type WidgetEdit } from "./widge
 
 const widgetLog = createLogger("desktop.widgetSettings");
 const shortcutLog = createLogger("desktop.shortcuts");
+const startupLog = createLogger("desktop.autostart");
 
 type DataDirStatus =
   | { state: "loading" }
@@ -252,6 +253,8 @@ export function SettingsPage() {
     state: "loading",
   });
   const [autostart, setAutostart] = useState(false);
+  const [backgroundStart, setBackgroundStart] = useState(false);
+  const [savingStartup, setSavingStartup] = useState(true);
   const [shortcuts, setShortcuts] = useState<GlobalShortcuts | null>(null);
   const [savingShortcut, setSavingShortcut] = useState(false);
   const [shortcutError, setShortcutError] = useState(false);
@@ -334,12 +337,21 @@ export function SettingsPage() {
         shortcutLog.warn("Failed to read global shortcuts", { error: String(err) });
         if (alive) setShortcutError(true);
       });
-    isEnabled()
-      .then((enabled) => {
-        if (alive) setAutostart(enabled);
+    const readBackground = api.getBackgroundStart().catch((err) => {
+      startupLog.warn("Failed to read background preference", { error: String(err) });
+      return false;
+    });
+    Promise.all([isEnabled(), readBackground])
+      .then(([enabled, background]) => {
+        if (!alive) return;
+        setAutostart(enabled);
+        setBackgroundStart(background);
       })
-      .catch(() => {
-        if (alive) setAutostart(false);
+      .catch((err) => {
+        startupLog.warn("Failed to read startup settings", { error: String(err) });
+      })
+      .finally(() => {
+        if (alive) setSavingStartup(false);
       });
     return () => {
       alive = false;
@@ -489,16 +501,25 @@ export function SettingsPage() {
     setEditingProfile(false);
   };
 
-  const toggleAutostart = async (next: boolean) => {
+  const toggleAutostart = async (next: boolean, background = backgroundStart) => {
+    if (savingStartup) return;
+    setSavingStartup(true);
     try {
-      if (next) await enable();
-      else await disable();
+      // Re-register older login entries without --autostart when opting in.
+      if (!next) await disable();
+      else if (!autostart || background) await enable();
       setAutostart(await isEnabled());
+      if (background !== backgroundStart) {
+        await api.setBackgroundStart(background);
+        setBackgroundStart(background);
+      }
     } catch (err) {
       setMessage({
         kind: "err",
         text: t("settings.autostartFailed", { err: String(err) }),
       });
+    } finally {
+      setSavingStartup(false);
     }
   };
 
@@ -874,6 +895,13 @@ export function SettingsPage() {
                   checked={autostart}
                   onChange={(checked) => void toggleAutostart(checked)}
                 />
+                {autostart && (
+                  <SettingToggleRow
+                    label={t("settings.startMinimized")}
+                    checked={backgroundStart}
+                    onChange={(checked) => void toggleAutostart(true, checked)}
+                  />
+                )}
               </SettingGroup>
               <SettingGroup title={t("settings.globalShortcuts")}>
                 {(["quick", "widget"] as const).map((action) => (

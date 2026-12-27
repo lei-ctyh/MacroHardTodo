@@ -406,7 +406,7 @@ export const en: MessageDictionary = {
   "settings.autoHideEmptySmartLists": "Auto-hide empty smart lists",
   "settings.reminderEnabled": "Task reminder notifications",
   "settings.autostart": "Launch on startup",
-  "settings.startMinimized": "Start minimized to tray",
+  "settings.startMinimized": "Start in the system tray at login",
   "settings.closeToTray": "Minimize to tray when closing",
   "settings.globalShortcut": "Global quick-add shortcut",
   "settings.desktopWidget": "Desktop floating widget",
