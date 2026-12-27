@@ -15,13 +15,32 @@ You can install it on your iPhone using any **free Apple ID** on Windows or macO
   <img src="screenshots/mobile-planned-dark-en.png" alt="Mobile Planned Dark Mode" width="210" />
 </p>
 
-```mermaid
-flowchart LR
-    A["1. Download *_ios_unsigned.ipa<br/>(GitHub Releases)"] --> B["2. Sign & Install<br/>(Sideloadly / AltStore)"]
-    B --> C["3. Trust Developer Profile<br/>(iPhone Settings)"]
-    C --> D["4. Enable WebDAV Sync<br/>(Sync With Desktop)"]
-    D -. "Every 7 days (re-sign in place,<br/>data is preserved)" .-> B
-```
+## Subscribe on your phone
+
+Open the [stable installation page](https://lei-ctyh.github.io/MacroHardTodo/#ios-install) or scan the QR code on the desktop site. Tap your installed tool, confirm the source and permissions, then find and install MacroHard Todo. If a browser blocks the link, use Safari or tap + in Sources and paste one URL below. Before the first deployment or during an outage, use the manual IPA instructions below.
+
+| Channel | Source URL |
+| --- | --- |
+| Stable (default) | `https://lei-ctyh.github.io/MacroHardTodo/ios/source.json` |
+| [Public Beta](https://lei-ctyh.github.io/MacroHardTodo/?channel=beta#ios-install) | `https://lei-ctyh.github.io/MacroHardTodo/ios/beta.json` |
+
+Beta includes development builds published by the maintainer. Anyone with a link can download them. Both channels use the same app identifier. Back up your data and choose one source per device. Switching the website view leaves your subscriptions unchanged. To leave Beta, wait for the corresponding stable release or a later one. Switch sources in the client while keeping the app, signing account and tool. Stop and check your backup if asked to uninstall, downgrade or change identifiers.
+
+<a id="sidestore"></a>
+### SideStore
+
+Check the [SideStore installation guide](https://docs.sidestore.io/docs/installation/install) for supported OS versions. Use a computer for initial installation and pairing. Keep the pairing file private on your own devices. Trust the developer, enable Developer Mode when prompted, join Wi-Fi and connect LocalDevVPN as instructed before opening SideStore. Check the local VPN if refresh fails. An OS upgrade may require pairing again.
+
+<a id="altstore-classic"></a>
+### AltStore Classic
+
+Follow the [AltServer guide](https://faq.altstore.io/altstore-classic/altserver) on your computer. Connect over USB, trust the computer, install AltStore Classic and follow the prompts to trust the developer and enable Developer Mode. For installation and renewal, keep AltServer running and use the same network with Wi-Fi sync enabled or connect via USB. Our website never asks for Apple credentials, verification codes or pairing files.
+
+### Updates and signing
+
+Refresh Sources, then check My Apps and select the available update. To renew the current signature, use Refresh in My Apps and check the new expiry date. Background refresh can fail, so check before expiry. If the signature expires, restore your tool first and try signing in place with the same account. Avoid deleting the app. In-place upgrades and data retention in both clients still need device verification.
+
+## Manual IPA installation
 
 ---
 
@@ -86,7 +105,7 @@ Because free Apple IDs sign apps with a personal 7-day certificate:
 | Topic | What to Expect |
 | --- | --- |
 | **7-day expiration** | After 7 days, iOS won't open the app until you re-sign it. |
-| **Will I lose my data?** | **No.** Re-installing the `.ipa` over the existing app with the **same Apple ID** refreshes the signature while keeping all local tasks intact. Enabling WebDAV gives you an extra cloud backup across devices. |
+| **Will I lose my data?** | Back up first. Try signing in place with the same tool and Apple ID. Changing accounts, tools or app identifiers can leave local data inaccessible. |
 | **3-app limit** | Apple limits free accounts to at most **3 active sideloaded apps** per device (and 10 App IDs per week). |
 | **Sideloadly auto-refresh** | Turn on **Wi-Fi Sideloading** in Sideloadly to refresh automatically when your iPhone and PC share the same Wi-Fi. |
 
@@ -97,5 +116,5 @@ Because free Apple IDs sign apps with a personal 7-day certificate:
 - **App installs successfully but crashes immediately on launch**: Check **Settings → General → About** and confirm your device runs **iOS 16.4 or later** (iOS 16.3.1 and earlier are unsupported and crash on startup when force-installed).
 - **"Untrusted Developer" popup**: Go to **Settings → General → VPN & Device Management** and tap **Trust**.
 - **"Maximum number of apps for free development profiles reached"**: You already have 3 sideloaded apps signed by this Apple ID. Remove one unused sideloaded app (or use another Apple ID) and retry.
-- **"App is no longer available" after a week**: The 7-day signature expired. Simply re-sign the `.ipa` with Sideloadly using the same Apple ID — do **not** uninstall first, so your local data stays untouched.
+- **"App is no longer available" after a week** — Check the expiry date and follow the recovery steps above before considering removal.
 - **WebDAV connection fails on iPhone**: Make sure the server URL starts with `https://` with a valid certificate, and that you are using a **WebDAV App Password** rather than your account login password.

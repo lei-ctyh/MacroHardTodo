@@ -100,7 +100,8 @@ jobs:
           - **macOS**：Apple Silicon（M1–M4）下载 `*_aarch64.dmg`，Intel 机型下载 `*_x64.dmg`
           - **Linux**：下载 `*.AppImage`（通用，内置 `AppImageUpdate` `.zsync` 增量更新元数据）或 `*.deb`（Debian / Ubuntu）
           - **Android**：绝大多数主流手机请下载 `*_android-arm64-v8a.apk`；老旧 32 位设备选 `armeabi-v7a`，模拟器/x86 设备选 `x86` 或 `x86_64`
-          - **iOS（需 iOS 16.4+）**：下载 `*_ios_unsigned.ipa`，使用 Sideloadly / AltStore 免费签名侧载（详见 [docs/ios-sideload.zh-CN.md](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md)）
+          - **iOS 16.4+** 可通过 SideStore 或 AltStore Classic 订阅[正式版](https://lei-ctyh.github.io/MacroHardTodo/#ios-install)或[公开 Beta](https://lei-ctyh.github.io/MacroHardTodo/?channel=beta#ios-install)。如需安装本次发布的确切版本，下载 `*_ios_unsigned.ipa`，用 Sideloadly 等工具签名侧载。详见[安装与续签](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md)。
+          - **iOS 16.4+** Subscribe to [stable](https://lei-ctyh.github.io/MacroHardTodo/#ios-install) or [public Beta](https://lei-ctyh.github.io/MacroHardTodo/?channel=beta#ios-install) in SideStore or AltStore Classic. To install this exact version, download `*_ios_unsigned.ipa` and sign it with a tool such as Sideloadly. See the [installation and refresh guide](https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.md).
 
           > **安全提示**：开源项目暂未购买商业代码签名证书。Windows 首次运行若弹出 SmartScreen 拦截，请点击「更多信息」→「仍要运行」；macOS 若提示无法验证开发者，请在「系统设置 → 隐私与安全性」中点击「仍要打开」。所有产物均由 GitHub Actions 公开源码自动构建，可通过附件 `SHA256SUMS.txt` 校验完整性。
 

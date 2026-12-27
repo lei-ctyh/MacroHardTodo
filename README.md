@@ -129,7 +129,7 @@ Download the build for your device from the [latest release](https://github.com/
 | **macOS (Intel)** | `*_x64.dmg` | — |
 | **Linux (x64)** | `*.AppImage` (with `.zsync` delta updates) | `*.deb` (Debian / Ubuntu) |
 | **Android** | `*_android-arm64-v8a.apk` (most phones) | Also provides `armeabi-v7a`, `x86`, `x86_64` APKs |
-| **iOS (16.4+)** | `*_ios_unsigned.ipa` | Sideload with a free Apple ID via Sideloadly or AltStore |
+| **iOS (16.4+)** | [Install on iPhone or iPad](https://lei-ctyh.github.io/MacroHardTodo/#ios-install) · `*_ios_unsigned.ipa` | Subscribe with SideStore or AltStore Classic, or sign the IPA with Sideloadly. [Public Beta](https://lei-ctyh.github.io/MacroHardTodo/?channel=beta#ios-install) is optional. |
 
 Windows and macOS may warn about unsigned builds. Compare your download’s SHA-256 digest with `SHA256SUMS.txt` on the release page (in-app updates verify it automatically).
 

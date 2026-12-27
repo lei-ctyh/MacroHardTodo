@@ -15,13 +15,32 @@
   <img src="screenshots/mobile-planned-dark.png" alt="移动端计划内深色模式" width="210" />
 </p>
 
-```mermaid
-flowchart LR
-    A["1. 下载 *_ios_unsigned.ipa<br/>（GitHub Releases）"] --> B["2. 签名并安装到手机<br/>（Sideloadly / AltStore）"]
-    B --> C["3. 手机上信任开发者证书<br/>（系统设置）"]
-    C --> D["4. 开启 WebDAV 同步<br/>（与电脑端实时互通）"]
-    D -. "每 7 天覆盖重签一次<br/>（本地数据完整保留）" .-> B
-```
+## 在手机上订阅更新
+
+手机浏览器打开[正式版安装页](https://lei-ctyh.github.io/MacroHardTodo/#ios-install)，或扫描电脑官网 iOS 区的二维码。已有工具就点对应的添加按钮，在客户端确认来源和权限，搜索 MacroHard Todo 并安装。浏览器不跳转时用 Safari 打开，或在工具的 Sources（软件源）中点 + 并粘贴以下地址。首次部署前或源暂时不可用时，按下文手动安装 IPA。
+
+| 订阅 | 手动粘贴的地址 |
+| --- | --- |
+| 正式版（默认） | `https://lei-ctyh.github.io/MacroHardTodo/ios/source.json` |
+| [公开 Beta](https://lei-ctyh.github.io/MacroHardTodo/?channel=beta#ios-install) | `https://lei-ctyh.github.io/MacroHardTodo/ios/beta.json` |
+
+Beta 包括维护者手动发布的开发构建，任何拿到链接的人都可下载。两个渠道使用同一个应用标识。建议先导出备份，每台设备只选一个源。网页切换不会修改已有订阅。退出测试建议等对应正式版或更高版本发布，在工具里更换订阅，保留原应用、工具和签名账号。若工具要求卸载、降级或更改应用标识，先停止并检查备份。
+
+<a id="sidestore"></a>
+### SideStore
+
+按 [SideStore 官方安装说明](https://docs.sidestore.io/docs/installation/install) 核对工具支持的系统版本，用电脑完成首次安装与配对。只在自己的设备保存配对文件，不要上传或发给别人。在系统设置里信任开发者、按提示开启开发者模式，连接 Wi-Fi 并按官方说明连接 LocalDevVPN，再打开 SideStore。失败时先检查本地 VPN 连接，系统升级后可能要重新配对。
+
+<a id="altstore-classic"></a>
+### AltStore Classic
+
+按 [AltServer 官方说明](https://faq.altstore.io/altstore-classic/altserver) 在电脑安装 AltServer，用数据线配对、信任电脑并安装 AltStore Classic。按系统提示信任开发者并开启开发者模式。安装或续签时保持 AltServer 运行，手机和电脑使用同一网络并启用 Wi-Fi 同步，或连接 USB。官网不会索取 Apple 账号、密码、验证码或配对文件。
+
+### 更新和续签
+
+刷新 Sources 获取新版本，在 My Apps 查看版本并选择更新。要延长当前签名有效期，在 My Apps 选择 Refresh，完成后核对剩余天数。后台续签可能失败，建议到期前手动确认。已过期时先恢复侧载工具，再用原账号和工具尝试覆盖安装，切勿先删除应用。两款工具的覆盖升级和数据保留仍需真机验证。
+
+## 也可以手动安装 IPA
 
 ---
 
@@ -86,7 +105,7 @@ flowchart LR
 | 项目 | 说明 |
 | --- | --- |
 | **7 天有效期** | 签名每 7 天过期一次，过期后 App 会暂时无法打开，需要重新签名。 |
-| **重签会丢数据吗？** | **不会。** 只要**不要先卸载 App**，直接用**同一个 Apple ID** 在 Sideloadly 里把 `.ipa` 覆盖重签一次，本地所有待办数据都会完整保留；开启 WebDAV 更能随时跨端备份。 |
+| **重签会丢数据吗？** | 先备份，再用原工具和同一个 Apple ID 覆盖签名。更换账号、工具或应用标识可能导致数据不可用。 |
 | **3 个应用上限** | 单个免费 Apple ID 在同一台设备上最多同时签名激活 **3 个**侧载应用（每周最多 10 个 App ID）。 |
 | **Wi-Fi 自动续签** | 在 Sideloadly 中勾选 Wi-Fi 续签后，电脑与手机处于同一局域网时可免数据线自动续期。 |
 
@@ -97,5 +116,5 @@ flowchart LR
 - **安装成功但点击图标立刻闪退**：请先在 **设置 → 通用 → 关于本机** 确认系统版本为 **iOS 16.4 及以上**（iOS 16.3.1 及更低版本不受支持，强行侧载会在启动时崩溃）。
 - **点击图标提示「未受信任的开发者」**：前往 **设置 → 通用 → VPN 与设备管理** 点击信任即可。
 - **安装提示超出 3 个应用限制**：说明该 Apple ID 在手机上已激活了 3 个侧载 App，卸载一个不用的侧载应用（或换一个免费 Apple ID）后重试。
-- **7 天后打开提示「应用不再可用」**：证书已到期。**切勿先删除应用**，直接用同一 Apple ID 重新通过 Sideloadly 覆盖安装 `.ipa` 即可恢复使用且不丢数据。
+- **7 天后提示「应用不再可用」**　检查签名有效期，按上文步骤尝试恢复，切勿先卸载。
 - **iPhone 上连接 WebDAV 失败**：请确认地址是 `https://` 且证书有效，并确认填写的是网盘的**应用密码**而非登录主密码。

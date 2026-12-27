@@ -1028,7 +1028,7 @@
                 <span class="dl-action" data-i18n="dl.get">立即下载</span>
               </a>
 
-              <a class="dl-card" data-platform="ios" href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest" target="_blank" rel="noopener noreferrer">
+              <a class="dl-card" data-platform="ios" href="#ios-install">
                 <div class="dl-top">
                   <div class="dl-title-row">
                     <span class="dl-icon" aria-hidden="true">
@@ -1038,10 +1038,53 @@
                   </div>
                   <span class="dl-tag">IPA</span>
                 </div>
-                <p class="dl-desc" data-i18n="dl.ios">iOS 16.4+ 未签名 IPA</p>
-                <span class="dl-action" data-i18n="dl.get">立即下载</span>
+                <p class="dl-desc" data-i18n="dl.ios">iOS 16.4+ 软件源与未签名 IPA</p>
+                <span class="dl-action" data-i18n="ios.options">查看安装方式</span>
               </a>
             </div>
+
+            <section class="ios-install" id="ios-install" aria-labelledby="ios-title">
+              <div class="ios-content">
+                <div class="ios-row">
+                  <h3 id="ios-title" data-i18n="ios.title">在 iPhone 或 iPad 上安装</h3>
+                  <a id="ios-switch" href="?channel=beta#ios-install" hidden></a>
+                </div>
+                <p class="ios-status" role="status" id="ios-status"></p>
+                <p class="ios-warning" id="ios-warning" data-i18n="ios.warning" hidden>公开测试，含维护者手动发布的开发构建。切换前请备份，只订阅一个渠道。切换此页面不会改变现有订阅。</p>
+                <p id="ios-return" data-i18n="ios.return" hidden>相同或更高版本的正式版已发布。退出测试前，请核对已安装的版本，再按教程切换软件源。</p>
+                <p data-i18n="ios.hint">软件源订阅正在测试中。请先安装以下任一工具。若无法跳转，可复制源地址手动添加。</p>
+                <div class="ios-actions" id="ios-actions" hidden>
+                  <a id="ios-sidestore" data-i18n="ios.side">添加到 SideStore</a>
+                  <a id="ios-altstore" data-i18n="ios.alt">添加到 AltStore Classic</a>
+                </div>
+                <p class="ios-source">
+                  <span id="ios-address">https://lei-ctyh.github.io/MacroHardTodo/ios/source.json</span>
+                  <button id="ios-copy" type="button" aria-live="polite" hidden></button>
+                </p>
+                <noscript>
+                  <p>以上为正式版源。切换公开测试版前请备份，只订阅一个渠道。</p>
+                  <p>The stable source is above. Back up before switching to the public Beta and subscribe to only one source.</p>
+                  <p class="ios-source">Beta 公开测试源 https://lei-ctyh.github.io/MacroHardTodo/ios/beta.json</p>
+                </noscript>
+                <div class="ios-links">
+                  <span data-i18n="ios.guide">首次安装教程</span>
+                  <a href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md#sidestore"
+                     data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md#sidestore"
+                     data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.md#sidestore"
+                     target="_blank" rel="noopener noreferrer">SideStore</a>
+                  <a href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md#altstore-classic"
+                     data-href-zh="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md#altstore-classic"
+                     data-href-en="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.md#altstore-classic"
+                     target="_blank" rel="noopener noreferrer">AltStore Classic</a>
+                  <a id="ios-download" href="https://github.com/lei-ctyh/MacroHardTodo/releases/latest">正式版下载页</a>
+                  <button id="ios-retry" type="button" data-i18n="ios.retry" hidden>重新加载</button>
+                </div>
+              </div>
+              <a class="ios-qr" id="ios-page" href="https://lei-ctyh.github.io/MacroHardTodo/#ios-install" hidden>
+                <img id="ios-qr" width="164" height="164" src="./ios-stable.svg" alt="" loading="lazy" />
+                <span data-i18n="ios.scan">扫码打开安装页</span>
+              </a>
+            </section>
 
             <div class="dl-foot">
               <div class="guide-links">
@@ -1118,7 +1161,9 @@
             </details>
             <details>
               <summary data-i18n="faq.apple">iPhone 怎么安装？</summary>
-              <p data-i18n="faq.sign">下载未签名 IPA 后，在电脑上用 Sideloadly 或 AltStore 签名安装（需 iOS 16.4+）。使用免费 Apple ID 通常每 7 天需续签一次。</p>
+              <p data-i18n="faq.sign">iOS 16.4 及以上可用 SideStore 或 AltStore Classic 添加软件源，也可下载 IPA 用 Sideloadly 签名安装。免费 Apple 账号通常每 7 天需续签一次。</p>
+              <a class="guide-link" href="#ios-install" data-i18n="ios.options">查看安装方式</a>
+              <span class="guide-sep" aria-hidden="true">·</span>
               <a
                 class="guide-link"
                 href="https://github.com/lei-ctyh/MacroHardTodo/blob/master/docs/ios-sideload.zh-CN.md"

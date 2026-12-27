@@ -19,6 +19,7 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 | `npm run mobile:dev` | Development Build: `expo start --dev-client --tunnel` (Expo HTTPS tunnel) |
 | `gh workflow run mobile-build.yml` | CI: Android debug APK / iOS unsigned dev IPA |
 | `gh workflow run mobile-release.yml` | CI: Android release APK / iOS unsigned release IPA |
+| `gh workflow run ios-beta.yml --ref master` | Public iOS Beta. Publishes an unsigned build to all Beta subscribers. Requires explicit publication approval. |
 | `npm run gen:icons` | Regenerate shared, desktop (Windows/Linux transparent + macOS white squircle `.icns`), and mobile icons from `packages/assets/logo.svg` |
 
 - **No FRP**: the dev client connects through Expo's HTTPS tunnel (`https://...expo.app`).
@@ -91,6 +92,14 @@ the way the phone connects to Metro. JS-only work can keep using Expo Go.
 - `mobile-build.yml`: `app-debug.apk`, `MacroHardTodo-unsigned.ipa`
 - `mobile-release.yml`: `app-<abi>-release.apk` (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, debug keystore for testing), `MacroHardTodo-release-unsigned.ipa`
 - Release builds bundle the JS and need no Metro/FRP at runtime.
+
+## iOS source distribution
+
+- Ordinary Mobile Release runs never publish to a source. The dedicated public Beta workflow calls only its iOS job, stamps the temporary checkout with `npm run bump`, and sends the IPA to Pages in the same workflow run and attempt. No tag, Release or push is needed for this temporary version.
+- Keep `ios/source.json` limited to public stable tags. `ios/beta.json` combines explicit Beta pre-releases with up to two retained manual builds. Source identity differs by channel. The app bundle identifier is always read from the IPA.
+- Version order matters. A rebuild with the same short version and build number cannot reliably trigger an update. Check uniqueness and numeric order, including reruns, before deploying.
+- Never deploy a partial Pages tree. Preserve the checked Beta manifest and retained IPAs across website-only rebuilds. Refuse stale history, unreviewed app permissions or mismatching checksums. See [maintenance and recovery](../../../docs/ios-source-maintenance.md).
+- Run `node node_modules/vitest/vitest.mjs run tests/ios-source.test.ts tests/ios-ipa.test.ts tests/ios-workflow.test.ts tests/website-ios.test.ts`. This covers metadata, distribution and the site. Record device installation, updates and signature renewal separately.
 
 ---
 

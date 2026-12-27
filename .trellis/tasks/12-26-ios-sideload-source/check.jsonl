@@ -1,0 +1,4 @@
+{"file":".trellis/tasks/12-26-ios-sideload-source/research/baseline.md","reason":"正式版、Beta 与同版本独立 IPA 样本，软件源契约和部署边界"}
+{"file":".trellis/spec/frontend/mobile-builds.md","reason":"iOS 16.4、Release 与开发包区别"}
+{"file":".trellis/spec/guides/release-and-hotfix-guide.md","reason":"正式版判定、发布时序、不可覆写已发布标签"}
+{"file":".trellis/spec/frontend/testing.md","reason":"Vitest、网站检查与发版验证"}

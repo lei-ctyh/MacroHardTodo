@@ -10,6 +10,11 @@ on:
         type: choice
         options: [both, android, ios]
         default: both
+  workflow_call:
+    inputs:
+      public_beta:
+        type: boolean
+        required: true
 
 permissions:
   contents: read
@@ -47,18 +52,36 @@ jobs:
           if-no-files-found: error
 
   ios:
-    if: ${{ inputs.platform == 'both' || inputs.platform == 'ios' }}
+    if: >-
+      inputs.platform == 'both' || inputs.platform == 'ios' ||
+      (inputs.public_beta && github.event_name == 'workflow_dispatch' &&
+       github.workflow_ref == 'lei-ctyh/MacroHardTodo/.github/workflows/ios-beta.yml@refs/heads/master')
     name: iOS release (unsigned IPA)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
+      - name: Resolve public Beta version
+        id: beta
+        if: inputs.public_beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node scripts/generate-ios-source.mjs version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Install dependencies
         run: npm --prefix apps/mobile ci
+      - name: Set the version in the temporary checkout
+        if: inputs.public_beta
+        env:
+          BETA_VERSION: ${{ steps.beta.outputs.version }}
+        run: npm run bump "$BETA_VERSION"
       - name: Prebuild iOS project
         working-directory: apps/mobile
         run: npx expo prebuild --platform ios --no-install --clean
@@ -98,7 +121,36 @@ jobs:
           node ../scripts/verify-ios-min-version.mjs Payload --max-ios 16.4
           zip -r MacroHardTodo-release-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.public_beta }}
         with:
           name: macrohard-todo-ios-release
           path: apps/mobile/ios/MacroHardTodo-release-unsigned.ipa
           if-no-files-found: error
+      - name: Validate public Beta and prepare the Pages candidate
+        if: inputs.public_beta
+        env:
+          BETA_VERSION: ${{ steps.beta.outputs.version }}
+        run: |
+          node scripts/generate-ios-source.mjs pack \
+            --ipa apps/mobile/ios/MacroHardTodo-release-unsigned.ipa \
+            --version "$BETA_VERSION" --output-dir beta-candidate
+      - uses: actions/upload-artifact@v4
+        if: inputs.public_beta
+        with:
+          name: ios-beta-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            beta-candidate/MacroHardTodo.ipa
+            beta-candidate/build.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Report public Beta build status
+        if: always() && inputs.public_beta
+        env:
+          JOB_STATUS: ${{ job.status }}
+          BETA_VERSION: ${{ steps.beta.outputs.version }}
+        run: |
+          if [[ "$JOB_STATUS" == success ]]; then
+            echo "iOS Beta $BETA_VERSION ($GITHUB_SHA) 已构建，等待 Pages 发布与公开下载验证。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "iOS Beta 构建未完成，未发布测试包。" >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -2277,6 +2277,168 @@ section[id] {
   color: var(--brand);
 }
 
+.ios-install {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  margin-top: 18px;
+  padding: 24px;
+  scroll-margin-top: 84px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card-bg);
+  font-size: 14px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.ios-install [hidden] {
+  display: none;
+}
+
+.ios-install h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.ios-install p {
+  margin: 8px 0 0;
+}
+
+.ios-install a,
+.ios-install button {
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+
+.ios-install button {
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ios-install :is(a, button):focus-visible {
+  outline: 2px solid var(--brand-deep);
+  outline-offset: 3px;
+}
+
+.ios-install :is(a, button):hover {
+  text-decoration: underline;
+}
+
+.ios-row,
+.ios-actions,
+.ios-source,
+.ios-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.ios-row {
+  justify-content: space-between;
+}
+
+.ios-install .ios-status {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.ios-warning {
+  padding: 8px 12px;
+  background: var(--brand-soft);
+  color: var(--ink);
+  border-radius: 8px;
+}
+
+.ios-actions {
+  margin: 14px 0;
+}
+
+.ios-actions a {
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  text-align: center;
+}
+
+.ios-source {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+}
+
+#ios-address {
+  flex: 1 1 280px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-break: anywhere;
+  user-select: all;
+}
+
+.ios-links {
+  margin-top: 12px;
+}
+
+#ios-download {
+  margin-left: auto;
+}
+
+.ios-qr {
+  text-align: center;
+}
+
+.ios-qr img {
+  margin: 0 auto 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ios-install {
+    --card-bg: #1a2132;
+    --bg-soft: #111827;
+    --ink: #f4f7ff;
+    --ink-2: #c5cde0;
+    --brand-deep: #b3caff;
+    --brand-soft: #263958;
+  }
+}
+
+@media (max-width: 800px) {
+  .ios-install {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px;
+  }
+
+  #ios-download {
+    margin-left: 0;
+  }
+
+  .ios-install :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  .ios-install .ios-qr {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .ios-actions a {
+    flex: 1 1 100%;
+  }
+}
+
 .dl-foot {
   margin-top: 34px;
   padding-top: 26px;

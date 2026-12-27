@@ -1,0 +1,26 @@
+name: 发布 iOS Beta（公开）
+
+# Only this explicit dispatch can send a build to everyone on the Beta source.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'lei-ctyh/MacroHardTodo' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/mobile-release.yml
+    with:
+      public_beta: true
+
+  publish:
+    needs: build
+    permissions:
+      contents: read
+      deployments: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      public_beta: true

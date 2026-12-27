@@ -11,31 +11,66 @@ on:
       - "packages/assets/logo.png"
       - "packages/assets/backgrounds/desktop/**"
       - "packages/assets/backgrounds/mobile/**"
+      - "scripts/generate-ios-source.mjs"
+      - "scripts/ios-source/**"
+      - "scripts/inspect-ios-ipa.py"
+      - "apps/mobile/scripts/verify-ios-min-version.mjs"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]
+  schedule:
+    - cron: "23 */6 * * *"
   workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: "首次启用 iOS 软件源时初始化清单（仅首次部署）"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      public_beta:
+        type: boolean
+        required: true
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  deployments: read
 
+# Read the previous manifest only after the preceding deployment has been verified.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  queue: max
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
+    if: >-
+      github.repository == 'lei-ctyh/MacroHardTodo' &&
+      (github.ref == 'refs/heads/master' ||
+       (github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v'))) &&
+      (!inputs.public_beta ||
+       (github.event_name == 'workflow_dispatch' &&
+        github.workflow_ref == 'lei-ctyh/MacroHardTodo/.github/workflows/ios-beta.yml@refs/heads/master'))
     runs-on: ubuntu-latest
+    outputs:
+      site_sha: ${{ steps.site.outputs.sha }}
+      artifact: ${{ steps.bundle.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A release event points at a tag. Always assemble the current site.
+          ref: refs/heads/master
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
+
+      - name: Record the site revision
+        id: site
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - run: npm ci
 
@@ -48,6 +83,7 @@ jobs:
         run: |
           mkdir -p _site/screenshots _site/assets/backgrounds/mobile
           cp website/index.html website/styles.css website/app.js website/demo-seed.js _site/
+          cp website/ios-stable.svg website/ios-beta.svg _site/
           cp docs/screenshots/*.png docs/screenshots/*.gif _site/screenshots/
           cp -r docs/screenshots/wallpapers _site/screenshots/
           cp packages/assets/logo.png _site/assets/logo.png
@@ -63,9 +99,92 @@ jobs:
           '
           touch _site/.nojekyll
 
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Receive the candidate from this run and attempt only
+        if: inputs.public_beta
+        uses: actions/download-artifact@v4
         with:
+          name: ios-beta-${{ github.run_id }}-${{ github.run_attempt }}
+          path: beta-candidate
+
+      - name: Generate and validate both iOS sources
+        id: sources
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_BETA: ${{ inputs.public_beta }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
+        run: |
+          args=()
+          if [[ "$PUBLIC_BETA" == true ]]; then
+            args+=(--candidate beta-candidate)
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$BOOTSTRAP" == true ]]; then
+            args+=(--bootstrap)
+          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            args+=(--scheduled)
+          fi
+          node scripts/generate-ios-source.mjs generate --output-dir _site/ios "${args[@]}"
+      - name: Check the complete site before publication
+        if: steps.sources.outputs.pending != 'true'
+        run: |
+          for file in index.html demo/index.html assets/logo.png ios-{stable,beta}.svg ios/{source,beta,beta-builds}.json; do
+            test -s "_site/$file" || { echo "::error::Missing site file $file"; exit 1; }
+          done
+          test "$(du -sb _site | cut -f1)" -lt 1000000000
+
+      - id: bundle
+        if: steps.sources.outputs.pending != 'true' && (github.event_name != 'schedule' || steps.sources.outputs.changed == 'true')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages-${{ github.run_attempt }}
           path: _site
+      - name: Report a blocked Beta deployment
+        if: failure() && inputs.public_beta
+        run: echo "iOS Beta 已构建，但站点准备失败，未发布。重试时请重新运行所有作业。" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.artifact != ''
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      deployments: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.site_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pages-bundle
+      - name: Recover the exact files for the public download check
+        run: |
+          mkdir -p _site
+          tar -xf "$RUNNER_TEMP/pages-bundle/artifact.tar" -C _site ./ios
+      - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Verify publicly accessible files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/generate-ios-source.mjs verify --output-dir _site/ios
+      - name: Report deployment status
+        if: failure()
+        env:
+          DEPLOYMENT: ${{ steps.deployment.outcome }}
+        run: |
+          if [[ "$DEPLOYMENT" == success ]]; then
+            echo "站点已部署，公开下载尚未验证。请检查 Pages 缓存与校验结果。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "站点已构建，部署未完成。请核对 Pages 状态，重试时重新运行所有作业。" >> "$GITHUB_STEP_SUMMARY"
+          fi

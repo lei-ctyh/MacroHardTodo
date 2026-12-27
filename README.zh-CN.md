@@ -129,7 +129,7 @@
 | **macOS (Intel)** | `*_x64.dmg` | — |
 | **Linux (x64)** | `*.AppImage`（支持 `.zsync` 增量更新） | `*.deb`（Debian / Ubuntu） |
 | **Android** | `*_android-arm64-v8a.apk`（绝大多数安卓机） | 另提供 `armeabi-v7a` / `x86` / `x86_64` 分架构包 |
-| **iOS（16.4+）** | `*_ios_unsigned.ipa`（未签名包） | 用 Sideloadly 或 AltStore 免费 Apple ID 侧载（7 天续签） |
+| **iOS（16.4+）** | [iPhone / iPad 安装入口](https://lei-ctyh.github.io/MacroHardTodo/#ios-install) · `*_ios_unsigned.ipa` | 用 SideStore 或 AltStore Classic 订阅，也可用 Sideloadly 签名。可选[公开 Beta](https://lei-ctyh.github.io/MacroHardTodo/?channel=beta#ios-install)。 |
 
 Windows 和 macOS 首次打开未签名安装包时可能会提示拦截，可将文件 SHA-256 与发布页的 `SHA256SUMS.txt` 对照（软件内更新会自动校验）。
 

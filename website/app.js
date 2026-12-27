@@ -163,7 +163,29 @@
       "dl.macIntel": "Intel x64 .dmg",
       "dl.linux": "Universal AppImage & .deb",
       "dl.android": "Standalone APK (arm64 & ABI splits)",
-      "dl.ios": "iOS 16.4+ unsigned IPA",
+      "dl.ios": "iOS 16.4+ sources and unsigned IPA",
+      "ios.options": "View install options",
+      "ios.title": "Install on iPhone or iPad",
+      "ios.stable": "Stable",
+      "ios.join": "Join the Beta",
+      "ios.leave": "View stable version",
+      "ios.loading": "Checking version…",
+      "ios.error": "Couldn’t load the version.",
+      "ios.empty": "No Beta builds available.",
+      "ios.warning": "Public Beta includes development builds published by the maintainer. Back up first and subscribe to one channel only. Switching here won’t change your subscription.",
+      "ios.return": "The stable release has caught up. To leave the Beta, check your installed version and follow the guide to switch sources.",
+      "ios.hint": "Source subscriptions are in testing. Install one of these tools first. If it doesn’t open, copy the URL and add it manually.",
+      "ios.side": "Add to SideStore",
+      "ios.alt": "Add to AltStore Classic",
+      "ios.copy": "Copy URL",
+      "ios.copied": "Copied",
+      "ios.manual": "Copy manually",
+      "ios.guide": "First-time setup",
+      "ios.download": "Download IPA",
+      "ios.releases": "Stable release",
+      "ios.history": "Release history",
+      "ios.retry": "Retry",
+      "ios.scan": "Scan to open on iPhone",
       "dl.get": "Download",
       "dl.note":
         "Unsigned builds — allow once on Windows or macOS, and verify with <code>SHA256SUMS.txt</code>.",
@@ -182,7 +204,7 @@
         "Configure the same WebDAV account and directory on each device to merge edits automatically. Sync the device that already holds your tasks first.",
       "faq.apple": "How do I install on iPhone?",
       "faq.sign":
-        "Sign and install the unsigned IPA from your computer using Sideloadly or AltStore (requires iOS 16.4+). Free Apple IDs usually require renewal every 7 days.",
+        "On iOS 16.4 or later, add the source in SideStore or AltStore Classic, or download the IPA and sign it with Sideloadly. Free Apple Accounts usually require a refresh every 7 days.",
       "faq.ai": "Do I have to connect AI to use it?",
       "faq.optional":
         "Not at all. The MCP server and CLI are completely optional — only configure them if you want Claude Code or Cursor to manage tasks for you.",
@@ -362,7 +384,29 @@
       "dl.macIntel": "Intel 机型 x64 .dmg",
       "dl.linux": "通用 AppImage 与 .deb",
       "dl.android": "独立 APK（含多架构分包）",
-      "dl.ios": "iOS 16.4+ 未签名 IPA",
+      "dl.ios": "iOS 16.4+ 软件源与未签名 IPA",
+      "ios.options": "查看安装方式",
+      "ios.title": "在 iPhone 或 iPad 上安装",
+      "ios.stable": "正式版",
+      "ios.join": "参与 Beta 测试",
+      "ios.leave": "查看正式版",
+      "ios.loading": "正在获取版本…",
+      "ios.error": "暂时无法获取版本。",
+      "ios.empty": "暂无可用的 Beta 版本。",
+      "ios.warning": "公开测试，含维护者手动发布的开发构建。切换前请备份，只订阅一个渠道。切换此页面不会改变现有订阅。",
+      "ios.return": "相同或更高版本的正式版已发布。退出测试前，请核对已安装的版本，再按教程切换软件源。",
+      "ios.hint": "软件源订阅正在测试中。请先安装以下任一工具。若无法跳转，可复制源地址手动添加。",
+      "ios.side": "添加到 SideStore",
+      "ios.alt": "添加到 AltStore Classic",
+      "ios.copy": "复制地址",
+      "ios.copied": "已复制",
+      "ios.manual": "请手动复制",
+      "ios.guide": "首次安装教程",
+      "ios.download": "直接下载 IPA",
+      "ios.releases": "正式版下载页",
+      "ios.history": "历史发布记录",
+      "ios.retry": "重新加载",
+      "ios.scan": "扫码打开安装页",
       "dl.get": "立即下载",
       "dl.note":
         "未购买商业签名，Windows / macOS 首次打开放行即可，可用 <code>SHA256SUMS.txt</code> 校验。",
@@ -381,7 +425,7 @@
         "在各设备的设置中填入同一个 WebDAV 账号和目录即可自动合并同步。首次配置时建议先同步已有待办的设备。",
       "faq.apple": "iPhone 怎么安装？",
       "faq.sign":
-        "下载未签名 IPA 后，在电脑上用 Sideloadly 或 AltStore 签名安装（需 iOS 16.4+）。使用免费 Apple ID 通常每 7 天需续签一次。",
+        "iOS 16.4 及以上可用 SideStore 或 AltStore Classic 添加软件源，也可下载 IPA 用 Sideloadly 签名安装。免费 Apple 账号通常每 7 天需续签一次。",
       "faq.ai": "必须接入 AI 才能使用吗？",
       "faq.optional":
         "不需要。AI 桥接（MCP / CLI）完全是可选扩展，只有希望让 Claude Code 或 Cursor 读写你的待办时才需要配置。",
@@ -446,7 +490,7 @@ todo add "Call Mom" --remind-in 30m`,
   function detectOS() {
     const ua = navigator.userAgent.toLowerCase();
     if (ua.includes("android")) return "android";
-    if (/iphone|ipad|ipod/.test(ua)) return "ios";
+    if (/iphone|ipad|ipod/.test(ua) || (ua.includes("macintosh") && navigator.maxTouchPoints > 1)) return "ios";
     if (ua.includes("mac os") || ua.includes("macintosh")) return "macos";
     if (ua.includes("win")) return "windows";
     if (ua.includes("linux")) return "linux";
@@ -544,6 +588,8 @@ todo add "Call Mom" --remind-in 30m`,
     });
 
     const os = detectOS();
+    if (os === "ios") document.getElementById("primary-download").href = "#ios-install";
+    renderIOS();
     const dlLabel = document.getElementById("primary-download-label");
     if (dlLabel && os && dict[`os.${os}`]) {
       dlLabel.textContent = dict[`os.${os}`];
@@ -837,6 +883,126 @@ todo add "Call Mom" --remind-in 30m`,
     });
   }
 
+  // iOS channels have separate sources. Only the other platforms use releases/latest.
+  const iosSite = "https://lei-ctyh.github.io/MacroHardTodo/";
+  const iosReleases = "https://github.com/lei-ctyh/MacroHardTodo/releases";
+  const iosElement = (id) => document.getElementById("ios-" + id);
+  let ios;
+
+  function renderIOS() {
+    const dict = I18N[currentLang];
+    const { beta, source, release, status, copy } = ios;
+    const channel = beta ? "Beta" : dict["ios.stable"];
+    const switchLink = iosElement("switch");
+    switchLink.hidden = false;
+    switchLink.href = beta ? "./#ios-install" : "?channel=beta#ios-install";
+    switchLink.textContent = dict[beta ? "ios.leave" : "ios.join"];
+    iosElement("warning").hidden = !beta;
+    iosElement("return").hidden = !ios.canReturn;
+    iosElement("status").textContent = channel + " · " + (release?.label ?? dict[status]);
+    iosElement("actions").hidden = status === "ios.empty";
+    iosElement("sidestore").href = "sidestore://source?url=" + encodeURIComponent(source);
+    iosElement("altstore").href = "altstore://source?url=" + encodeURIComponent(source);
+    const address = iosElement("address");
+    if (address.textContent !== source) address.textContent = source;
+    iosElement("copy").hidden = false;
+    iosElement("copy").textContent = dict[copy];
+    iosElement("page").hidden = false;
+    iosElement("page").href = iosSite + (beta ? "?channel=beta" : "") + "#ios-install";
+    iosElement("qr").src = beta ? "./ios-beta.svg" : "./ios-stable.svg";
+    const download = iosElement("download");
+    download.href = release?.url ?? (beta ? iosReleases : iosReleases + "/latest");
+    download.textContent = dict[release ? "ios.download" : beta ? "ios.history" : "ios.releases"];
+    iosElement("retry").hidden = status !== "ios.error";
+  }
+
+  function iosRelease(app, beta) {
+    const item = app?.versions?.[0];
+    const version = item?.version;
+    const valid = beta
+      ? /^\d+\.\d+\.\d+-beta\.\d+(?:\.ci\.\d+\.\d+)?$/
+      : /^\d+\.\d+\.\d+$/;
+    if (app?.bundleIdentifier !== "com.macrohardtodo.app" || typeof version !== "string" || !valid.test(version)) return null;
+    const fast = version.includes(".ci.");
+    const url = fast
+      ? iosSite + "ios/builds/" + version + "/MacroHardTodo.ipa"
+      : iosReleases + "/download/v" + version + "/MacroHard-Todo_" + version + "_ios_unsigned.ipa";
+    if (item.downloadURL !== url) return null;
+    const commit = fast && item.localizedDescription?.match(/\b[a-f0-9]{8}\b/i)?.[0];
+    const label = "v" + version + " · " + (fast ? "GitHub Actions" : "GitHub Releases");
+    return { version, url, label: commit ? label + " · " + commit : label };
+  }
+
+  async function readIOSSource(path) {
+    const response = await fetch("./" + path, { cache: "no-cache", signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error("Missing iOS source");
+    return response.json();
+  }
+
+  async function loadIOS() {
+    const beta = new URLSearchParams(window.location.search).get("channel") === "beta";
+    const path = beta ? "ios/beta.json" : "ios/source.json";
+    const view = { beta, source: iosSite + path, status: "ios.loading", copy: "ios.copy" };
+    ios = view;
+    renderIOS();
+    try {
+      const { apps } = await readIOSSource(path);
+      const app = apps?.[0];
+      view.release = iosRelease(app, beta);
+      if (!view.release) {
+        view.status = beta && (apps?.length === 0 || app?.versions?.length === 0) ? "ios.empty" : "ios.error";
+      }
+    } catch {
+      view.status = "ios.error";
+    }
+    // A delayed response must never change the new channel's links.
+    if (ios !== view) return;
+    renderIOS();
+    if (beta && view.release) {
+      // Only suggest leaving Beta after checking the official source, never the GitHub badge.
+      try {
+        const { apps } = await readIOSSource("ios/source.json");
+        const stable = iosRelease(apps?.[0], false);
+        const base = view.release.version.split("-")[0];
+        view.canReturn = stable && stable.version.localeCompare(base, "en", { numeric: true }) >= 0;
+      } catch {
+        view.canReturn = false;
+      }
+      if (ios === view) iosElement("return").hidden = !view.canReturn;
+    }
+  }
+
+  iosElement("switch").addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    window.history.pushState(null, "", event.currentTarget.href);
+    loadIOS();
+  });
+  window.addEventListener("popstate", () => {
+    const beta = new URLSearchParams(window.location.search).get("channel") === "beta";
+    if (ios.beta !== beta) loadIOS();
+  });
+  iosElement("retry").addEventListener("click", loadIOS);
+  iosElement("copy").addEventListener("click", async () => {
+    const view = ios;
+    try {
+      await navigator.clipboard.writeText(view.source);
+      view.copy = "ios.copied";
+    } catch {
+      if (ios !== view) return;
+      view.copy = "ios.manual";
+      window.getSelection()?.selectAllChildren(iosElement("address"));
+    }
+    if (ios !== view) return;
+    iosElement("copy").textContent = I18N[currentLang][view.copy];
+    setTimeout(() => {
+      if (ios !== view) return;
+      view.copy = "ios.copy";
+      iosElement("copy").textContent = I18N[currentLang][view.copy];
+    }, 2500);
+  });
+  loadIOS();
+
   // Hydrate latest GitHub Release links dynamically (gracefully falls back to /releases/latest)
   fetch("https://api.github.com/repos/lei-ctyh/MacroHardTodo/releases/latest")
     .then((r) => (r.ok ? r.json() : null))
@@ -853,7 +1019,6 @@ todo add "Call Mom" --remind-in 30m`,
         linux: findAsset(/\.AppImage$/i),
         android:
           findAsset(/_android-arm64-v8a\.apk$/i) || findAsset(/_android\.apk$/i),
-        ios: findAsset(/_ios_unsigned\.ipa$/i),
       };
 
       document.querySelectorAll(".dl-card[data-platform]").forEach((card) => {
@@ -873,9 +1038,7 @@ todo add "Call Mom" --remind-in 30m`,
                 ? map.linux
                 : os === "android"
                   ? map.android
-                  : os === "ios"
-                    ? map.ios
-                    : null;
+                  : null;
         if (direct) primary.setAttribute("href", direct);
       }
     })
