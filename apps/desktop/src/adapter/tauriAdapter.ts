@@ -41,5 +41,6 @@ export const tauriAdapter: PlatformAdapter = {
     typeof localStorage !== "undefined" ? localStorage.getItem(key) : null,
 
   playCompletionSound: () => playCompletionChime(),
+  onRecurrenceRetained: () => window.dispatchEvent(new Event("todo:recurrence-retained")),
   playStepCompletionSound: () => playStepCompletionChime(),
 };

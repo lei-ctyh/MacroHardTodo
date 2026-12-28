@@ -4,6 +4,10 @@ import {
   describeRecurrence,
   nextOccurrence,
   nextOccurrenceOnOrAfter,
+  nextDateForTask,
+  recurringJumpPatch,
+  recurrenceForEdit,
+  toRRule,
   setActiveLocale,
 } from "@macrohard-todo/core";
 import type { Task } from "@macrohard-todo/core";
@@ -13,6 +17,62 @@ beforeEach(() => {
 });
 
 const now = Date.now();
+
+it("ignores only the placeholder end date when advancing or exporting a legacy series", () => {
+  const rule = { freq: "monthly", interval: 3, endDate: "0001-01-01" } as const;
+  expect(nextOccurrence("2026-12-22", rule)).toBe("2027-03-22");
+  expect(toRRule(rule)).not.toContain("UNTIL");
+  expect(nextOccurrence("2026-12-22", { ...rule, endDate: "2027-03-21" })).toBeNull();
+  expect(nextOccurrence("2026-12-22", { ...rule, totalOccurrences: 1 })).toBeNull();
+});
+
+describe("recurrence basis and overdue jumps", () => {
+  it("uses the actual completion day and month instead of saved schedule anchors", () => {
+    const quarterly = task({
+      dueDate: "2026-12-22",
+      recurrence: { freq: "monthly", interval: 3, anchorDay: 22, basis: "completion" },
+    });
+    expect(nextDateForTask(quarterly, "2026-12-28")).toBe("2027-03-28");
+    const annual = task({
+      dueDate: "2026-12-22",
+      recurrence: { freq: "yearly", interval: 1, anchorDay: 22, anchorMonth: 11, basis: "completion" },
+    });
+    expect(nextDateForTask(annual, "2027-01-02")).toBe("2028-01-02");
+  });
+
+  it("retains implicit monthly and leap day anchors across clamping and rule edits", () => {
+    const monthly = { freq: "monthly", interval: 1 } as const;
+    const jan = task({ dueDate: "2027-01-31", recurrence: monthly });
+    const feb = buildNextTask("A", jan, nextDateForTask(jan)!);
+    expect(feb.dueDate).toBe("2027-02-28");
+    expect(nextDateForTask(feb)).toBe("2027-03-31");
+    expect(recurrenceForEdit(feb, monthly, feb.dueDate!).anchorDay).toBe(31);
+    expect(recurrenceForEdit(feb, monthly, "2027-02-20").anchorDay).toBe(20);
+    expect(nextOccurrenceOnOrAfter(jan.dueDate!, monthly, "2027-03-01")).toBe("2027-03-31");
+    let annual = task({ dueDate: "2024-02-29", recurrence: { freq: "yearly", interval: 1 } });
+    for (let i = 0; i < 4; i++) annual = buildNextTask("A", annual, nextDateForTask(annual)!);
+    expect(annual.dueDate).toBe("2028-02-29");
+  });
+
+  it("counts skipped cycles and shifts reminders without exceeding limits or duplicating tasks", () => {
+    const original = task({
+      dueDate: "2026-12-01", reminderAt: new Date(2026, 11, 1, 13).getTime(),
+      recurrence: { freq: "daily", interval: 1, totalOccurrences: 4, occurrenceIndex: 2 },
+    });
+    const jump = recurringJumpPatch(original, [original], "2026-12-03");
+    expect(jump).toMatchObject({
+      dueDate: "2026-12-03", reminderAt: new Date(2026, 11, 3, 13).getTime(),
+      recurrence: { occurrenceIndex: 4 },
+    });
+    expect(nextDateForTask({ ...original, ...jump })).toBeNull();
+    expect(recurringJumpPatch(original, [], "2026-12-04")).toBeNull();
+    expect(recurringJumpPatch(original, [], "2026-12-01")).toBeNull();
+    const sibling = task({ id: "t2", previousOccurrenceId: original.id });
+    expect(recurringJumpPatch(original, [sibling], "2026-12-03")).toBeNull();
+    expect(recurringJumpPatch(original, [task({ id: "t3", occurrenceKey: "t1:2026-12-03" })], "2026-12-03")).toBeNull();
+    expect(recurringJumpPatch(original, [{ ...sibling, deletedAt: now }], "2026-12-03")).toEqual(jump);
+  });
+});
 
 function task(over: Partial<Task> = {}): Task {
   return {

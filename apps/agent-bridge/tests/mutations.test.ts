@@ -283,6 +283,12 @@ describe("task mutations", () => {
 
     const undone = completeTask(done.db, created.result.id, false, AGENT_ID);
     expect(undone.db.tasks).toHaveLength(done.db.tasks.length);
+    expect(undone.summary.details).toEqual({ retractedOccurrenceId: nextId });
+    expect(undone.db.tasks.find(t => t.id === nextId)?.deletedAt).toBeDefined();
+    const edited = updateTask(done.db, nextId!, { title: "edited" }, AGENT_ID);
+    const retained = completeTask(edited.db, created.result.id, false, AGENT_ID);
+    expect(retained.summary.details).toEqual({ retainedOccurrenceId: nextId });
+    expect(taskIn(retained.db, nextId!).title).toBe("edited");
   });
 
   it("shifts the reminder onto the next recurring occurrence", () => {

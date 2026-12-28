@@ -70,6 +70,45 @@ function db(
 }
 
 describe("mergeDB", () => {
+  const successor = task({
+    id: "next-a", previousOccurrenceId: "parent", seriesId: "parent",
+    dueDate: "2027-03-28", occurrenceKey: "parent:2027-03-28",
+    createdAt: now - 100, updatedAt: now - 100,
+    recurrence: { freq: "monthly", interval: 3, occurrenceIndex: 2, basis: "completion" },
+  });
+
+  it("converges when two devices complete the same occurrence on different days", () => {
+    const later = { ...successor, id: "next-b", dueDate: "2027-03-29",
+      occurrenceKey: "parent:2027-03-29", updatedBy: "B", createdAt: now, updatedAt: now };
+    const a = db("A", [successor]);
+    const b = db("B", [later]);
+    expect(mergeDB(a, b).db.tasks).toEqual([later]);
+    expect(mergeDB(b, a).db.tasks).toEqual([later]);
+    const edited = { ...successor, title: "Edited", updatedAt: now - 50 };
+    expect(mergeDB(db("A", [edited]), b).db.tasks).toEqual([edited]);
+  });
+
+  it("allows automatic undo only while the remote occurrence is untouched", () => {
+    const undo = db("A", [{ ...successor, recurrenceRetracted: true, occurrenceKey: undefined,
+      deletedAt: now, updatedAt: now }]);
+    expect(mergeDB(undo, db("B", [successor])).db.tasks[0].deletedAt).toBe(now);
+    for (const change of [{ title: "Edited" }, { completed: true, completedAt: now - 50 }]) {
+      const edited = { ...successor, ...change, updatedAt: now - 50 };
+      const remote = db("B", [edited]);
+      expect(mergeDB(undo, remote).db.tasks).toEqual([edited]);
+      expect(mergeDB(remote, undo).db.tasks).toEqual([edited]);
+    }
+  });
+
+  it("clears a legacy Graph end date on sync without losing the series count", () => {
+    const remote = db("B", [task({
+      recurrence: { freq: "monthly", interval: 3, endDate: "0001-01-01", totalOccurrences: 4 },
+    })]);
+    const merged = mergeDB(db("A", []), remote).db;
+    expect(merged.tasks[0].recurrence).toEqual({ freq: "monthly", interval: 3, totalOccurrences: 4 });
+    expect(remote.tasks[0].recurrence?.endDate).toBe("0001-01-01");
+  });
+
   it("preserves multiline titles and blank lines across storage and sync", () => {
     const title = "第一段\n第二行\n\n第三段 " + "长文本".repeat(100);
     const local = db("A", [task({ title: "旧标题" })]);

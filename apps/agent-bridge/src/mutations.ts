@@ -2,14 +2,12 @@ import {
   activeGroups,
   activeLists,
   activeTasks,
-  buildNextTask,
+  changeTaskCompletion,
   createTask as coreCreateTask,
-  dateToISO,
   isEventTask,
   isTaskActiveOnDate,
   isTaskOverdueOnDate,
   matchesQuery,
-  nextDateForTask,
   normalizeTaskSchedule,
   resolveTaskKind,
   sanitizeTaskReminders,
@@ -1001,43 +999,20 @@ export function completeTask(
   }
   const now = Date.now();
 
-  // Match the app's toggleComplete: completing a recurring task creates the
-  // next occurrence, unless it already exists. Uncompleting never removes it.
-  let nextTask: Task | null = null;
-  if (completed && !task.completed) {
-    const nextDate = nextDateForTask(task, dateToISO(new Date(now)));
-    if (nextDate) {
-      const key = `${task.seriesId ?? task.id}:${nextDate}`;
-      const exists = db.tasks.some(
-        (candidate) => !candidate.deletedAt && candidate.occurrenceKey === key,
-      );
-      if (!exists) {
-        nextTask = touch(buildNextTask(db.deviceId, task, nextDate), agentId, now);
-      }
-    }
-  }
-
-  const updated = touch(
-    {
-      ...task,
-      completed,
-      completedAt: completed ? now : undefined,
-    },
-    agentId,
-    now,
+  const { tasks, updated, created, retracted, retained } = changeTaskCompletion(
+    db.tasks, task, completed, agentId, now,
   );
-  const tasks = nextTask
-    ? [...db.tasks.map((candidate) => (candidate.id === id ? updated : candidate)), nextTask]
-    : db.tasks.map((candidate) => (candidate.id === id ? updated : candidate));
-
+  const changed = created ?? retracted;
   return {
     db: { ...db, tasks },
     result: updated,
     summary: {
       action: completed ? "task.complete" : "task.uncomplete",
-      taskIds: nextTask ? [updated.id, nextTask.id] : [updated.id],
-      details: nextTask
-        ? { nextOccurrenceId: nextTask.id, nextDueDate: nextTask.dueDate }
+      taskIds: changed ? [updated.id, changed.id] : [updated.id],
+      details: created
+        ? { nextOccurrenceId: created.id, nextDueDate: created.dueDate }
+        : retracted ? { retractedOccurrenceId: retracted.id }
+        : retained ? { retainedOccurrenceId: retained.id }
         : undefined,
     },
   };

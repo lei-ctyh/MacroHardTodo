@@ -96,6 +96,20 @@ export default function App() {
   const updateSettings = useStore((s) => s.updateSettings);
   const { locale, t } = useI18n();
   const [warningDismissed, setWarningDismissed] = useState(false);
+  const [retainedNotice, setRetainedNotice] = useState(false);
+  useEffect(() => {
+    let timer: number | undefined;
+    const notify = () => {
+      setRetainedNotice(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setRetainedNotice(false), 6000);
+    };
+    window.addEventListener("todo:recurrence-retained", notify);
+    return () => {
+      window.removeEventListener("todo:recurrence-retained", notify);
+      window.clearTimeout(timer);
+    };
+  }, []);
   const [narrow, setNarrow] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [availableUpdate, setAvailableUpdate] =
@@ -1033,7 +1047,15 @@ export default function App() {
       ) : null}
       <ConfirmDialog />
 
-      {availableUpdate && !updateBannerDismissed && !updateDialogOpen ? (
+      {retainedNotice ? (
+        <div className="update-toast-banner" role="status">
+          <span className="update-toast-text">{t("repeat.retained")}</span>
+          <button type="button" className="icon-btn" onClick={() => setRetainedNotice(false)}
+            aria-label={t("settings.closeNotice")}>
+            <CloseSmallIcon size={14} />
+          </button>
+        </div>
+      ) : availableUpdate && !updateBannerDismissed && !updateDialogOpen ? (
         <div className="update-toast-banner">
           <DownloadIcon size={15} />
           <span className="update-toast-text">

@@ -29,6 +29,22 @@ describe("htmlToText", () => {
 });
 
 describe("mapGraphList & mapGraphTask", () => {
+  it.each([
+    ["noEnd", 0, undefined],
+    ["numbered", 4, 4],
+  ] as const)("ignores the Graph placeholder end date for %s", (type, numberOfOccurrences, count) => {
+    const task = mapGraphTask({
+      id: "quarterly",
+      recurrence: {
+        pattern: { type: "absoluteMonthly", interval: 3 },
+        range: { type, endDate: "0001-01-01", numberOfOccurrences },
+      },
+    }, "list", "dev", 0);
+    expect(task.recurrence).toMatchObject({ freq: "monthly", interval: 3 });
+    expect(task.recurrence?.endDate).toBeUndefined();
+    expect(task.recurrence?.totalOccurrences).toBe(count);
+  });
+
   it("falls back to localized untitled labels when names/titles are blank", () => {
     setActiveLocale("en");
     const list = mapGraphList({ id: "gl_1", displayName: "   " }, "dev", 2);

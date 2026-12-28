@@ -129,6 +129,10 @@ export interface Task {
   attachments?: Attachment[];
   seriesId?: string;
   occurrenceKey?: string;
+  /** Stable across rescheduling and completion-based date changes. */
+  previousOccurrenceId?: string;
+  /** Distinguishes an automatic undo from an explicit user deletion during sync. */
+  recurrenceRetracted?: true;
   order: number;
   sourceId?: string;
 }

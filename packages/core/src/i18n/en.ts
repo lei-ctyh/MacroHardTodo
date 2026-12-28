@@ -220,6 +220,7 @@ export const en: MessageDictionary = {
   "repeat.overdueTitle": "Catch up on overdue task",
   "repeat.overdueBody": "Some recurring occurrences were not completed. Skip them and jump to the current occurrence ({date})?",
   "repeat.jumpToCurrent": "Jump to current occurrence",
+  "repeat.retained": "Completion undone. We kept the next task to preserve any changes.",
 
   // Themes
   "theme.change": "Change theme",

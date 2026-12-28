@@ -46,11 +46,8 @@ import {
 } from "lucide-react-native";
 import {
   activeTasks,
-  addDaysISO,
   clearTaskDueDate,
   clearTaskSchedule,
-  dateToISO,
-  daysBetweenISO,
   describeRecurrence,
   describeTaskReminder,
   displayListName,
@@ -58,7 +55,6 @@ import {
   formatShortMonthDayWeekday,
   formatSpanProgressLabel,
   formatTaskScheduleLabel,
-  getTaskSpanDays,
   isSpanTask,
   isTaskAllDay,
   isTaskInMyDay,
@@ -68,15 +64,14 @@ import {
   isEventTask,
   listById,
   myDayOptionsFromSettings,
-  nextOccurrenceOnOrAfter,
+  recurringJumpPatch,
+  recurrenceForEdit,
   normalizeTaskSchedule,
-  primaryReminderAt,
   reminderLabel,
   taskById,
   taskToScheduleFields,
   todayISO,
   toggleScheduleAllDay,
-  type Task,
   tomorrowISO,
   type Attachment,
 } from "@macrohard-todo/core";
@@ -225,11 +220,7 @@ export default function TaskDetailScreen() {
     .filter((s) => !s.deletedAt)
     .sort((a, b) => a.order - b.order);
 
-  const jumpAnchor = task.startDate ?? task.dueDate;
-  const jumpTarget =
-    overdue && task.recurrence && jumpAnchor
-      ? nextOccurrenceOnOrAfter(jumpAnchor, task.recurrence, today)
-      : null;
+  const jumpPatch = recurringJumpPatch(task, db.tasks, today);
 
   const ownerListName = ownerList
     ? displayListName(ownerList, locale)
@@ -842,53 +833,17 @@ export default function TaskDetailScreen() {
         ) : null}
 
         {/* 逾期定期任务提示卡 */}
-        {jumpTarget ? (
+        {jumpPatch ? (
           <View style={[styles.warnCard, { backgroundColor: palette.warnBg }]}>
             <Text style={[styles.warnTitle, { color: palette.warnText }]}>
               {t("repeat.overdueTitle")}
             </Text>
             <Text style={[styles.warnBody, { color: palette.warnText }]}>
-              {t("repeat.overdueBody", { date: jumpTarget })}
+              {t("repeat.overdueBody", { date: jumpPatch.dueDate })}
             </Text>
             <Pressable
               style={styles.warnBtn}
-              onPress={() => {
-                const anchor = task.startDate ?? task.dueDate ?? today;
-                const span = isSpanTask(task);
-                const spanDays = span ? getTaskSpanDays(task) : 0;
-                const nextDue = span ? addDaysISO(jumpTarget, spanDays) : jumpTarget;
-                const patch: Partial<Task> = {
-                  startDate: span ? jumpTarget : undefined,
-                  dueDate: nextDue,
-                  occurrenceKey: `${task.seriesId ?? task.id}:${jumpTarget}`,
-                };
-                if (task.reminders && task.reminders.length > 0) {
-                  const dayDelta = daysBetweenISO(anchor, jumpTarget);
-                  const shiftedReminders = task.reminders.map((r) => {
-                    if (r.kind !== "absolute") return { ...r };
-                    const dt = new Date(r.at);
-                    dt.setDate(dt.getDate() + dayDelta);
-                    return { kind: "absolute" as const, at: dt.getTime() };
-                  });
-                  patch.reminders = shiftedReminders;
-                  patch.reminderAt = primaryReminderAt({
-                    startDate: patch.startDate,
-                    startTime: task.startTime,
-                    dueDate: patch.dueDate,
-                    dueTime: task.dueTime,
-                    isAllDay: task.isAllDay,
-                    reminders: shiftedReminders,
-                  });
-                } else if (task.reminderAt) {
-                  const reminder = new Date(task.reminderAt);
-                  const offset = daysBetweenISO(anchor, dateToISO(reminder));
-                  const shifted = new Date(`${jumpTarget}T00:00:00`);
-                  shifted.setDate(shifted.getDate() + offset);
-                  shifted.setHours(reminder.getHours(), reminder.getMinutes(), 0, 0);
-                  patch.reminderAt = shifted.getTime();
-                }
-                updateTask(task.id, patch);
-              }}
+              onPress={() => updateTask(task.id, jumpPatch)}
             >
               <Text style={[styles.warnBtnText, { color: palette.warnText }]}>
                 {t("repeat.jumpToCurrent")}
@@ -1182,19 +1137,7 @@ export default function TaskDetailScreen() {
             return;
           }
           const nextDue = task.dueDate ?? today;
-          const anchorIso = task.startDate ?? nextDue;
-          const anchorBase = new Date(`${anchorIso}T00:00:00`);
-          const withAnchor =
-            recurrence.freq === "monthly" || recurrence.freq === "yearly"
-              ? {
-                  ...recurrence,
-                  anchorDay: anchorBase.getDate(),
-                  anchorMonth:
-                    recurrence.freq === "yearly"
-                      ? anchorBase.getMonth()
-                      : undefined,
-                }
-              : recurrence;
+          const withAnchor = recurrenceForEdit(task, recurrence, nextDue);
           updateTask(task.id, {
             recurrence: {
               ...withAnchor,

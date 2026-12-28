@@ -194,7 +194,7 @@ sequenceDiagram
 | `todo_get_task` | `id` | 获取单个任务详情（含子步骤） |
 | `todo_create_task` | `title`、`listId?`、`kind?: "todo" \| "event"`、`notes?`、`startDate?`、`startTime?`、`dueDate?`、`dueTime?`、`isAllDay?`、`reminders?`、`tags?`、`recurrence?`、`timeblock?`、`importance?: "normal" \| "high"`、`myDay?: boolean \| "YYYY-MM-DD"`、`steps?: string[]`、`reminderAt?: string \| number`、`reminderInMinutes?`、`timeZone?` | 创建待办或日程（日程不能设置 `recurrence` / `timeblock`） |
 | `todo_update_task` | `id` 及 `title?`、`notes?`、`startDate?`、`startTime?`、`dueDate?`、`dueTime?`、`isAllDay?`、`reminders?`、`tags?`、`recurrence?`、`timeblock?`、`importance?`、`myDay?`、`reminderAt?`、`reminderInMinutes?`、`clearReminder?`、`timeZone?` | 更新任务字段（传 `null` 清空可空字段；`tags` / `reminders` 为整体替换） |
-| `todo_complete_task` | `id`、`completed?: boolean` | 标记完成/未完成（重复任务自动生成下一周期） |
+| `todo_complete_task` | `id`、`completed?: boolean` | 完成重复待办时生成下一期。撤销完成时只收回能确认未经编辑的自动生成项，保留已编辑、已完成或来源不明的记录。 |
 | `todo_set_my_day` | `id`、`date: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` | 添加到或移出「我的一天」 |
 | `todo_add_step` | `taskId`、`title` | 添加子步骤 |
 | `todo_update_step` | `taskId`、`stepId`、`title?`、`completed?` | 重命名子步骤和/或修改完成状态 |

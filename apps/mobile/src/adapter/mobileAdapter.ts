@@ -1,7 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
-import { NativeModules, Platform } from "react-native";
+import { Alert, NativeModules, Platform } from "react-native";
 import {
   addDaysISO,
   buildDesktopWidgetTaskListSnapshot,
@@ -515,6 +515,7 @@ export const mobileAdapter: PlatformAdapter = {
   playCompletionSound: () => playMobileCompletionSound(),
   playStepCompletionSound: () => playMobileStepSound(),
   onFeedback: (event, settings) => triggerMobileFeedback(event, settings),
+  onRecurrenceRetained: () => Alert.alert(t("repeat.retained")),
 
   onDbSaved: async (db) => {
     scheduleNotificationSync(db);

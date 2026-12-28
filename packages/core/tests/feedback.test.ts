@@ -59,6 +59,84 @@ function createFeedbackTestAdapter(initial?: DB | null) {
   return { adapter, playCompletionSound, playStepCompletionSound, feedbackEvents };
 }
 
+it("resumes a legacy quarterly series when an overdue task is reopened and completed again", async () => {
+  const db = createDB("quarterly");
+  const task = createTask(db.deviceId, { listId: DEFAULT_LIST_ID, title: "季度更换", order: 0 });
+  db.tasks.push({
+    ...task, completed: true, completedAt: new Date(2026, 11, 28).getTime(),
+    dueDate: "2026-12-22", dueTime: "09:00",
+    reminderAt: new Date(2026, 11, 22, 13).getTime(),
+    recurrence: { freq: "monthly", interval: 3, occurrenceIndex: 1, endDate: "0001-01-01", totalOccurrences: 0 },
+  });
+  const store = createTodoStore(createFeedbackTestAdapter(db).adapter);
+  await store.getState().init();
+  const { toggleComplete } = store.getState();
+  for (let i = 0; i < 2; i++) {
+    toggleComplete(task.id);
+    toggleComplete(task.id);
+  }
+  const tasks = store.getState().db.tasks.filter(t => !t.deletedAt);
+  expect(tasks).toHaveLength(2);
+  expect(tasks[0].recurrence?.endDate).toBeUndefined();
+  expect(tasks[1]).toMatchObject({
+    completed: false, listId: task.listId, dueDate: "2027-03-22", dueTime: "09:00",
+    reminderAt: new Date(2027, 2, 22, 13).getTime(), seriesId: task.id,
+  });
+});
+
+describe("undo recurring completion", () => {
+  async function fixture() {
+    const db = createDB("undo");
+    const task = createTask(db.deviceId, {
+      listId: DEFAULT_LIST_ID, title: "Recurring", order: 0,
+      dueDate: "2026-12-22", recurrence: { freq: "daily", interval: 1, basis: "completion" },
+    });
+    db.tasks.push(task);
+    const { adapter } = createFeedbackTestAdapter(db);
+    const retained = vi.fn();
+    const store = createTodoStore({ ...adapter, onRecurrenceRetained: retained });
+    await store.getState().init();
+    const toggle = () => store.getState().toggleComplete(task.id);
+    const live = () => store.getState().db.tasks.filter(t => !t.deletedAt);
+    toggle();
+    return { store, toggle, retained, live, next: live()[1] };
+  }
+
+  it("retracts only the generated successor and leaves independent copies intact", async () => {
+    const { store, toggle, next, live, retained } = await fixture();
+    store.getState().duplicateTask(next.id);
+    toggle();
+    expect(live()).toHaveLength(2);
+    expect(live()[1].previousOccurrenceId).toBeUndefined();
+    expect(store.getState().db.tasks.find(t => t.id === next.id)?.recurrenceRetracted).toBe(true);
+    expect(retained).not.toHaveBeenCalled();
+  });
+
+  it("keeps edited instances, notifies once and avoids a second successor on a later day", async () => {
+    const { store, toggle, next, live, retained } = await fixture();
+    store.getState().updateTask(next.id, { title: "Edited" });
+    toggle();
+    expect(retained).toHaveBeenCalledTimes(1);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(next.createdAt + 86400000);
+    try {
+      toggle();
+      expect(live()).toHaveLength(2);
+      expect(live()[1].title).toBe("Edited");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("never retracts an already completed successor", async () => {
+    const { store, toggle, next, live, retained } = await fixture();
+    store.getState().toggleComplete(next.id);
+    toggle();
+    expect(live()).toHaveLength(3);
+    expect(live()[1].completed).toBe(true);
+    expect(retained).not.toHaveBeenCalled();
+  });
+});
+
 describe("completion sound and tiered feedback adapter contract", () => {
   it("plays task completion sound only on incomplete -> complete and always decouples onFeedback", async () => {
     const db = createDB("dev_feedback");

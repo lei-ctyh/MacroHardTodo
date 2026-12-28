@@ -49,7 +49,8 @@ import {
   type TaskReminder,
   type TaskTimeblock,
 } from "../domain/model";
-import { buildNextTask, nextDateForTask } from "../domain/recurrence";
+import { normalizeRecurrenceLimits } from "../domain/recurrence";
+import { changeTaskCompletion } from "../domain/completion";
 import {
   isEventTask,
   isValidHHmm,
@@ -68,7 +69,7 @@ import {
   type SidebarItem,
   type View,
 } from "../domain/views";
-import { dateToISO, todayISO, yesterdayISO } from "../domain/dates";
+import { todayISO, yesterdayISO } from "../domain/dates";
 
 const LS_KEY = "macrohard-todo-db";
 const DEVICE_KEY = "mht-device-id";
@@ -309,7 +310,7 @@ export function normalizeDb(raw: Partial<DB>): DB {
             isAllDay: typeof t.isAllDay === "boolean" ? t.isAllDay : undefined,
             timeblock: isEvent ? undefined : sanitizeTaskTimeblock(t.timeblock),
             reminders: sanitizeTaskReminders(t.reminders),
-            recurrence: isEvent ? undefined : t.recurrence,
+            recurrence: isEvent ? undefined : normalizeRecurrenceLimits(t.recurrence),
             steps: Array.isArray(t.steps) ? t.steps : [],
             attachments: Array.isArray(t.attachments) ? t.attachments : [],
           };
@@ -492,15 +493,22 @@ export function createTodoStore(adapter: PlatformAdapter) {
       }
     };
 
-    const touch = (deviceId: string) => ({
-      updatedAt: nowMs(),
+    const touch = (deviceId: string, task?: Task) => ({
+      updatedAt: task?.previousOccurrenceId ? Math.max(nowMs(), task.updatedAt + 1) : nowMs(),
       updatedBy: deviceId,
     });
 
     const updateTaskWith = (id: string, fn: (t: Task, deviceId: string) => Task) => {
       commit((db) => ({
         ...db,
-        tasks: db.tasks.map((t) => (t.id === id ? fn(t, db.deviceId) : t)),
+        tasks: db.tasks.map((t) => {
+          if (t.id !== id) return t;
+          const next = fn(t, db.deviceId);
+          // Edits in the same millisecond must still invalidate automatic undo.
+          return next !== t && t.previousOccurrenceId && next.updatedAt <= t.updatedAt
+            ? { ...next, updatedAt: t.updatedAt + 1 }
+            : next;
+        }),
       }));
     };
 
@@ -616,7 +624,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
                 ...d,
                 tasks: d.tasks.map((item) =>
                   ids.has(item.id)
-                    ? { ...item, myDay: today, ...touch(d.deviceId) }
+                    ? { ...item, myDay: today, ...touch(d.deviceId, item) }
                     : item,
                 ),
                 settings: {
@@ -663,7 +671,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
               pending.size > 0
                 ? d.tasks.map((item) =>
                     pending.has(item.id) && !item.deletedAt && !item.completed
-                      ? { ...item, myDay: today, ...touch(d.deviceId) }
+                      ? { ...item, myDay: today, ...touch(d.deviceId, item) }
                       : item,
                   )
                 : d.tasks,
@@ -1231,51 +1239,18 @@ export function createTodoStore(adapter: PlatformAdapter) {
         if (!task) return;
         // 日程没有完成语义，忽略完成切换
         if (isEventTask(task)) return;
-        const now = nowMs();
+        const result = changeTaskCompletion(db.tasks, task, !task.completed, db.deviceId, nowMs());
+        commit((d) => ({ ...d, tasks: result.tasks }));
+        if (result.retracted && get().selectedTaskId === result.retracted.id) {
+          set({ selectedTaskId: null });
+        }
         if (!task.completed) {
-          let nextTask: Task | null = null;
-          const nextDate = nextDateForTask(task, dateToISO(new Date(now)));
-          if (nextDate) {
-            const key = `${task.seriesId ?? task.id}:${nextDate}`;
-            const exists = db.tasks.some(
-              (t) => !t.deletedAt && t.occurrenceKey === key,
-            );
-            if (!exists) nextTask = buildNextTask(db.deviceId, task, nextDate);
-          }
-          commit((d) => ({
-            ...d,
-            tasks: [
-              ...d.tasks.map((t) =>
-                t.id === id
-                  ? {
-                      ...t,
-                      completed: true,
-                      completedAt: now,
-                      ...touch(d.deviceId),
-                    }
-                  : t,
-              ),
-              ...(nextTask ? [nextTask] : []),
-            ],
-          }));
           adapter.onFeedback?.("task-complete", db.settings);
           if (db.settings.playCompletionSound) {
             adapter.playCompletionSound?.();
           }
         } else {
-          commit((d) => ({
-            ...d,
-            tasks: d.tasks.map((t) =>
-              t.id === id
-                ? {
-                    ...t,
-                    completed: false,
-                    completedAt: undefined,
-                    ...touch(d.deviceId),
-                  }
-                : t,
-            ),
-          }));
+          if (result.retained) adapter.onRecurrenceRetained?.();
           adapter.onFeedback?.("task-uncomplete", db.settings);
         }
       },
@@ -1294,6 +1269,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         updateTaskWith(id, (t, deviceId) => ({
           ...t,
           deletedAt: undefined,
+          recurrenceRetracted: undefined,
           completed: false,
           completedAt: undefined,
           ...touch(deviceId),
@@ -1307,7 +1283,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             ...db,
             tasks: db.tasks.map((t) =>
               t.listId === listId && orderMap.has(t.id)
-                ? { ...t, order: orderMap.get(t.id)!, ...touch(db.deviceId) }
+                ? { ...t, order: orderMap.get(t.id)!, ...touch(db.deviceId, t) }
                 : t,
             ),
           };
@@ -1321,7 +1297,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             ...db,
             tasks: db.tasks.map((t) =>
               orderMap.has(t.id)
-                ? { ...t, order: orderMap.get(t.id)!, ...touch(db.deviceId) }
+                ? { ...t, order: orderMap.get(t.id)!, ...touch(db.deviceId, t) }
                 : t,
             ),
           };
@@ -1373,6 +1349,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
           attachments: (src.attachments ?? []).filter((a) => !a.deletedAt),
           seriesId: undefined,
           occurrenceKey: undefined,
+          previousOccurrenceId: undefined,
+          recurrenceRetracted: undefined,
           sourceId: undefined,
           order: src.order + 0.5,
         };
@@ -1405,7 +1383,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
                     ...t,
                     importance: nextImportance,
                     order: nextOrder,
-                    ...touch(db.deviceId),
+                    ...touch(db.deviceId, t),
                   }
                 : t,
             ),

@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { normalizeRecurrenceLimits } from "../domain/recurrence";
 import {
   activeLists,
   createStep,
@@ -137,14 +138,15 @@ function mapRecurrence(raw: GraphRecurrence | undefined) {
   const byWeekday = raw.pattern?.daysOfWeek
     ?.map((d) => WEEKDAY_MAP[d.toLowerCase()])
     .filter((n): n is number => typeof n === "number" && n >= 0);
-  return {
+  const range = raw.range;
+  return normalizeRecurrenceLimits({
     freq,
     interval: Math.max(1, raw.pattern?.interval ?? 1),
     byWeekday: freq === "weekly" && byWeekday?.length ? byWeekday : undefined,
-    endDate: raw.range?.endDate ? raw.range.endDate.slice(0, 10) : undefined,
-    totalOccurrences: raw.range?.numberOfOccurrences ?? undefined,
+    endDate: range?.type === "noEnd" || range?.type === "numbered" ? undefined : range?.endDate?.slice(0, 10),
+    totalOccurrences: range?.type === "noEnd" ? undefined : range?.numberOfOccurrences,
     occurrenceIndex: 1,
-  };
+  });
 }
 
 export function mapGraphTask(

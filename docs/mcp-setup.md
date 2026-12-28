@@ -194,7 +194,7 @@ sequenceDiagram
 | `todo_get_task` | `id` | Fetch full task details including steps |
 | `todo_create_task` | `title`, `listId?`, `kind?: "todo" \| "event"`, `notes?`, `startDate?`, `startTime?`, `dueDate?`, `dueTime?`, `isAllDay?`, `reminders?`, `tags?: string[]`, `recurrence?`, `timeblock?`, `importance?: "normal" \| "high"`, `myDay?: boolean \| "YYYY-MM-DD"`, `steps?: string[]`, `reminderAt?: string \| number`, `reminderInMinutes?: number`, `timeZone?` | Create a new task or event (events reject `recurrence` / `timeblock`) |
 | `todo_update_task` | `id`, `title?`, `notes?`, `startDate?`, `startTime?`, `dueDate?`, `dueTime?`, `isAllDay?`, `reminders?`, `tags?`, `recurrence?`, `timeblock?`, `importance?`, `myDay?`, `reminderAt?`, `reminderInMinutes?`, `clearReminder?`, `timeZone?` | Update task fields (`null` clears nullable fields; `tags`/`reminders` replace the whole set) |
-| `todo_complete_task` | `id`, `completed?: boolean` | Mark task completed/incomplete (auto-spawns next recurrence) |
+| `todo_complete_task` | `id`, `completed?: boolean` | Completing a recurring task creates the next occurrence. Undo retracts only a verified, untouched successor. Edited, completed and unverified occurrences are kept. |
 | `todo_set_my_day` | `id`, `date: "YYYY-MM-DD" \| "today" \| "tomorrow" \| null` | Add to or remove from *My Day* |
 | `todo_add_step` | `taskId`, `title` | Add a subtask step |
 | `todo_update_step` | `taskId`, `stepId`, `title?`, `completed?` | Rename a step and/or change its completion state |

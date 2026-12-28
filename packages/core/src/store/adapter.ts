@@ -98,6 +98,9 @@ export interface PlatformAdapter extends SyncTransport {
   /** 交互反馈钩子（与提示音解耦，移动端用于分级 Haptics 触觉反馈） */
   onFeedback?(event: FeedbackEvent, settings: Settings): void;
 
+  /** 撤销完成时保留了已编辑的下一期。 */
+  onRecurrenceRetained?(): void;
+
   /** DB 落盘后的扩展钩子（例如移动端刷新桌面小组件快照与本地通知调度） */
   onDbSaved?(db: DB): Promise<void> | void;
 }

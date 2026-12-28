@@ -218,6 +218,7 @@ export const zhCN = {
   "repeat.overdueTitle": "清理未完成的任务",
   "repeat.overdueBody": "尚未将某些定期任务标记为已完成。是否要跳过未完成的实例并跳转到当前任务（{date}）？",
   "repeat.jumpToCurrent": "跳转到当前任务",
+  "repeat.retained": "已撤销完成。为避免丢失改动，已保留下一期任务。",
 
   // Themes
   "theme.change": "更改主题",

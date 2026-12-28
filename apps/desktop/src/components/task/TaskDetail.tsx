@@ -26,7 +26,6 @@ import {
   type MessageKey,
   type RecurrenceRule,
   type Step,
-  type Task,
   type TaskReminder,
 } from "@macrohard-todo/core";
 import { DateTimePicker, TimeblockPicker } from "../ui/DateTimePicker";
@@ -35,17 +34,13 @@ import { MarkdownNotes } from "./MarkdownNotes";
 import {
   ALL_DAY_REMINDER_PRESETS,
   TIMED_REMINDER_PRESETS,
-  addDaysISO,
   buildTaskTimeblock,
   clearTaskDueDate,
   dateToISO,
   dayLabel,
-  daysBetweenISO,
   describeTaskReminder,
   formatScheduleDurationLabel,
   formatSpanProgressLabel,
-  getTaskSpanDays,
-  isSpanTask,
   isTaskAllDay,
   isTaskInMyDay,
   isTaskInTomorrow,
@@ -53,7 +48,6 @@ import {
   isTaskOverdueOnDate,
   myDayOptionsFromSettings,
   normalizeTaskSchedule,
-  primaryReminderAt,
   reminderKey,
   sanitizeTaskTimeblock,
   taskToScheduleFields,
@@ -63,7 +57,8 @@ import {
 } from "@macrohard-todo/core";
 import {
   describeRecurrence,
-  nextOccurrenceOnOrAfter,
+  recurringJumpPatch,
+  recurrenceForEdit,
 } from "@macrohard-todo/core";
 import {
   AttachIcon,
@@ -284,18 +279,6 @@ export function TaskDetail() {
     });
   };
 
-  /** 每月/每年把原始日号（和月份）记进规则，避免遇到短月后日期漂移 */
-  const withRecurrenceAnchor = (rule: RecurrenceRule): RecurrenceRule => {
-    if (rule.freq !== "monthly" && rule.freq !== "yearly") return rule;
-    const anchor = task.startDate ?? task.dueDate;
-    const base = anchor ? new Date(`${anchor}T00:00:00`) : new Date();
-    return {
-      ...rule,
-      anchorDay: base.getDate(),
-      anchorMonth: rule.freq === "yearly" ? base.getMonth() : undefined,
-    };
-  };
-
   const applyReminder = (d: Date) => {
     const ts = d.getTime();
     updateTask(task.id, {
@@ -306,57 +289,11 @@ export function TaskDetail() {
   };
 
   const applyRepeat = (rule: RecurrenceRule) => {
-    setRecurrence(withRecurrenceAnchor(rule));
+    setRecurrence(recurrenceForEdit(task, rule, task.dueDate ?? todayISO()));
     setMenu(null);
   };
 
-  const overdueRecurring = Boolean(
-    !task.completed &&
-      task.recurrence &&
-      task.dueDate &&
-      task.dueDate < todayISO(),
-  );
-
-  const jumpToCurrent = () => {
-    if (!task.recurrence || !(task.startDate ?? task.dueDate)) return;
-    const anchor = task.startDate ?? task.dueDate!;
-    const next = nextOccurrenceOnOrAfter(anchor, task.recurrence, todayISO());
-    if (!next) return;
-    const span = isSpanTask(task);
-    const spanDays = span ? getTaskSpanDays(task) : 0;
-    const nextDue = span ? addDaysISO(next, spanDays) : next;
-    const patch: Partial<Task> = {
-      startDate: span ? next : undefined,
-      dueDate: nextDue,
-      occurrenceKey: `${task.seriesId ?? task.id}:${next}`,
-    };
-    if (task.reminders && task.reminders.length > 0) {
-      const dayDelta = daysBetweenISO(anchor, next);
-      const shiftedReminders = task.reminders.map((r) => {
-        if (r.kind !== "absolute") return { ...r };
-        const dt = new Date(r.at);
-        dt.setDate(dt.getDate() + dayDelta);
-        return { kind: "absolute" as const, at: dt.getTime() };
-      });
-      patch.reminders = shiftedReminders;
-      patch.reminderAt = primaryReminderAt({
-        startDate: patch.startDate,
-        startTime: task.startTime,
-        dueDate: patch.dueDate,
-        dueTime: task.dueTime,
-        isAllDay: task.isAllDay,
-        reminders: shiftedReminders,
-      });
-    } else if (task.reminderAt) {
-      const reminder = new Date(task.reminderAt);
-      const offset = daysBetweenISO(anchor, dateToISO(reminder));
-      const shifted = new Date(`${next}T00:00:00`);
-      shifted.setDate(shifted.getDate() + offset);
-      shifted.setHours(reminder.getHours(), reminder.getMinutes(), 0, 0);
-      patch.reminderAt = shifted.getTime();
-    }
-    updateTask(task.id, patch);
-  };
+  const jumpPatch = recurringJumpPatch(task, db.tasks);
 
   const openPicker = (
     which: "due" | "dueTime" | "start" | "end" | "reminder",
@@ -1668,14 +1605,14 @@ export function TaskDetail() {
 
         </div>
 
-        {overdueRecurring ? (
+        {jumpPatch ? (
           <div className="detail-cleanup">
             <div className="detail-cleanup-title">{t("repeat.overdueTitle")}</div>
-            <div className="detail-cleanup-text">{t("repeat.overduePrompt")}</div>
+            <div className="detail-cleanup-text">{t("repeat.overdueBody", { date: jumpPatch.dueDate })}</div>
             <button
               type="button"
               className="detail-cleanup-action"
-              onClick={jumpToCurrent}
+              onClick={() => updateTask(task.id, jumpPatch)}
             >
               {t("repeat.jumpToCurrent")}
             </button>

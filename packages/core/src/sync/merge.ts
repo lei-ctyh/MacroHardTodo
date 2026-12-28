@@ -6,6 +6,8 @@ import {
   type TaskGroup,
   type TaskList,
 } from "../domain/model";
+import { normalizeRecurrenceLimits } from "../domain/recurrence";
+import { isUntouchedOccurrence } from "../domain/completion";
 
 interface Entity {
   id: string;
@@ -61,7 +63,12 @@ function mergeTasks(local: Task[], remote: Task[]): Task[] {
       map.set(remoteTask.id, remoteTask);
       continue;
     }
-    const base = pickNewer(localTask, remoteTask);
+    // Automatic retraction may only remove an untouched successor, even when
+    // another device edited it offline before the retraction timestamp.
+    const newer = pickNewer(localTask, remoteTask);
+    const other = newer === localTask ? remoteTask : localTask;
+    const base = newer.recurrenceRetracted && newer.deletedAt && !other.deletedAt &&
+      other.previousOccurrenceId && !isUntouchedOccurrence(other) ? other : newer;
     map.set(remoteTask.id, {
       ...base,
       steps: mergeSteps(localTask.steps ?? [], remoteTask.steps ?? []),
@@ -71,7 +78,31 @@ function mergeTasks(local: Task[], remote: Task[]): Task[] {
       ),
     });
   }
-  return [...map.values()];
+  return Array.from(map.values(), (task) => {
+    const recurrence = normalizeRecurrenceLimits(task.recurrence);
+    return recurrence === task.recurrence ? task : { ...task, recurrence };
+  });
+}
+
+// Completing the same task offline on different days can yield different due
+// dates. Discard redundant generated copies, never independent edits.
+function dedupeSuccessors(tasks: Task[]): Task[] {
+  const byParent = new Map<string, Task>();
+  for (const task of tasks) {
+    const parent = task.previousOccurrenceId;
+    if (!parent || task.deletedAt) continue;
+    const existing = byParent.get(parent);
+    if (!existing || !isUntouchedOccurrence(task)) {
+      byParent.set(parent, task);
+    } else if (isUntouchedOccurrence(existing)) {
+      const winner = existing.updatedAt === task.updatedAt && existing.updatedBy === task.updatedBy
+        ? (existing.id > task.id ? existing : task)
+        : pickNewer(existing, task);
+      byParent.set(parent, winner);
+    }
+  }
+  return tasks.filter(task => !task.previousOccurrenceId || task.deletedAt ||
+    byParent.get(task.previousOccurrenceId) === task || !isUntouchedOccurrence(task));
 }
 
 /** 两台设备都生成了同一重复实例时，只保留一份 */
@@ -131,7 +162,7 @@ export function mergeDB(local: DB, remote: DB): MergeOutcome {
     purgeTombstones(mergeEntities(local.groups ?? [], remote.groups ?? []), now),
   );
   const tasks = sortByOrder(
-    purgeTombstones(dedupeOccurrences(mergeTasks(local.tasks ?? [], remote.tasks ?? [])), now),
+    purgeTombstones(dedupeOccurrences(dedupeSuccessors(mergeTasks(local.tasks ?? [], remote.tasks ?? []))), now),
   );
   const shared = mergeShared(local.shared ?? {}, remote.shared ?? {});
 
