@@ -5,6 +5,13 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3-beta.4] - 2026-12-28
+
+### Fixed
+- 修复重复待办下一期的日期计算。按完成日期重复时，从实际完成日开始计算；按计划日期重复时，跨短月或闰年后会恢复原定日期（#42）。
+- 修复跳过待办时重复次数限制失效的问题。多台设备离线完成同一期待办后，同步时会合并重复生成的下一期。
+- 撤销完成时自动收回未改动的下一期。如果下一期已经编辑，应用会保留它并提示你。已完成的历史记录也会保留。
+
 ## [0.4.3-beta.3] - 2026-12-28
 
 ### Added
