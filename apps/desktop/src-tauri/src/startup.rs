@@ -40,7 +40,10 @@ fn should_hide(
     enabled && tray_ready && args.into_iter().any(|arg| arg.as_ref() == FLAG)
 }
 
-pub fn background_launch(app: &AppHandle, args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> bool {
+pub fn background_launch(
+    app: &AppHandle,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+) -> bool {
     let enabled = get_background_start(app.clone()).unwrap_or_else(|err| {
         super::log_startup_issue(Some(app), &format!("Cannot read background startup: {err}"));
         false
