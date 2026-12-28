@@ -1243,3 +1243,26 @@ Added withIosDeploymentTargetCompat Expo config plugin (disabling prebuilt 16.4 
 ### Status
 
 [OK] **Completed**
+
+
+## Session 42: Beta 4 重复待办修复与隔离同步验证
+<!-- trellis-session: v=2 fp=be41b07cda37a5ba -->
+
+**Date**: 2026-12-28
+**Task**: Beta 4 重复待办修复与隔离同步验证
+**Branch**: `master`
+
+### Summary
+
+修正重复日期、次数、去重和撤销行为，统一桌面、移动与 AI 桥接。完整验证通过，MuMu 与 Windows 内存客户端通过临时 WebDAV 验证离线合并和重启恢复。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6d77928` | style(desktop): format Rust sources with rustfmt |
+| `f1b328f` | fix(core): correct recurring task dates, limits and completion undo |
+
+### Status
+
+[OK] **Completed**
