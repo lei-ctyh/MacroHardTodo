@@ -1,7 +1,9 @@
 <div align="center">
   <img src="packages/assets/logo.png" alt="MacroHard Todo" width="84" height="84" />
   <h1>MacroHard Todo</h1>
-  <p>An open-source Microsoft To Do alternative. Keep your lists locally, sync through your own WebDAV server, and use desktop widgets, a built-in calendar, and MCP for AI tools.</p>
+  <p><strong>A new home for your Microsoft To Do lists</strong></p>
+  <p>Keep your habits · Own your data · Go a step further · Keep it simple</p>
+  <p>A free, open-source task manager for desktop and mobile. Bring your lists, plan your day as usual, and keep your data on your own devices.</p>
   <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
   <p>
     <a href="https://lei-ctyh.github.io/MacroHardTodo/">Website</a> ·
@@ -20,22 +22,38 @@
   </p>
 </div>
 
-**Contents** · [Overview](#overview) · [Preview](#preview) · [Installation](#installation) · [Quick start](#quick-start) · [Guides](#guides) · [Development](#development) · [Community](#community) · [License](#license)
+![MacroHard Todo Desktop Walkthrough](docs/screenshots/desktop-demo-en.gif)
+
+**Contents** · [Why I built it](#why-i-built-it) · [Design principles](#design-principles) · [Overview](#overview) · [Preview](#preview) · [Installation](#installation) · [Quick start](#quick-start) · [Import from Microsoft To Do](#import-from-microsoft-to-do) · [Guides](#guides) · [Development](#development) · [Community](#community) · [License](#license)
+
+## Why I built it
+
+I used Microsoft To Do for years. Each morning, I’d open My Day, pick a few tasks from my lists, and check them off as I went. I tried plenty of other apps, but I kept coming back to that routine.
+
+When [Microsoft announced it would retire the To Do apps](https://support.microsoft.com/en-us/planner/to-do-to-planner), I realized I wanted to take two things with me. One was the collection of lists I’d built up over the years. The other was the way I planned my day.
+
+So I built MacroHard Todo. I finally got to add the weekly calendar and desktop widgets I’d always wanted. On days when I just need to jot something down, I still want it to feel as simple as opening a list.
+
+## Design principles
+
+| Principle | What it means in the app |
+| --- | --- |
+| **Keep your habits** | My Day, Planned, list groups, and the task details pane are where you’d expect them. |
+| **Own your data** | Start on one device with local storage. If you want to sync, choose your own WebDAV provider. |
+| **Go a step further** | Drag a task onto your week to make time for it, or check it off from a desktop widget. |
+| **Keep it simple** | Turn the calendar, events, and focus blocks on or off independently. Use just your lists if that’s all you need. |
 
 ## Overview
 
-MacroHard Todo brings My Day, Planned, and grouped lists to Windows, macOS, Linux, Android, and iOS. Start locally right away and connect other devices whenever you want.
+Available on Windows, macOS, Linux, Android, and iOS. Already using Microsoft To Do? [See how to import your lists on desktop](#import-from-microsoft-to-do).
 
 - **Daily planning.** Plan Today and Tomorrow, roll over unfinished tasks, mix folders and lists in the sidebar, and write notes in Markdown.
 - **Calendar & scheduling.** Open a weekly timeline beside any list and drag tasks into focus blocks. Supports events, Chinese lunar dates, and statutory workday recurrence.
 - **Desktop & Android widgets.** Keep day, week, month, or list widgets on your desktop, or check off and quick-add tasks from Android home-screen widgets.
 - **Local storage & WebDAV sync.** Saves data on your device with 21 days of automatic local backups, and syncs across devices over any WebDAV server (Nextcloud, Jianguoyun, NAS, etc.).
-- **Import from Microsoft To Do.** Sign in with your Microsoft account in Settings to preview and bring over your existing lists.
-- **AI tools via MCP & CLI.** Connect Claude, Cursor, or Codex with `npx -y macrohard-todo-mcp` to read and batch-update tasks, with confirmation before deleting tasks or creating lists.
+- **AI tools via MCP & CLI.** With WebDAV enabled, Claude, Cursor, or Codex can read and batch-update tasks. The bridge asks for confirmation before deleting tasks or creating lists.
 
 ## Preview
-
-![MacroHard Todo Desktop Walkthrough](docs/screenshots/desktop-demo-en.gif)
 
 ### Calendar and weekly scheduling
 
@@ -88,10 +106,6 @@ MacroHard Todo brings My Day, Planned, and grouped lists to Windows, macOS, Linu
 
 ![Desktop AI Agent Integration Guide](docs/screenshots/desktop-agent-bridge-en.png)
 
-**Import from Microsoft To Do**
-
-![Microsoft To Do Migration Walkthrough](docs/screenshots/desktop-migration-en.gif)
-
 </details>
 
 <details>
@@ -137,10 +151,26 @@ For iPhone, see the [iOS sideloading notes](docs/ios-sideload.md).
 
 ## Quick start
 
-1. **Create a task.** Open My Day and type a task. Open its details to add steps, reminders, tags, or Markdown notes.
-2. **Import from Microsoft To Do.** Go to **Settings → Sync & Data → Import from Microsoft To Do**, sign in with Microsoft in your browser, and pick the lists to import. See the [migration guide](docs/migration.md) for details.
-3. **Sync across devices.** Enable [WebDAV sync](docs/webdav.md) in Settings and point each device to the same server and directory.
-4. **Connect an AI client.** Once WebDAV sync is enabled, copy the config from **Settings → Sync & Data → AI Agent Integration**, or add this to your MCP config:
+Open My Day and type your first task. Open its details to add steps, reminders, tags, or Markdown notes. If you only use one device, you’re ready to go.
+
+### Import from Microsoft To Do
+
+1. On desktop, open **Settings → Sync & Data → Import from Microsoft To Do**. With the sidebar expanded, click your profile in the top left to find Settings.
+2. Sign in with Microsoft and grant read-only access in your browser. The wizard includes a client ID, so you can skip app registration.
+3. Preview the lists and task counts, select the lists you want, and review the results after importing.
+
+![Microsoft To Do Migration Walkthrough](docs/screenshots/desktop-migration-en.gif)
+
+The import preserves completion status, steps, stars, and supported recurrence rules. It leaves out past My Day selections, flagged emails, list groups, and attachments. See the [migration guide](docs/migration.md) for details.
+
+### Sync your phone and computer
+
+Enable [WebDAV sync](docs/webdav.md) in Settings on each device and point them to the same server and directory. The lists you imported on desktop will sync to your phone too.
+
+<details>
+<summary>Optional AI assistant setup (MCP configuration)</summary>
+
+Once WebDAV sync is enabled, copy the configuration from **Settings → Sync & Data → AI Agent Integration**. You can also replace the URL and credentials in this example and add it to your MCP client.
 
 ```json
 {
@@ -157,6 +187,8 @@ For iPhone, see the [iOS sideloading notes](docs/ios-sideload.md).
   }
 }
 ```
+
+</details>
 
 ## Guides
 
