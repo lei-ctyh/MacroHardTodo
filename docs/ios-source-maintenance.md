@@ -12,6 +12,8 @@
 
 对应的手动命令分别为 `gh workflow run mobile-release.yml --ref master -f platform=ios` 和 `gh workflow run ios-beta.yml --ref master`。无需为测试提交版本变更。只推送代码不会分发新的测试包。签名、安装、续签始终在用户端进行。
 
+公开 Release 后，`pages-on-release.yml` 从 `master` 触发 `pages.yml`。前者成功表示已发起部署，实际部署和公开文件校验结果请查看 **Deploy Landing Page**。保留 `github-pages` 环境仅允许 `master` 部署的规则。
+
 ## 预览与首次启用
 
 1. 在 Windows 仓库根目录用 Volta Node 和 uv 运行检查。CI 使用 Node 20 和 Python 3。输出目录必须为空，重复预览时换新目录。首次上线前用下列命令获取公开资产并校验。不要向仓库提交生成的 IPA。

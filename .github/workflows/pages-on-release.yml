@@ -1,0 +1,18 @@
+name: Refresh Pages after release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  dispatch:
+    if: github.repository == 'lei-ctyh/MacroHardTodo' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # Checking out master alone would leave the deployment ref on the release tag.
+      - name: Start the protected Pages workflow on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref master

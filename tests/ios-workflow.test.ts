@@ -28,8 +28,18 @@ describe("iOS delivery boundaries", () => {
       expect(file).toContain("ios-beta.yml@refs/heads/master");
     }
   });
+  it("dispatches Pages on master so release tags never enter the protected environment", () => {
+    const trigger = workflow("pages-on-release");
+    expect(trigger).toMatch(/on:\s+release:\s+types: \[published\]/);
+    expect(trigger).toContain("startsWith(github.ref, 'refs/tags/v')");
+    expect(trigger).toContain("actions: write");
+    expect(trigger).toContain('gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref master');
+    expect(trigger).not.toMatch(/checkout@|environment:|pages: write|contents: write/);
+    expect(pages).not.toMatch(/^  release:|refs\/tags\/|actions: write/m);
+    expect(pages).toContain("github.ref == 'refs/heads/master' &&");
+    expect(pages).toContain("workflow_dispatch:");
+  });
   it("regenerates the whole site before deploying and checks public files afterwards", () => {
-    expect(pages).toContain("types: [published]");
     expect(pages).toContain("ref: refs/heads/master");
     expect(pages).toContain("queue: max");
     expect(pages).toContain("steps.sources.outputs.pending != 'true' &&");
