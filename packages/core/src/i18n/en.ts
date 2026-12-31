@@ -625,6 +625,7 @@ export const en: MessageDictionary = {
   "sync.errInvalidCipher": "Not a MacroHard Todo encrypted payload",
   "sync.errConflict": "Sync conflict could not be resolved automatically. Please try again.",
   "sync.errTimeout": "Request timed out (30s). Check network or WebDAV URL.",
+  "sync.errHttpBlocked": "The system blocked an unencrypted HTTP connection. Use your server’s HTTPS address and check for redirects to HTTP.",
   "sync.errNetwork": "Network error: {msg}",
   "sync.errDownload": "Download failed: HTTP {status}",
   "sync.errUploadAuth": "Authentication failed. Check username and app password.",

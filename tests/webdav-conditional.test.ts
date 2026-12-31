@@ -37,6 +37,12 @@ describe("conditional WebDAV transport", () => {
     expect(text).not.toHaveBeenCalled();
   });
 
+  it("explains Android cleartext rejection without exposing the server address", async () => {
+    const reason = "fetch failed: java.net.UnknownServiceException: CLEARTEXT communication to private.example not permitted by network security policy";
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error(reason)));
+    await expect(mobileWebdavDownload(url, "user", "test")).rejects.toThrow(/^(?!.*private\.example).*HTTPS/);
+  });
+
   it("preserves Retry-After on mobile GET, MKCOL and PUT", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
       new Response(null, { status: 429, headers: { "Retry-After": "30" } }),

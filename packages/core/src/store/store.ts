@@ -436,6 +436,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
   return create<StoreState>((set, get) => {
     // Keep the validator tied to the applied snapshot, except for local section visibility.
+    // A reconnect to the same account also starts a new session.
+    let remoteGeneration = 0;
     let checked: { db: DB; etag?: string; nextCheck: number } | undefined;
     let cooldown: { url: string; user: string; until: number } | undefined;
     const syncSaves = new WeakMap<DB, string>();
@@ -524,7 +526,19 @@ export function createTodoStore(adapter: PlatformAdapter) {
     const commit = (fn: (db: DB) => DB, immediate = false) => {
       const prev = get().db;
       const next = fn(prev);
-      set({ db: next });
+      const remoteChanged =
+        next.settings.webdavUrl !== prev.settings.webdavUrl ||
+        next.settings.webdavUser !== prev.settings.webdavUser ||
+        next.settings.webdavEncrypt !== prev.settings.webdavEncrypt;
+      if (remoteChanged) {
+        remoteGeneration++;
+        checked = undefined;
+        cooldown = undefined;
+        cancelRealtimeSync();
+        set({ db: next, sync: { running: false, message: null, error: null } });
+      } else {
+        set({ db: next });
+      }
       schedule(next, immediate);
       const syncedDataChanged =
         next.lists !== prev.lists ||
@@ -532,9 +546,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
         next.tasks !== prev.tasks ||
         next.shared !== prev.shared;
       const syncConfigChanged =
-        next.settings.webdavUrl !== prev.settings.webdavUrl ||
-        next.settings.webdavUser !== prev.settings.webdavUser ||
-        next.settings.webdavEncrypt !== prev.settings.webdavEncrypt ||
+        remoteChanged ||
         next.settings.profileName !== prev.settings.profileName ||
         next.settings.profileSubtitle !== prev.settings.profileSubtitle ||
         next.settings.avatar !== prev.settings.avatar;
@@ -1975,7 +1987,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
         }
         if (cooldown && cooldown.url === s.webdavUrl && cooldown.user === s.webdavUser &&
             cooldown.until > Date.now()) return;
+        const generation = remoteGeneration;
         const sameRemote = () => {
+          if (generation !== remoteGeneration) return false;
           const current = get().db.settings;
           return current.webdavUrl === s.webdavUrl && current.webdavUser === s.webdavUser &&
             current.webdavEncrypt === s.webdavEncrypt;
@@ -2027,6 +2041,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
                 stage = "transfer";
                 return await doSyncWith(localForSync, cfg, adapter, validator, syncId, attempt + 1);
               } catch (err) {
+                if (generation !== remoteGeneration) return;
                 const match = /HTTP 429\b(?:\s+Retry-After:\s*(.*))?/i.exec(String(err));
                 if (!match) throw err;
                 const hint = match[1]?.trim() ?? "";
@@ -2040,6 +2055,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             }
           };
           const outcome = await run();
+          if (generation !== remoteGeneration) return;
           if (!outcome || !sameRemote() || outcome.notModified) {
             set({ sync: { running: false, message: outcome?.message ?? null, error: null } });
             return;
@@ -2092,7 +2108,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
                     log.debug("Attachment directory check failed", { error: formatLogError(error) });
                   }
                 }
+                if (generation !== remoteGeneration) return;
                 const b64 = await adapter.attachmentRead(relPath);
+                if (generation !== remoteGeneration) return;
                 await adapter.webdavUploadBinary(
                   base + relPath,
                   cfg.user,
@@ -2124,6 +2142,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           // 若同步期间用户又编辑了本地数据或修改了设置，用最新本地状态与同步结果再做一次 LWW 合并，避免旧快照覆盖进行中的编辑
           log.info("Sync stage finished", { syncId, stage, durationMs: Date.now() - attachmentsStarted });
           stage = "apply";
+          if (generation !== remoteGeneration) return;
           const latestLocal = get().db;
           if (!sameRemote()) {
             set({ sync: { running: false, message: null, error: null } });
@@ -2155,6 +2174,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             sync: { running: false, message: outcome.message, error: null },
           });
         } catch (err) {
+          if (generation !== remoteGeneration) return;
           log.error("WebDAV sync failed", {
             ...details, stage, durationMs: Date.now() - started, error: formatLogError(err),
           });
@@ -2162,7 +2182,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             sync: { running: false, message: null, error: String(err) },
           });
         } finally {
-          if (pendingRealtimeSync) {
+          if (generation === remoteGeneration && pendingRealtimeSync) {
             pendingRealtimeSync = false;
             scheduleRealtimeSync();
           }

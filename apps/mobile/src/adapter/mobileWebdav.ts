@@ -25,11 +25,11 @@ async function fetchWithTimeout(
     if (err instanceof Error && err.name === "AbortError") {
       throw new Error(t("sync.errTimeout"));
     }
-    throw new Error(
-      t("sync.errNetwork", {
-        msg: err instanceof Error ? err.message : String(err),
-      }),
-    );
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/cleartext communication .*not permitted by network security policy/i.test(msg)) {
+      throw new Error(t("sync.errHttpBlocked"));
+    }
+    throw new Error(t("sync.errNetwork", { msg }));
   } finally {
     clearTimeout(timer);
   }

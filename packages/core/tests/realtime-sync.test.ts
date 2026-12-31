@@ -101,6 +101,33 @@ describe("WebDAV foreground checks", () => {
     return { ...harness, store, download, mkdir, check: store.getState().checkRemote };
   }
 
+  it("clears WebDAV failures on disconnect without hiding them on unrelated edits", async () => {
+    const { store, download, check } = await setup();
+    download.mockRejectedValueOnce(new Error("HTTP 503"));
+    await check();
+    store.getState().updateSettings({ webdavAutoSyncOnChange: false });
+    expect(store.getState().sync.error).toContain("503");
+    store.getState().updateSettings({ webdavUrl: undefined, webdavUser: undefined });
+    expect(store.getState().sync).toEqual({ running: false, error: null, message: null });
+    await check();
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a late rate limit after disconnect and reconnect to the same account", async () => {
+    const { store, download, check } = await setup();
+    const { updateSettings } = store.getState();
+    download.mockImplementationOnce(async () => {
+      updateSettings({ webdavUrl: undefined, webdavUser: undefined });
+      updateSettings({ webdavUrl: "https://dav.example/", webdavUser: "alice" });
+      throw new Error("HTTP 429 Retry-After: 60");
+    });
+    await check();
+    expect(store.getState().sync).toEqual({ running: false, error: null, message: null });
+    await check();
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(store.getState().db.settings.lastSyncAt).toBeDefined();
+  });
+
   it("[D-FLOW-01] correlates transfer stages with the persisted snapshot and silences unchanged polls", async () => {
     const entries: LogEntry[] = [];
     configureLogger({ sink: entry => entries.push(entry) });

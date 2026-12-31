@@ -623,6 +623,7 @@ export const zhCN = {
   "sync.errInvalidCipher": "不是 MacroHard Todo 的加密数据",
   "sync.errConflict": "同步冲突未能自动解决，请稍后重试",
   "sync.errTimeout": "请求超时（30 秒），请检查网络连接或 WebDAV 地址",
+  "sync.errHttpBlocked": "系统已拦截明文 HTTP 连接。请使用服务器提供的 HTTPS 地址，并检查是否重定向到了 HTTP。",
   "sync.errNetwork": "网络请求失败：{msg}",
   "sync.errDownload": "下载失败：HTTP {status}",
   "sync.errUploadAuth": "认证失败，请检查用户名与密码（坚果云需使用应用密码）",
