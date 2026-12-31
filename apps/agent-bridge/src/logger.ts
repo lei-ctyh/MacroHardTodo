@@ -1,7 +1,7 @@
 import {
   configureLogger,
   createLogger,
-  formatLogLine,
+  formatDiagnosticLine,
   parseLogLevel,
   type LogLevel,
 } from "@macrohard-todo/core";
@@ -31,7 +31,7 @@ export function initBridgeLogger(
   configureLogger({
     level,
     sink: (entry) => {
-      stderr(`${formatLogLine(entry)}\n`);
+      stderr(`${formatDiagnosticLine(entry)}\n`);
     },
   });
 

@@ -118,8 +118,8 @@ export default function SyncScreen() {
         const pp = await mobileAdapter.secretGet("sync-passphrase");
         if (pw) setPassword(pw);
         if (pp) setPassphrase(pp);
-      } catch {
-        /* ignore */
+      } catch (error) {
+        createLogger("mobile.sync").warn("Credential lookup failed", { error: formatLogError(error) });
       }
     })();
   }, []);
@@ -153,6 +153,7 @@ export default function SyncScreen() {
         user.trim(),
         password,
       );
+      createLogger("mobile.sync").info("WebDAV connection test", { status: res.status });
       if (res.status === 200 || res.status === 207) {
         setTestResult({ ok: true, text: t("sync.testSuccessSimple") });
       } else if (res.status === 401) {
@@ -177,6 +178,7 @@ export default function SyncScreen() {
         });
       }
     } catch (err) {
+      createLogger("mobile.sync").warn("WebDAV connection test failed", { error: formatLogError(err) });
       setTestResult({
         ok: false,
         text: err instanceof Error ? err.message : String(err),
@@ -209,6 +211,7 @@ export default function SyncScreen() {
       }
       await syncNow();
     } catch (err) {
+      createLogger("mobile.sync").warn("WebDAV setup failed", { error: formatLogError(err) });
       setTestResult({
         ok: false,
         text: err instanceof Error ? err.message : String(err),

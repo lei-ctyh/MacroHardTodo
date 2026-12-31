@@ -1,3 +1,10 @@
+import { File } from "expo-file-system";
+import {
+  sameWidgetSnapshotInputs,
+  widgetSnapshotInputKey,
+  writeWidgetSnapshot,
+  type WidgetSnapshotInputKey,
+} from "./widgetSnapshotWriter";
 import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 import * as Sharing from "expo-sharing";
@@ -139,12 +146,20 @@ let dirsEnsured = false;
 let lastBackupDate: string | null = null;
 let widgetSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
 let widgetSnapshotFrame: number | null = null;
+let widgetWrite = Promise.resolve();
 let latestWidgetSnapshotDb: DB | null = null;
+let scheduledWidgetInputs: WidgetSnapshotInputKey | null = null;
+let publishedWidgetInputs: WidgetSnapshotInputKey | null = null;
 const WIDGET_SNAPSHOT_DEBOUNCE_MS = 1200;
 
 async function writeAndroidWidgetSnapshot(db: DB): Promise<void> {
+  const started = performance.now();
+  const log = createLogger("mobile.widget");
   const nowDate = new Date();
   const today = todayISO();
+  const inputKey = widgetSnapshotInputKey(db, today);
+  if (sameWidgetSnapshotInputs(publishedWidgetInputs, inputKey)) return;
+  log.info("Widget snapshot started", { count: db.tasks.length });
   const nowTime = `${String(nowDate.getHours()).padStart(2, "0")}:${String(
     nowDate.getMinutes(),
   ).padStart(2, "0")}`;
@@ -159,6 +174,7 @@ async function writeAndroidWidgetSnapshot(db: DB): Promise<void> {
     includeCompleted: true,
     includeTimeblocks: true,
   });
+  log.info("Widget calendar built", { durationMs: Math.round(performance.now() - started) });
   const rawListViewOptions = desktopWidgetListViewOptions(db, locale);
   const listViewOptions = rawListViewOptions.map((option) => ({
     viewKey: option.key,
@@ -167,44 +183,60 @@ async function writeAndroidWidgetSnapshot(db: DB): Promise<void> {
     colorLight: option.color ?? null,
     colorDark: option.color ?? null,
   }));
-  const listViews = rawListViewOptions.map((option) => {
-    const snap = buildDesktopWidgetTaskListSnapshot(db, {
-      viewKey: option.key,
-      today,
-      now: nowDate.getTime(),
-      nowTime,
-      locale,
-      includeCompleted: true,
-      includeTimeblocks: true,
-    });
-    return {
-      viewKey: snap.viewKey,
-      title: snap.title,
-      kind: option.kind,
-      missing: !snap.hasValidView,
-      supportsCompletedToggle: option.key !== "smart:completed",
-      canQuickAdd: option.key !== "smart:completed",
-      events: snap.events,
-      entries: snap.entries,
-    };
-  });
-  const v6Snapshot = {
-    ...calendarSnapshot,
-    listViewOptions,
-    listViews,
-  };
   await ensureDirs();
-  await FileSystem.writeAsStringAsync(
-    WIDGET_V6_SNAPSHOT_PATH,
-    JSON.stringify(v6Snapshot),
+  // Separate from the native optimistic writer's .tmp file.
+  const staging = new File(WIDGET_V6_SNAPSHOT_PATH + ".pending");
+  await writeWidgetSnapshot(
+    { ...calendarSnapshot, listViewOptions },
+    rawListViewOptions,
+    (option) => {
+      const snap = buildDesktopWidgetTaskListSnapshot(db, {
+        viewKey: option.key,
+        today,
+        now: nowDate.getTime(),
+        nowTime,
+        locale,
+        includeCompleted: true,
+        includeTimeblocks: true,
+      });
+      return {
+        viewKey: snap.viewKey,
+        title: snap.title,
+        kind: option.kind,
+        missing: !snap.hasValidView,
+        supportsCompletedToggle: option.key !== "smart:completed",
+        canQuickAdd: option.key !== "smart:completed",
+        events: snap.events,
+        entries: snap.entries,
+      };
+    },
+    (chunk, append) => staging.write(chunk, { append }),
+    async () => {
+      await FileSystem.moveAsync({ from: staging.uri, to: WIDGET_V6_SNAPSHOT_PATH });
+      publishedWidgetInputs = inputKey;
+      refreshHomeWidgets();
+      log.info("Widget snapshot published", { count: rawListViewOptions.length, durationMs: Math.round(performance.now() - started) });
+    },
+    () => latestWidgetSnapshotDb === db,
   );
-  refreshHomeWidgets();
 }
 
 function scheduleAndroidWidgetSnapshot(db: DB): void {
   // iOS WidgetKit 需在 macOS 工程中通过 App Group 读取同一份快照，当前不落盘避免白白占用 JS 线程
   if (Platform.OS !== "android") return;
+  const inputKey = widgetSnapshotInputKey(db, todayISO());
+  if (
+    sameWidgetSnapshotInputs(publishedWidgetInputs, inputKey) &&
+    widgetSnapshotTimer === null &&
+    widgetSnapshotFrame === null
+  ) {
+    return;
+  }
+  if (sameWidgetSnapshotInputs(scheduledWidgetInputs, inputKey)) {
+    return;
+  }
   latestWidgetSnapshotDb = db;
+  scheduledWidgetInputs = inputKey;
   if (widgetSnapshotTimer) {
     clearTimeout(widgetSnapshotTimer);
   }
@@ -218,7 +250,11 @@ function scheduleAndroidWidgetSnapshot(db: DB): void {
       widgetSnapshotFrame = null;
       const target = latestWidgetSnapshotDb;
       if (!target) return;
-      void writeAndroidWidgetSnapshot(target).catch((err) => {
+      // Serialize staging file access even when saves outpace a large snapshot.
+      widgetWrite = widgetWrite.then(async () => {
+        if (target === latestWidgetSnapshotDb) await writeAndroidWidgetSnapshot(target);
+      }).catch((err) => {
+        scheduledWidgetInputs = null;
         createLogger("mobile.widget").warn("Widget snapshot write failed", {
           error: formatLogError(err),
         });

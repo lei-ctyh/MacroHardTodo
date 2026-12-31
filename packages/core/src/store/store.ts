@@ -60,8 +60,8 @@ import {
   sanitizeTaskReminders,
   sanitizeTaskTimeblock,
 } from "../domain/schedule";
-import { mergeDB } from "../sync/merge";
-import { doSyncWith, resolveDataUrl, type SyncConfig } from "../sync/syncClient";
+import { mergeData } from "../sync/merge";
+import { createSyncId, doSyncWith, resolveDataUrl, type SyncConfig } from "../sync/syncClient";
 import {
   defaultCollapsedSections,
   eligibleMyDayRolloverTasks,
@@ -380,50 +380,93 @@ function nextMixedSidebarOrder(db: DB): number | undefined {
   return Math.max(-1, ...orders) + 1;
 }
 
+/** Scan task order bounds without spreading large arrays onto the JS call stack. */
+function listTaskOrderBounds(
+  tasks: readonly Task[],
+  listId: string,
+  excludeId?: string,
+): { count: number; min: number; max: number } {
+  let count = 0;
+  let min = Infinity;
+  let max = -1;
+  for (const t of tasks) {
+    if (t.deletedAt || t.listId !== listId || t.id === excludeId) continue;
+    count++;
+    if (t.order < min) min = t.order;
+    if (t.order > max) max = t.order;
+  }
+  return { count, min, max };
+}
+
 export function createTodoStore(adapter: PlatformAdapter) {
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   let realtimeSyncTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingRealtimeSync = false;
   let initializing = false;
 
+  const log = createLogger("core.store");
+  // Store-local references link edits without exporting persisted identifiers.
+  let nextRef = 0;
+  const refs = new Map<string, number>();
+  const taskRef = (id: string) => {
+    const known = refs.get(id);
+    if (known !== undefined) return known;
+    if (refs.size >= 512) refs.delete(refs.keys().next().value!);
+    refs.set(id, ++nextRef);
+    return nextRef;
+  };
+  let lastEdit: { ref: number; at: number } | undefined;
+
   const kvGetSafe = async (key: string): Promise<string | null> => {
     try {
       return await adapter.kvGet(key);
-    } catch {
+    } catch (err) {
+      log.warn("KV read failed", { error: formatLogError(err) });
       return null;
     }
   };
-
-  const log = createLogger("core.store");
 
   const kvSetSafe = async (key: string, value: string): Promise<void> => {
     try {
       await adapter.kvSet(key, value);
     } catch (err) {
-      log.debug("kvSet failed", { key, error: formatLogError(err) });
+      log.warn("KV write failed", { error: formatLogError(err) });
     }
   };
 
   return create<StoreState>((set, get) => {
-    // A validator is valid only for the exact immutable snapshot applied locally.
+    // Keep the validator tied to the applied snapshot, except for local section visibility.
     let checked: { db: DB; etag?: string; nextCheck: number } | undefined;
     let cooldown: { url: string; user: string; until: number } | undefined;
+    const syncSaves = new WeakMap<DB, string>();
     const persist = async (db: DB) => {
+      const started = Date.now();
+      const syncId = syncSaves.get(db);
+      const details = { syncId, stage: "save", taskCount: db.tasks.length };
       set({ saving: "saving" });
       try {
         await adapter.saveDb(db);
+        const durationMs = Date.now() - started;
+        if (syncId || durationMs >= 500) log.info("Database saved", { ...details, durationMs });
         set({ saving: "saved", saveError: null });
         try {
           await adapter.onDbSaved?.(db);
         } catch (err) {
           /* 小组件/通知刷新失败不影响主保存状态 */
-          log.warn("onDbSaved hook failed", { error: formatLogError(err) });
+          log.warn("onDbSaved hook failed", { syncId, error: formatLogError(err) });
         }
       } catch (err) {
+        const failure = { ...details, operationId: createSyncId() };
         log.error("saveDb failed, falling back to kv cache", {
+          ...failure, durationMs: Date.now() - started,
           error: formatLogError(err),
         });
-        await kvSetSafe(LS_KEY, JSON.stringify(db));
+        try {
+          await adapter.kvSet(LS_KEY, JSON.stringify(db));
+          log.warn("Database fallback cached", failure);
+        } catch (cacheError) {
+          log.error("Database fallback failed", { ...failure, error: formatLogError(cacheError) });
+        }
         set({ saving: "error", saveError: String(err) });
       }
     };
@@ -488,6 +531,18 @@ export function createTodoStore(adapter: PlatformAdapter) {
         next.groups !== prev.groups ||
         next.tasks !== prev.tasks ||
         next.shared !== prev.shared;
+      const syncConfigChanged =
+        next.settings.webdavUrl !== prev.settings.webdavUrl ||
+        next.settings.webdavUser !== prev.settings.webdavUser ||
+        next.settings.webdavEncrypt !== prev.settings.webdavEncrypt ||
+        next.settings.profileName !== prev.settings.profileName ||
+        next.settings.profileSubtitle !== prev.settings.profileSubtitle ||
+        next.settings.avatar !== prev.settings.avatar;
+      if (checked?.db === prev && !syncedDataChanged && !syncConfigChanged) {
+        // Pure local UI/settings changes never alter the synced payload; keep the ETag
+        // so the next foreground poll stays a lightweight 304 instead of re-downloading.
+        checked.db = next;
+      }
       if (syncedDataChanged) {
         scheduleRealtimeSync();
       }
@@ -499,17 +554,47 @@ export function createTodoStore(adapter: PlatformAdapter) {
     });
 
     const updateTaskWith = (id: string, fn: (t: Task, deviceId: string) => Task) => {
+      let event: string | undefined;
       commit((db) => ({
         ...db,
         tasks: db.tasks.map((t) => {
           if (t.id !== id) return t;
           const next = fn(t, db.deviceId);
+          if (next !== t) {
+            event = next.deletedAt !== t.deletedAt ? (next.deletedAt ? "Task deleted" : "Task restored")
+              : next.listId !== t.listId ? "Task moved" : "Task updated";
+          }
           // Edits in the same millisecond must still invalidate automatic undo.
           return next !== t && t.previousOccurrenceId && next.updatedAt <= t.updatedAt
             ? { ...next, updatedAt: t.updatedAt + 1 }
             : next;
         }),
       }));
+      if (!event) return;
+      const ref = taskRef(id);
+      const at = Date.now();
+      if (event === "Task updated" && lastEdit?.ref === ref && at - lastEdit.at < 1000) return;
+      lastEdit = event === "Task updated" ? { ref, at } : undefined;
+      log.info(/* fixed-events */ event, { taskRef: ref });
+    };
+
+    const transfer = (
+      stage: "import" | "export",
+      format: "csv" | "json",
+      run: (path: string) => Promise<number>,
+    ) => async (path: string) => {
+      const started = Date.now();
+      const details = { stage, format, operationId: createSyncId() };
+      log.info("Data transfer started", details);
+      try {
+        const taskCount = await run(path);
+        log.info("Data transfer finished", { ...details, taskCount, durationMs: Date.now() - started });
+      } catch (err) {
+        log.error("Data transfer failed", {
+          ...details, error: formatLogError(err), durationMs: Date.now() - started,
+        });
+        throw err;
+      }
     };
 
     const initialDeviceId = (() => {
@@ -541,17 +626,27 @@ export function createTodoStore(adapter: PlatformAdapter) {
       init: async () => {
         if (get().ready || initializing) return;
         initializing = true;
+        const started = Date.now();
+        log.info("Database load started");
         let raw: Partial<DB> | null = null;
         let warning: string | null = null;
         try {
           const res = await adapter.loadDb();
           raw = res.db;
           warning = res.warning ?? null;
-        } catch {
+          if (warning) log.warn("Database loaded with warning");
+        } catch (error) {
+          log.warn("Database load failed, checking fallback cache", { error: formatLogError(error) });
           try {
             const text = await kvGetSafe(LS_KEY);
-            if (text) raw = JSON.parse(text) as DB;
+            if (text) {
+              raw = JSON.parse(text) as DB;
+              log.info("Database fallback loaded");
+            } else {
+              log.warn("Database fallback unavailable");
+            }
           } catch {
+            log.error("Database cache parse failed");
             raw = null;
           }
         }
@@ -577,6 +672,10 @@ export function createTodoStore(adapter: PlatformAdapter) {
         } catch {
           recentSearches = [];
         }
+        log.info("Database ready", {
+          durationMs: Date.now() - started, taskCount: db.tasks.length,
+          listCount: db.lists.length, groupCount: db.groups?.length ?? 0,
+        });
         set({ db, ready: true, loadWarning: warning, recentSearches });
         void persist(db);
 
@@ -589,6 +688,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           );
           if (stale.length > 0) {
             const ids = new Set(stale.map((t) => t.id));
+            log.info("Automatic completed task cleanup", { taskCount: ids.size, retentionDays: days });
             commit(
               (d) => ({
                 ...d,
@@ -800,17 +900,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
       deleteList: (id) => {
         if (id === DEFAULT_LIST_ID) return;
         const now = nowMs();
+        let moved = 0;
         commit((d) => {
           const moving = d.tasks
             .filter((t) => t.listId === id && !t.deletedAt)
             .sort((a, b) => a.order - b.order);
-          let nextOrder =
-            Math.max(
-              -1,
-              ...d.tasks
-                .filter((t) => t.listId === DEFAULT_LIST_ID && !t.deletedAt)
-                .map((t) => t.order),
-            ) + 1;
+          let nextOrder = listTaskOrderBounds(d.tasks, DEFAULT_LIST_ID).max + 1;
+          moved = moving.length;
           const movedOrders = new Map<string, number>();
           for (const task of moving) movedOrders.set(task.id, nextOrder++);
 
@@ -831,6 +927,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
             ),
           };
         });
+        log.info("List deleted, tasks moved to default", { taskCount: moved });
         if (get().view.type === "list" && (get().view as { id: string }).id === id) {
           const first = activeLists(get().db)[0];
           set({
@@ -1128,9 +1225,12 @@ export function createTodoStore(adapter: PlatformAdapter) {
         const next = list.includes(sectionKey)
           ? list.filter((key) => key !== sectionKey)
           : [...list, sectionKey];
-        get().updateSettings({
-          collapsedSections: { ...current, [viewKey]: next },
-        });
+        // Debounce save so expanding a large history section does not serialize
+        // the full database synchronously during the tap/render frame.
+        get().updateSettings(
+          { collapsedSections: { ...current, [viewKey]: next } },
+          { debounceSave: true },
+        );
       },
 
       addTask: ({
@@ -1152,15 +1252,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
         if (!trimmed) return null;
         const db = get().db;
         if (!db.lists.some((l) => l.id === listId && !l.deletedAt)) return null;
-        const existingOrders = activeTasks(db)
-          .filter((t) => t.listId === listId)
-          .map((t) => t.order);
+        const bounds = listTaskOrderBounds(db.tasks, listId);
         const order =
-          existingOrders.length === 0
+          bounds.count === 0
             ? 0
             : db.settings.addTasksOnTop
-              ? Math.min(...existingOrders) - 1
-              : Math.max(...existingOrders) + 1;
+              ? bounds.min - 1
+              : bounds.max + 1;
         const resolvedMyDay =
           typeof myDay === "string" ? myDay : myDay ? todayISO() : null;
         const resolvedKind = resolveTaskKind({ kind, startDate });
@@ -1188,6 +1286,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           order,
         });
         commit((d) => ({ ...d, tasks: [...d.tasks, task] }));
+        log.info("Task added", { taskRef: taskRef(task.id) });
         return task.id;
       },
 
@@ -1241,6 +1340,13 @@ export function createTodoStore(adapter: PlatformAdapter) {
         if (isEventTask(task)) return;
         const result = changeTaskCompletion(db.tasks, task, !task.completed, db.deviceId, nowMs());
         commit((d) => ({ ...d, tasks: result.tasks }));
+        const operationId = createSyncId();
+        log.info(task.completed ? "Task reopened" : "Task completed", { taskRef: taskRef(id), operationId });
+        const successor = result.created ?? result.retracted ?? result.retained;
+        if (successor) {
+          const event = result.created ? "Successor created" : result.retracted ? "Successor retracted" : "Successor retained";
+          log.info(/* fixed-events */ event, { taskRef: taskRef(successor.id), operationId });
+        }
         if (result.retracted && get().selectedTaskId === result.retracted.id) {
           set({ selectedTaskId: null });
         }
@@ -1306,11 +1412,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
 
       moveTask: (id, listId) => {
         const db = get().db;
-        const order =
-          Math.max(
-            -1,
-            ...activeTasks(db).filter((t) => t.listId === listId).map((t) => t.order),
-          ) + 1;
+        const order = listTaskOrderBounds(db.tasks, listId).max + 1;
         updateTaskWith(id, (t, deviceId) => ({
           ...t,
           listId,
@@ -1355,6 +1457,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
           order: src.order + 0.5,
         };
         commit((d) => ({ ...d, tasks: [...d.tasks, copy] }));
+        log.info("Task duplicated", { taskRef: taskRef(copy.id) });
       },
 
       toggleImportance: (id) => {
@@ -1367,12 +1470,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
           if (!target) return db;
           let nextOrder = target.order;
           if (nextImportance === "high" && db.settings.moveStarredToTop) {
-            const siblingOrders = activeTasks(db)
-              .filter((t) => t.listId === target.listId && t.id !== target.id)
-              .map((t) => t.order);
-            if (siblingOrders.length > 0) {
-              const minOrder = Math.min(...siblingOrders);
-              if (nextOrder >= minOrder) nextOrder = minOrder - 1;
+            const bounds = listTaskOrderBounds(db.tasks, target.listId, target.id);
+            if (bounds.count > 0 && nextOrder >= bounds.min) {
+              nextOrder = bounds.min - 1;
             }
           }
           return {
@@ -1660,21 +1760,24 @@ export function createTodoStore(adapter: PlatformAdapter) {
         );
       },
 
-      exportJson: async (path) => {
-        await adapter.exportData(path, JSON.stringify(get().db, null, 2));
-      },
+      exportJson: transfer("export", "json", async (path) => {
+        const db = get().db;
+        await adapter.exportData(path, JSON.stringify(db, null, 2));
+        return db.tasks.length;
+      }),
 
-      importJson: async (path) => {
+      importJson: transfer("import", "json", async (path) => {
         const text = await adapter.importData(path);
         const parsed = JSON.parse(text) as Partial<DB>;
         if (!parsed || !Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) {
           throw new Error(t("sync.errInvalidBackup"));
         }
-        const merged = mergeDB(get().db, normalizeDb(parsed)).db;
+        const merged = mergeData(get().db, normalizeDb(parsed));
         get().replaceDb(merged);
-      },
+        return parsed.tasks.length;
+      }),
 
-      exportCsv: async (path) => {
+      exportCsv: transfer("export", "csv", async (path) => {
         const db = get().db;
         const listById = new Map(db.lists.map((l) => [l.id, l]));
         const colList = t("csv.list");
@@ -1718,9 +1821,10 @@ export function createTodoStore(adapter: PlatformAdapter) {
         });
         const csv = Papa.unparse(rows);
         await adapter.exportData(path, "\uFEFF" + csv);
-      },
+        return rows.length;
+      }),
 
-      importCsv: async (path) => {
+      importCsv: transfer("import", "csv", async (path) => {
         const text = await adapter.importData(path);
         const parsed = Papa.parse<Record<string, string>>(text, {
           header: true,
@@ -1814,11 +1918,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
               step.completed = isDone;
               return step;
             });
-          const order =
-            Math.max(
-              -1,
-              ...tasks.filter((t) => t.listId === listId && !t.deletedAt).map((t) => t.order),
-            ) + 1;
+          const order = listTaskOrderBounds(tasks, listId).max + 1;
           const schedule = normalizeTaskSchedule(
             {
               startDate: isEvent ? (startDate ?? dueDate) : undefined,
@@ -1845,9 +1945,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
           });
           tasks.push(task);
         }
+        const imported = tasks.length - db.tasks.length;
         db = { ...db, lists, tasks };
         get().replaceDb(db);
-      },
+        return imported;
+      }),
 
       checkRemote: async () => {
         const { ready, db } = get();
@@ -1878,6 +1980,11 @@ export function createTodoStore(adapter: PlatformAdapter) {
           return current.webdavUrl === s.webdavUrl && current.webdavUser === s.webdavUser &&
             current.webdavEncrypt === s.webdavEncrypt;
         };
+        const syncId = createSyncId();
+        const started = Date.now();
+        let stage = "credentials";
+        const details = { syncId, mode: mode ?? "active", encrypted: Boolean(s.webdavEncrypt) };
+        if (mode !== "poll") log.info("Sync started", { ...details, taskCount: db.tasks.length });
         set({ sync: { running: true, message: null, error: null } });
         try {
           const password = (await adapter.secretGet("webdav-password")) ?? "";
@@ -1917,7 +2024,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
             for (let attempt = 0; ; attempt++) {
               if (!sameRemote()) return;
               try {
-                return await doSyncWith(localForSync, cfg, adapter, validator);
+                stage = "transfer";
+                return await doSyncWith(localForSync, cfg, adapter, validator, syncId, attempt + 1);
               } catch (err) {
                 const match = /HTTP 429\b(?:\s+Retry-After:\s*(.*))?/i.exec(String(err));
                 if (!match) throw err;
@@ -1936,6 +2044,8 @@ export function createTodoStore(adapter: PlatformAdapter) {
             set({ sync: { running: false, message: outcome?.message ?? null, error: null } });
             return;
           }
+          stage = "attachments";
+          const attachmentsStarted = Date.now();
           let retryAttachments = false;
 
           // 附件：把本地已有、尚未上传到当前远端的文件推上去（任务附件 + 列表/智能视图主题图 + 头像）
@@ -1994,7 +2104,7 @@ export function createTodoStore(adapter: PlatformAdapter) {
               } catch (fileErr) {
                 retryAttachments = true;
                 log.warn("Attachment upload failed (non-fatal)", {
-                  relPath,
+                  syncId, stage,
                   error: formatLogError(fileErr),
                 });
               }
@@ -2006,22 +2116,34 @@ export function createTodoStore(adapter: PlatformAdapter) {
             /* 附件同步失败不影响主数据 */
             retryAttachments = true;
             log.warn("Attachment sync failed (non-fatal)", {
+              syncId, stage,
               error: formatLogError(err),
             });
           }
 
           // 若同步期间用户又编辑了本地数据或修改了设置，用最新本地状态与同步结果再做一次 LWW 合并，避免旧快照覆盖进行中的编辑
+          log.info("Sync stage finished", { syncId, stage, durationMs: Date.now() - attachmentsStarted });
+          stage = "apply";
           const latestLocal = get().db;
           if (!sameRemote()) {
             set({ sync: { running: false, message: null, error: null } });
             return;
           }
-          const mergedLatest = mergeDB(latestLocal, outcome.db).db;
+          // A downloaded document already includes the local snapshot. Reconcile
+          // again only for concurrent edits or a first upload without a remote.
+          const mergedLatest = latestLocal === db && outcome.db !== localForSync
+            ? outcome.db
+            : mergeData(latestLocal, outcome.db);
           const next: DB = {
             ...mergedLatest,
             settings: { ...latestLocal.settings, lastSyncAt: Date.now() },
           };
+          syncSaves.set(next, syncId);
           get().replaceDb(next);
+          log.info("Sync applied", {
+            ...details, stage, durationMs: Date.now() - started,
+            taskCount: next.tasks.length, uploaded: outcome.uploaded,
+          });
           // Some servers echo a validator but ignore If-None-Match and send 200.
           const etag = outcome.etag && outcome.etag !== validator ? outcome.etag : undefined;
           checked = latestLocal === db && !retryAttachments ? {
@@ -2033,7 +2155,9 @@ export function createTodoStore(adapter: PlatformAdapter) {
             sync: { running: false, message: outcome.message, error: null },
           });
         } catch (err) {
-          log.error("WebDAV sync failed", { error: formatLogError(err) });
+          log.error("WebDAV sync failed", {
+            ...details, stage, durationMs: Date.now() - started, error: formatLogError(err),
+          });
           set({
             sync: { running: false, message: null, error: String(err) },
           });

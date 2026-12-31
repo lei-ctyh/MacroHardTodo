@@ -1,3 +1,4 @@
+import { reportFailure } from "../../adapter/diagnostics";
 import {
   useEffect,
   useMemo,
@@ -260,7 +261,7 @@ function itemAriaState(
 }
 
 function sendAction(action: WidgetActionPayload) {
-  void emitTo("main", WIDGET_EVENT_ACTION, action).catch(() => {});
+  void emitTo("main", WIDGET_EVENT_ACTION, action).catch(reportFailure.widgetAction);
 }
 
 function ItemLead({
@@ -1045,14 +1046,14 @@ export function DesktopWidget() {
           };
         });
       })
-      .catch(() => {});
+      .catch(reportFailure.widgetLoad);
 
     void api
       .widgetGlassActive()
       .then((active) => {
         if (active) setNativeGlass(true);
       })
-      .catch(() => {});
+      .catch(reportFailure.widgetOptions);
 
     void listen<WidgetStatePayload>(WIDGET_EVENT_STATE, (event) => {
       applyPayload(event.payload);
@@ -1061,9 +1062,9 @@ export function DesktopWidget() {
         unlisten = fn;
         void emitTo("main", WIDGET_EVENT_REQUEST_STATE, {
           instanceId: urlInstanceId ?? undefined,
-        }).catch(() => {});
+        }).catch(reportFailure.widgetState);
       })
-      .catch(() => {});
+      .catch(reportFailure.widgetListen);
 
     return () => {
       active = false;
@@ -1244,7 +1245,7 @@ export function DesktopWidget() {
     if (!instanceId) return;
     setAddOpen(false);
     sendAction({ type: "openMain", instanceId, openSettings: true });
-    void api.showMainWindow().catch(() => {});
+    void api.showMainWindow().catch(reportFailure.mainWindow);
   };
 
   const openAdd = () => {
@@ -1319,7 +1320,7 @@ export function DesktopWidget() {
   const openMain = (viewKey?: string, taskId?: string) => {
     if (!instanceId) return;
     sendAction({ type: "openMain", instanceId, viewKey, taskId });
-    void api.showMainWindow().catch(() => {});
+    void api.showMainWindow().catch(reportFailure.mainWindow);
   };
 
   const openItem = (item: WidgetCalendarItem) => {

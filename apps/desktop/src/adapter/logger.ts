@@ -3,29 +3,12 @@ import {
   createConsoleSink,
   createLogger,
   formatLogError,
-  type LogEntry,
+  formatDiagnosticLine,
 } from "@macrohard-todo/core";
 import { api } from "./api";
 
 let initialized = false;
 
-function formatForwardMessage(entry: LogEntry): string {
-  if (!entry.meta || Object.keys(entry.meta).length === 0) {
-    return entry.message;
-  }
-  try {
-    return `${entry.message} ${JSON.stringify(entry.meta)}`;
-  } catch {
-    return entry.message;
-  }
-}
-
-/**
- * Configure the shared core logger for the desktop WebView:
- * - Always logs to DevTools console.
- * - Forwards `warn` and `error` entries to the Rust rotating `logs/app.log`.
- * - Installs global uncaught error / unhandled rejection listeners.
- */
 export function initDesktopLogger(): void {
   if (initialized) return;
   initialized = true;
@@ -36,16 +19,18 @@ export function initDesktopLogger(): void {
   configureLogger({
     level: isDev ? "debug" : "info",
     sink: (entry) => {
-      consoleSink(entry);
-      if (entry.level === "warn" || entry.level === "error") {
+      if (isDev) consoleSink(entry);
+      if (entry.level !== "debug") {
         void api
-          .logWrite(entry.level, entry.scope, formatForwardMessage(entry))
+          .logWrite(entry.level, entry.scope, formatDiagnosticLine(entry, false))
           .catch(() => {
             /* Browser preview mode without Tauri IPC */
           });
       }
     },
   });
+
+  createLogger("desktop.runtime").info("Desktop logger initialized");
 
   if (typeof window !== "undefined") {
     const runtimeLog = createLogger("desktop.runtime");

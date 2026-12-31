@@ -1,6 +1,9 @@
+import { createLogger, formatLogError } from "@macrohard-todo/core";
+import { flushMobileLogs } from "../logging/mobileLogger";
 import { syncNotificationsAndBadgeNow } from "../notifications/scheduler";
 import { useMobileStore } from "../store/useMobileStore";
 
+const log = createLogger("mobile.background");
 export const BACKGROUND_SYNC_TASK = "macrohard-todo-background-sync";
 
 type BackgroundTaskModule = typeof import("expo-background-task");
@@ -41,13 +44,16 @@ if (TaskManager && BackgroundTask) {
       return useMobileStore.getState().sync.error
         ? bg.BackgroundTaskResult.Failed
         : bg.BackgroundTaskResult.Success;
-    } catch {
+    } catch (err) {
+      log.error("Background sync failed", { error: formatLogError(err) });
       return bg.BackgroundTaskResult.Failed;
+    } finally {
+      await flushMobileLogs();
     }
   });
 }
 
-/** 按是否配置 WebDAV 注册/注销后台同步任务（幂等，失败静默）。 */
+/** 按是否配置 WebDAV 注册/注销后台同步任务（幂等）。 */
 export async function syncBackgroundRegistration(
   hasWebdav: boolean,
 ): Promise<void> {
@@ -62,7 +68,8 @@ export async function syncBackgroundRegistration(
     } else if (!hasWebdav && registered) {
       await BackgroundTask.unregisterTaskAsync(BACKGROUND_SYNC_TASK);
     }
-  } catch {
+  } catch (err) {
+    log.warn("Background task registration failed", { error: formatLogError(err) });
     // 部分平台/构建不支持后台任务；前台同步仍然可用。
   }
 }

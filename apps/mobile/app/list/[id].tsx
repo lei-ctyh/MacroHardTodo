@@ -104,6 +104,8 @@ import { usePalette } from "../../src/theme/colors";
 const DRAG_REORDER_LIMIT = 16;
 /** 进入大列表时首帧渲染条数，保证路由切页瞬间响应，下一帧再展开余下项 */
 const FIRST_FRAME_ROW_LIMIT = 12;
+/** 超过该条数时，历史/大列表任务行跳过侧滑手势包装，改用点击与长按菜单操作，避免展开大量历史任务冻结 JS 线程 */
+const LARGE_SWIPE_LIMIT = 60;
 
 const themeLog = createLogger("mobile.theme");
 
@@ -442,7 +444,7 @@ export default function TaskListScreen() {
   }, [eventsEnabled, kindTab, kindTabAnim]);
   const viewEvents = useMemo(
     () => (supportsKindSwitch ? eventsForView(db, view, today) : []),
-    [db, view, supportsKindSwitch, today],
+    [db.tasks, eventsEnabled, view, supportsKindSwitch, today],
   );
   const eventTabCount = useMemo(() => {
     if (view.type === "smart" && view.id === "completed") {
@@ -612,12 +614,12 @@ export default function TaskListScreen() {
   const groups = useMemo(() => activeGroups(db), [db.groups]);
   const sort = db.settings.sortBy?.[vKey] ?? "manual";
   const tasks = useMemo(
-    () => sortTasks(tasksForView(db, view), sort),
-    [db, view, sort],
+    () => sortTasks(tasksForView(db, view, today), sort),
+    [db.tasks, eventsEnabled, includeDueToday, includeOverdue, view, today, sort],
   );
   const sections = useMemo(
     () => sectionsForView(db, view, tasks, locale),
-    [db, view, tasks, locale],
+    [db.lists, db.groups, db.settings.sortBy, view, tasks, locale],
   );
   const collapsed = useMemo(
     () =>
@@ -628,8 +630,9 @@ export default function TaskListScreen() {
   );
 
   const completedInList = useMemo(
-    () => completedTasksForView(db, view),
-    [db, view],
+    // 折叠开关也会替换 db，避免为纯界面操作重新筛选和排序历史。
+    () => completedTasksForView(db, view, today),
+    [db.tasks, view, today, includeDueToday, includeOverdue],
   );
 
   const closeQuickAdd = useCallback(() => {
@@ -990,6 +993,11 @@ export default function TaskListScreen() {
 
   const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const currentListScope = `${vKey}:${kindTab}`;
+  // 展开前就降低预留首批数量，避免折叠组展开时同步挂载整批滑动卡片。
+  const longList = completedInList.length > FIRST_FRAME_ROW_LIMIT ||
+    listRows.length > FIRST_FRAME_ROW_LIMIT;
+  const disableCompletedSwipe = completedInList.length > LARGE_SWIPE_LIMIT;
+  const disableAllSwipe = tasks.length > LARGE_SWIPE_LIMIT;
   useEffect(() => {
     let cancelled = false;
     const frame = requestAnimationFrame(() => {
@@ -1076,6 +1084,9 @@ export default function TaskListScreen() {
           showMyDay={showMyDay}
           includeDueToday={includeDueToday}
           includeOverdue={includeOverdue}
+          disableSwipe={
+            disableAllSwipe || (disableCompletedSwipe && item.task.completed)
+          }
           onPress={handleOpenTask}
           onLongPress={openMenuTask}
           onToggleComplete={toggleComplete}
@@ -1101,6 +1112,8 @@ export default function TaskListScreen() {
       showMyDay,
       includeDueToday,
       includeOverdue,
+      disableAllSwipe,
+      disableCompletedSwipe,
       handleOpenTask,
       toggleComplete,
       toggleImportance,
@@ -1602,9 +1615,9 @@ export default function TaskListScreen() {
           keyboardDismissMode={
             Platform.OS === "ios" ? "interactive" : "on-drag"
           }
-          initialNumToRender={12}
-          maxToRenderPerBatch={8}
-          windowSize={5}
+          initialNumToRender={longList ? 3 : FIRST_FRAME_ROW_LIMIT}
+          maxToRenderPerBatch={longList ? 2 : 8}
+          windowSize={longList ? 3 : 5}
           updateCellsBatchingPeriod={40}
           removeClippedSubviews={Platform.OS === "android"}
           onScrollBeginDrag={markScrolling}

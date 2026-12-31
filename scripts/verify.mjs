@@ -21,6 +21,8 @@ function runStep(label, cmd, cmdArgs) {
   }
 }
 
+runStep("Diagnostic logging policy", "node", ["scripts/check-diagnostics.mjs"]);
+runStep("Diagnostic gate self-test", "node", ["scripts/test-diagnostics.mjs"]);
 runStep("Release version & CHANGELOG consistency", "node", [
   "scripts/check-release.mjs",
 ]);
@@ -42,7 +44,7 @@ runStep(
     ? "Vitest full suite with coverage"
     : "Vitest full suite (core, desktop, assets, agent-bridge)",
   "npm",
-  ["run", withCoverage ? "test:coverage" : "test"],
+  ["run", withCoverage ? "test:coverage" : "test", "--", "--reporter=default", "--reporter=./scripts/diagnostic-reporter.mjs"],
 );
 
 if (withCoverage) {

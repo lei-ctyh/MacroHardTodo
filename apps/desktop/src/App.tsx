@@ -1,3 +1,4 @@
+import { reportFailure } from "./adapter/diagnostics";
 import {
   useEffect,
   useRef,
@@ -473,8 +474,8 @@ export default function App() {
             const body = schedule ? `${listName} · ${schedule}` : listName;
             try {
               sendNotification({ title: task.title, body });
-            } catch {
-              /* ignore */
+            } catch (error) {
+              reportFailure.notification(error);
             }
           }
         }
@@ -486,7 +487,9 @@ export default function App() {
         let granted = await isPermissionGranted();
         if (!granted) granted = (await requestPermission()) === "granted";
         permissionOk = granted;
-      } catch {
+        if (!granted) createLogger("desktop.notifications").info("Permission denied");
+      } catch (error) {
+        reportFailure.permission(error);
         permissionOk = false;
       }
       if (!cancelled && permissionOk) check();
@@ -551,7 +554,7 @@ export default function App() {
       if (!instance.enabled) return;
       void api
         .openWidgetWindow(instance.id, windowOptions(instance))
-        .catch(() => {});
+        .catch(reportFailure.widgetOpen);
     };
 
     const pushStateTo = (targetInstanceId?: string) => {
@@ -571,7 +574,7 @@ export default function App() {
         void emitTo(widgetWindowLabel(instance.id), WIDGET_EVENT_STATE, {
           ...payload,
           instanceId: instance.id,
-        } satisfies WidgetStatePayload).catch(() => {});
+        } satisfies WidgetStatePayload).catch(reportFailure.widgetState);
       }
     };
 
@@ -695,7 +698,7 @@ export default function App() {
                   { enabled: false },
                 );
                 st.updateSettings({ desktopWidgets: next });
-                void api.closeWidgetWindow(action.instanceId).catch(() => {});
+                void api.closeWidgetWindow(action.instanceId).catch(reportFailure.widgetClose);
                 break;
               }
               case "removeWidget": {
@@ -704,7 +707,7 @@ export default function App() {
                   action.instanceId,
                 );
                 st.updateSettings({ desktopWidgets: next });
-                void api.closeWidgetWindow(action.instanceId).catch(() => {});
+                void api.closeWidgetWindow(action.instanceId).catch(reportFailure.widgetClose);
                 break;
               }
             }
@@ -778,7 +781,7 @@ export default function App() {
             );
             if (instances.some((item) => item.enabled)) {
               for (const item of instances.filter((i) => i.enabled)) {
-                void api.closeWidgetWindow(item.id).catch(() => {});
+                void api.closeWidgetWindow(item.id).catch(reportFailure.widgetClose);
               }
               instances = instances.map((item, index) =>
                 normalizeDesktopWidgetInstance(
@@ -825,7 +828,7 @@ export default function App() {
               });
               void api
                 .setWidgetWindowOptions(item.id, { clickThrough: nextValue })
-                .catch(() => {});
+                .catch(reportFailure.widgetOptions);
             }
             st.updateSettings({ desktopWidgets: next });
           }),
@@ -862,9 +865,7 @@ export default function App() {
         locale,
         instanceId: instance.id,
       };
-      void emitTo(widgetWindowLabel(instance.id), WIDGET_EVENT_STATE, payload).catch(
-        () => {},
-      );
+      void emitTo(widgetWindowLabel(instance.id), WIDGET_EVENT_STATE, payload).catch(reportFailure.widgetState);
     }
   }, [ready, db, locale, db.settings.theme]);
 
@@ -873,7 +874,7 @@ export default function App() {
     if (!ready) return;
     const syncBadge = () => {
       const count = computeAppBadgeCount(useStore.getState().db);
-      void api.setAppBadge(count).catch(() => {});
+      void api.setAppBadge(count).catch(reportFailure.badge);
     };
     syncBadge();
     const midnightTimer = setInterval(syncBadge, 60 * 1000);

@@ -1,3 +1,4 @@
+import { reportFailure } from "../../adapter/diagnostics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -385,7 +386,7 @@ export function SettingsPage() {
     updateSettings({ desktopWidgets: [...widgetInstances, created] });
     void api
       .openWidgetWindow(created.id, widgetWindowOptions(created))
-      .catch(() => {});
+      .catch(reportFailure.widgetOpen);
   };
 
   const toggleWidgetInstance = (
@@ -400,9 +401,9 @@ export function SettingsPage() {
       const updated = next.find((item) => item.id === instance.id) ?? instance;
       void api
         .openWidgetWindow(updated.id, widgetWindowOptions(updated))
-        .catch(() => {});
+        .catch(reportFailure.widgetOpen);
     } else {
-      void api.closeWidgetWindow(instance.id).catch(() => {});
+      void api.closeWidgetWindow(instance.id).catch(reportFailure.widgetClose);
     }
   };
 
@@ -414,7 +415,7 @@ export function SettingsPage() {
       desktopWidgets: removeDesktopWidgetInstance(widgetInstances, instance.id),
     });
     if (instance.enabled) {
-      void api.closeWidgetWindow(instance.id).catch(() => {});
+      void api.closeWidgetWindow(instance.id).catch(reportFailure.widgetClose);
     }
   };
 
@@ -514,6 +515,7 @@ export function SettingsPage() {
         setBackgroundStart(background);
       }
     } catch (err) {
+      startupLog.warn("Autostart change failed", { error: formatLogError(err) });
       setMessage({
         kind: "err",
         text: t("settings.autostartFailed", { err: String(err) }),
@@ -570,6 +572,7 @@ export function SettingsPage() {
         });
       }
     } catch (err) {
+      reportFailure.updateCheck(err);
       setUpdateStatus({
         kind: "err",
         text: t("updater.checkFailed", { err: String(err) }),
@@ -596,6 +599,21 @@ export function SettingsPage() {
       setTimeout(() => setCopiedAbout(false), 1800);
     } catch {
       setMessage({ kind: "err", text: t("settings.copyAboutFailed") });
+    }
+  };
+
+  const doExportLogs = async () => {
+    setBusy("export-logs");
+    setMessage(null);
+    try {
+      if (await api.exportDiagnostics()) {
+        setMessage({ kind: "ok", text: t("settings.exportLogsSuccess") });
+      }
+    } catch (err) {
+      createLogger("desktop.diagnostics").warn("Log export failed", { error: formatLogError(err) });
+      setMessage({ kind: "err", text: t("settings.exportLogsFailed") });
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -1616,6 +1634,22 @@ export function SettingsPage() {
                     }
                   />
                 ) : null}
+              </SettingGroup>
+
+              <SettingGroup>
+                <button
+                  type="button"
+                  className="settings-row clickable"
+                  disabled={busy !== null}
+                  onClick={() => void doExportLogs()}
+                >
+                  <span className="settings-row-icon"><DownloadIcon size={16} strokeWidth={1.5} /></span>
+                  <span className="settings-row-text">
+                    <span className="settings-row-title">{t("settings.exportLogs")}</span>
+                    <span className="settings-row-desc">{t("settings.exportLogsHint")}</span>
+                  </span>
+                  <span className="settings-row-control"><ChevronRightIcon size={16} strokeWidth={1.5} /></span>
+                </button>
               </SettingGroup>
 
               <SettingGroup title={t("settings.group.links")}>

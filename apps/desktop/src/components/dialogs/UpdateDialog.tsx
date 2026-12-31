@@ -1,3 +1,4 @@
+import { reportFailure } from "../../adapter/diagnostics";
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -52,7 +53,7 @@ export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
       .then((fn) => {
         unlisten = fn;
       })
-      .catch(() => {});
+      .catch(reportFailure.progress);
     return () => unlisten?.();
   }, []);
 
@@ -96,6 +97,7 @@ export function UpdateDialog({ info, onClose }: UpdateDialogProps) {
           : t("updater.packageRevealed"),
       );
     } catch (err) {
+      reportFailure.updateDownload(err);
       setStatus("error");
       setErrorMessage(t("updater.downloadFailed", { err: String(err) }));
     }

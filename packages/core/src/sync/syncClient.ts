@@ -1,7 +1,7 @@
 import type { SyncTransport } from "../store/adapter";
 import { t } from "../i18n";
-import { createLogger } from "../logging/logger";
-import { fingerprint, mergeDB } from "./merge";
+import { createLogger, formatLogError } from "../logging/logger";
+import { createMergeStats, matchesRemote, mergeData } from "./merge";
 import type { DB } from "../domain/model";
 
 const log = createLogger("core.sync");
@@ -98,11 +98,49 @@ async function createFolders(url: string, cfg: SyncConfig, transport: SyncTransp
 
 }
 
+let sequence = 0;
+
+/** Short-lived operation ID, independent of account and device identifiers. */
+export function createSyncId(): string {
+  return Date.now().toString(36) + "-" + (++sequence).toString(36);
+}
+
 export async function doSyncWith(
   local: DB,
   cfg: SyncConfig,
   transport: SyncTransport,
   ifNoneMatch?: string,
+  syncId = createSyncId(),
+  attempt = 1,
+): Promise<SyncOutcome> {
+  let stage = "download";
+  let started = Date.now();
+  const advance = (next: string, meta?: Record<string, unknown>) => {
+    const now = Date.now();
+    log.info("Sync stage finished", { syncId, attempt, stage, durationMs: now - started, ...meta });
+    stage = next;
+    started = now;
+  };
+  try {
+    return await transfer(local, cfg, transport, ifNoneMatch, syncId, advance);
+  } catch (error) {
+    const status = /HTTP (\d{3})\b/.exec(String(error))?.[1];
+    log.warn("Sync attempt failed", {
+      syncId, attempt, stage, durationMs: Date.now() - started,
+      error: formatLogError(error),
+      status: status ? Number(status) : undefined,
+    });
+    throw error;
+  }
+}
+
+async function transfer(
+  local: DB,
+  cfg: SyncConfig,
+  transport: SyncTransport,
+  ifNoneMatch: string | undefined,
+  syncId: string,
+  advance: (next: string, meta?: Record<string, unknown>) => void,
 ): Promise<SyncOutcome> {
   const url = resolveDataUrl(cfg.url);
   const download = ifNoneMatch
@@ -112,6 +150,8 @@ export async function doSyncWith(
     if (!ifNoneMatch) throw new Error(t("sync.errInvalidFormat"));
     return { db: local, uploaded: false, notModified: true, etag: ifNoneMatch, message: t("sync.upToDate") };
   }
+  // A normal 304 poll exits above without filling the rotating diagnostic log.
+  advance(download ? "decode" : "folders", { remoteChars: download?.body.length ?? 0 });
   if (!download) await createFolders(url, cfg, transport);
 
   let remote: DB | null = null;
@@ -119,10 +159,13 @@ export async function doSyncWith(
     remote = validateDB(await decodeRemote(download.body, cfg, transport));
   }
 
-  let merged = remote ? mergeDB(local, remote).db : local;
-  const remoteFingerprint = remote ? fingerprint(remote) : "";
+  advance("merge", { taskCount: remote?.tasks.length ?? 0 });
+  const stats = createMergeStats();
+  let merged = remote ? mergeData(local, remote, stats) : local;
 
-  const needsUpload = !remote || fingerprint(merged) !== remoteFingerprint;
+  advance("compare", { taskCount: merged.tasks.length, ...stats });
+  const needsUpload = !remote || !(await matchesRemote(merged, remote));
+  advance("serialize");
   if (!needsUpload) {
     return {
       db: merged,
@@ -132,36 +175,45 @@ export async function doSyncWith(
     };
   }
 
-  const upload = async (ifMatch: string | null | undefined) => {
+  const upload = async (ifMatch: string | null | undefined, retry = false) => {
     const payload = JSON.stringify(merged);
+    advance(cfg.encrypt ? "encrypt" : "upload");
     const body = cfg.encrypt
       ? await transport.cryptoEncrypt(cfg.passphrase ?? "", payload)
       : payload;
-    return transport.webdavUpload(url, cfg.user, cfg.password, body, ifMatch);
+    if (cfg.encrypt) advance("upload");
+    const result = await transport.webdavUpload(url, cfg.user, cfg.password, body, ifMatch);
+    advance(retry ? "conflict" : "download", { status: result.status });
+    return result;
   };
 
   const initialIfMatch = strongIfMatchTag(download?.etag);
   if (download?.etag && !initialIfMatch) {
     log.warn("Weak or empty ETag from WebDAV; skipping If-Match (check reverse-proxy gzip)", {
-      etag: download.etag,
+      syncId,
     });
   }
 
   let result = await upload(initialIfMatch);
   if (result.precondition) {
+    log.warn("WebDAV conflict, retrying after download", { syncId, status: result.status });
     const again = await transport.webdavDownload(url, cfg.user, cfg.password);
+    advance("decode", { remoteChars: again?.body.length ?? 0 });
     if (again?.body) {
       const latest = validateDB(await decodeRemote(again.body, cfg, transport));
-      merged = mergeDB(merged, latest).db;
+      advance("merge", { taskCount: latest.tasks.length });
+      const retryStats = createMergeStats();
+      merged = mergeData(merged, latest, retryStats);
+      advance("serialize", { taskCount: merged.tasks.length, ...retryStats });
     }
     if (!again?.body || !again.etag) throw new Error(t("sync.errConflict"));
     const retryIfMatch = strongIfMatchTag(again.etag);
     if (!retryIfMatch) {
       log.warn("WebDAV returned weak ETag on 412 retry; skipping If-Match after merge", {
-        etag: again.etag,
+        syncId,
       });
     }
-    result = await upload(retryIfMatch);
+    result = await upload(retryIfMatch, true);
     if (result.precondition) {
       throw new Error(t("sync.errConflict"));
     }

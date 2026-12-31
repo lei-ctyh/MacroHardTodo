@@ -4,7 +4,7 @@
  * Bundled by `scripts/build.mjs` into `dist/mcp.js`; importing `mcp.ts` from
  * tests does not trigger this code.
  */
-import { initBridgeLogger } from "./logger";
+import { createBridgeLogger, initBridgeLogger } from "./logger";
 import { runMcpServer } from "./mcp";
 
 async function main(): Promise<void> {
@@ -13,6 +13,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  createBridgeLogger("mcp").error("Unhandled bridge failure", { error });
   process.exitCode = 1;
 });

@@ -1,3 +1,4 @@
+import { createLogger, formatLogError } from "@macrohard-todo/core";
 import { useEffect, useState } from "react";
 import type { MessageKey } from "@macrohard-todo/core";
 import { api } from "../../adapter/api";
@@ -84,8 +85,8 @@ export function SyncDialog() {
       try {
         setPassword((await api.secretGet("webdav-password")) ?? "");
         setPassphrase((await api.secretGet("sync-passphrase")) ?? "");
-      } catch {
-        /* 浏览器环境 */
+      } catch (error) {
+        createLogger("desktop.sync").warn("Credential lookup failed", { error: formatLogError(error) });
       }
     })();
   }, []);
@@ -121,6 +122,7 @@ export function SyncDialog() {
         user.trim(),
         password,
       );
+      createLogger("desktop.sync").info("WebDAV connection test", { status: res.status });
       if ([200, 207].includes(res.status)) {
         setTestResult({
           ok: true,
@@ -148,6 +150,7 @@ export function SyncDialog() {
         });
       }
     } catch (err) {
+      createLogger("desktop.sync").warn("WebDAV connection test failed", { error: formatLogError(err) });
       setTestResult({ ok: false, text: String(err) });
     } finally {
       setTesting(false);
@@ -175,6 +178,7 @@ export function SyncDialog() {
       if (encrypt) await api.secretSet("sync-passphrase", passphrase);
       await syncNow();
     } catch (err) {
+      createLogger("desktop.sync").warn("WebDAV setup failed", { error: formatLogError(err) });
       setTestResult({ ok: false, text: String(err) });
     }
   };

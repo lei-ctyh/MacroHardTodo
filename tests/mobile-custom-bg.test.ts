@@ -26,6 +26,19 @@ describe("mobile custom background & list virtualization guards (#30, #32)", () 
     expect(adapter).toContain("extensionFromMime(meta?.mime)");
   });
 
+  it("bounds card mounts before expanding long history and preserves every row (#47)", () => {
+    const listScreen = readFileSync(
+      path.join(ROOT, "apps", "mobile", "app", "list", "[id].tsx"),
+      "utf8",
+    );
+    expect(listScreen).toContain("completedInList.length > FIRST_FRAME_ROW_LIMIT");
+    expect(listScreen).toMatch(/initialNumToRender=\{longList \? [1-4] :/);
+    expect(listScreen).toMatch(/maxToRenderPerBatch=\{longList \? [1-3] :/);
+    expect(listScreen).toMatch(/windowSize=\{longList \? [2-3] :/);
+    expect(listScreen).toContain("for (const task of completedInList)");
+    expect(listScreen).toMatch(/hydratedKey === currentListScope[^?]+\? listRows\s*:/);
+  });
+
   it("keeps smart:all virtualized row-by-row and hydrates first frame progressively", () => {
     const listScreen = readFileSync(
       path.join(ROOT, "apps", "mobile", "app", "list", "[id].tsx"),

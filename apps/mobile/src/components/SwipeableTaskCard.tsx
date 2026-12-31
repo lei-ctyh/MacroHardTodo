@@ -53,6 +53,8 @@ interface SwipeableTaskCardProps {
   includeOverdue?: boolean;
   highlightQuery?: string;
   matchSnippet?: SearchMatchSnippet | null;
+  /** 大量历史任务列表下跳过 ReanimatedSwipeable 包装，避免每行创建 9 个 SharedValue 与隐藏侧滑视图；点击/勾选/星标/长按菜单保持可用 */
+  disableSwipe?: boolean;
   onPress: (task: Task) => void;
   onLongPress?: (task: Task) => void;
   onToggleComplete: (taskId: string) => void;
@@ -98,6 +100,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
   includeOverdue = false,
   highlightQuery,
   matchSnippet,
+  disableSwipe = false,
   onPress,
   onLongPress,
   onToggleComplete,
@@ -433,6 +436,130 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
 
   const isDone = (!isEvent && task.completed) || isPastEvent;
 
+  const cardNode = (
+    <Pressable
+      style={[
+        styles.card,
+        { backgroundColor: palette.card },
+        recurringOverdue && {
+          borderBottomWidth: 2,
+          borderBottomColor: palette.dark ? "#8b6d1f" : "#d99a1e",
+        },
+      ]}
+      onTouchStart={(e) => {
+        const p = e.nativeEvent;
+        touchStartRef.current = { x: p.pageX, y: p.pageY };
+        touchMovedRef.current = false;
+      }}
+      onTouchMove={(e) => {
+        const start = touchStartRef.current;
+        if (!start || touchMovedRef.current) return;
+        const p = e.nativeEvent;
+        if (Math.abs(p.pageX - start.x) > 8 || Math.abs(p.pageY - start.y) > 8) {
+          touchMovedRef.current = true;
+        }
+      }}
+      onPress={handlePress}
+      onLongPress={handleLongPress}
+      delayLongPress={320}
+    >
+      {isEvent ? (
+        <View style={styles.eventIcon}>
+          {isPastEvent ? (
+            <CalendarCheck size={20} color={palette.textMuted} />
+          ) : (
+            <Calendar size={20} color={palette.textMuted} />
+          )}
+        </View>
+      ) : (
+        <Pressable
+          style={[
+            styles.checkCircle,
+            {
+              borderColor: task.completed ? accentColor : palette.textMuted,
+              backgroundColor: task.completed ? accentColor : "transparent",
+            },
+          ]}
+          onPress={handleToggleComplete}
+          hitSlop={10}
+          accessibilityLabel={
+            task.completed ? t("task.uncomplete") : t("task.complete")
+          }
+        >
+          {task.completed ? (
+            <Check
+              size={14}
+              color={palette.dark ? "#161618" : "#ffffff"}
+              strokeWidth={3}
+            />
+          ) : null}
+        </Pressable>
+      )}
+
+      <View style={styles.body}>
+        <Text
+          style={[
+            styles.title,
+            { color: isDone ? palette.textMuted : palette.text },
+            isDone && styles.titleDone,
+          ]}
+        >
+          {renderHighlightedText(task.title, highlightQuery)}
+        </Text>
+
+        {metaItems.length > 0 ? (
+          <View style={styles.metaRow}>
+            {metaItems.map((item) => (
+              <Fragment key={item.key}>{item.node}</Fragment>
+            ))}
+          </View>
+        ) : null}
+
+        {matchSnippet ? (
+          <View style={styles.snippetRow}>
+            <Text
+              style={[
+                styles.snippetLabel,
+                {
+                  backgroundColor: palette.bgGrouped,
+                  color: palette.textMuted,
+                },
+              ]}
+            >
+              {t(SNIPPET_LABEL_KEY[matchSnippet.field])}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.snippetText, { color: palette.textSecondary }]}
+            >
+              {renderHighlightedText(matchSnippet.text, highlightQuery)}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      <Pressable
+        onPress={handleToggleStar}
+        hitSlop={10}
+        accessibilityLabel={
+          task.importance === "high"
+            ? t("task.unmarkImportant")
+            : t("task.markImportant")
+        }
+      >
+        <Star
+          size={20}
+          color={task.importance === "high" ? accentColor : palette.textMuted}
+          fill={task.importance === "high" ? accentColor : "transparent"}
+        />
+      </Pressable>
+    </Pressable>
+  );
+
+  if (disableSwipe) {
+    return <View style={styles.wrapper}>{cardNode}</View>;
+  }
+
   return (
     <View style={styles.wrapper}>
       <ReanimatedSwipeable
@@ -447,123 +574,7 @@ export const SwipeableTaskCard = memo(function SwipeableTaskCard({
         renderLeftActions={renderLeftActions}
         renderRightActions={renderRightActions}
       >
-        <Pressable
-          style={[
-            styles.card,
-            { backgroundColor: palette.card },
-            recurringOverdue && {
-              borderBottomWidth: 2,
-              borderBottomColor: palette.dark ? "#8b6d1f" : "#d99a1e",
-            },
-          ]}
-          onTouchStart={(e) => {
-            const p = e.nativeEvent;
-            touchStartRef.current = { x: p.pageX, y: p.pageY };
-            touchMovedRef.current = false;
-          }}
-          onTouchMove={(e) => {
-            const start = touchStartRef.current;
-            if (!start || touchMovedRef.current) return;
-            const p = e.nativeEvent;
-            if (Math.abs(p.pageX - start.x) > 8 || Math.abs(p.pageY - start.y) > 8) {
-              touchMovedRef.current = true;
-            }
-          }}
-          onPress={handlePress}
-          onLongPress={handleLongPress}
-          delayLongPress={320}
-        >
-          {isEvent ? (
-            <View style={styles.eventIcon}>
-              {isPastEvent ? (
-                <CalendarCheck size={20} color={palette.textMuted} />
-              ) : (
-                <Calendar size={20} color={palette.textMuted} />
-              )}
-            </View>
-          ) : (
-            <Pressable
-              style={[
-                styles.checkCircle,
-                {
-                  borderColor: task.completed ? accentColor : palette.textMuted,
-                  backgroundColor: task.completed ? accentColor : "transparent",
-                },
-              ]}
-              onPress={handleToggleComplete}
-              hitSlop={10}
-              accessibilityLabel={
-                task.completed ? t("task.uncomplete") : t("task.complete")
-              }
-            >
-              {task.completed ? (
-                <Check
-                  size={14}
-                  color={palette.dark ? "#161618" : "#ffffff"}
-                  strokeWidth={3}
-                />
-              ) : null}
-            </Pressable>
-          )}
-
-          <View style={styles.body}>
-            <Text
-              style={[
-                styles.title,
-                { color: isDone ? palette.textMuted : palette.text },
-                isDone && styles.titleDone,
-              ]}
-            >
-              {renderHighlightedText(task.title, highlightQuery)}
-            </Text>
-
-            {metaItems.length > 0 ? (
-              <View style={styles.metaRow}>
-                {metaItems.map((item) => (
-                  <Fragment key={item.key}>{item.node}</Fragment>
-                ))}
-              </View>
-            ) : null}
-
-            {matchSnippet ? (
-              <View style={styles.snippetRow}>
-                <Text
-                  style={[
-                    styles.snippetLabel,
-                    {
-                      backgroundColor: palette.bgGrouped,
-                      color: palette.textMuted,
-                    },
-                  ]}
-                >
-                  {t(SNIPPET_LABEL_KEY[matchSnippet.field])}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.snippetText, { color: palette.textSecondary }]}
-                >
-                  {renderHighlightedText(matchSnippet.text, highlightQuery)}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          <Pressable
-            onPress={handleToggleStar}
-            hitSlop={10}
-            accessibilityLabel={
-              task.importance === "high"
-                ? t("task.unmarkImportant")
-                : t("task.markImportant")
-            }
-          >
-            <Star
-              size={20}
-              color={task.importance === "high" ? accentColor : palette.textMuted}
-              fill={task.importance === "high" ? accentColor : "transparent"}
-            />
-          </Pressable>
-        </Pressable>
+        {cardNode}
       </ReanimatedSwipeable>
     </View>
   );

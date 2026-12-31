@@ -232,3 +232,56 @@ export function createLogger(scope: string): Logger {
     error: (message, meta) => emit("error", cleanScope, message, meta),
   };
 }
+
+// Persist only operational fields. In particular, exceptions can include a full
+// WebDAV response, request URL, task text or the user's home directory.
+const diagnosticNumbers = new Set([
+  "remoteAdded", "remoteUpdated", "remoteDeleted", "localKept", "versionTies",
+  "scheduledCount", "canceledCount", "failedCount", "skippedCount", "taskRef", "retentionDays",
+  "durationMs", "count", "taskCount", "listCount", "groupCount", "remoteChars",
+  "attempt", "status", "line", "col", "lagMs", "bytes", "osVersion", "viewCount", "pssKb", "rssKb",
+]);
+const diagnosticFlags = new Set(["uploaded", "notModified", "encrypted", "fatal", "isFatal"]);
+const diagnosticLabels: Record<string, RegExp> = {
+  format: /^(json|csv)$/,
+  operationId: /^[a-z0-9]{1,14}-[a-z0-9]{1,8}$/i,
+  syncId: /^[a-z0-9]{1,14}-[a-z0-9]{1,8}$/i,
+  stage: /^[a-z][a-zA-Z.-]{0,32}$/,
+  mode: /^[a-z-]{1,20}$/,
+  platform: /^(android|ios|windows|macos|linux|web|win32|darwin)$/i,
+  version: /^[0-9][\w.+-]{0,40}$/,
+  osVersion: /^[0-9][\d.]{0,20}$/,
+};
+
+function diagnosticError(value: string): string {
+  const known = value.match(/\b(?:TypeError|RangeError|SyntaxError|ReferenceError|AbortError|TimeoutError|OutOfMemoryError|ENOSPC|EACCES|ENOENT|EIO|ECONNRESET|ETIMEDOUT|HTTP[ :]+\d{3})\b/i);
+  if (known) return known[0];
+  if (/timed? ?out|超时/i.test(value)) return "timeout";
+  if (/network|网络|fetch failed/i.test(value)) return "network";
+  return "error";
+}
+
+/** Static event names only. No arbitrary strings or nested objects in support files. */
+export function formatDiagnosticLine(entry: LogEntry, includeHeader = true): string {
+  const meta: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(entry.meta ?? {})) {
+    if (typeof value === "number" && Number.isFinite(value) && diagnosticNumbers.has(key)) {
+      meta[key] = value;
+    } else if (typeof value === "boolean" && diagnosticFlags.has(key)) {
+      meta[key] = value;
+    } else if (typeof value === "string") {
+      if (key === "error" || key === "reason") meta[key] = diagnosticError(value);
+      else if (key === "stack") {
+        const positions = value.match(/(?:\.js|\.tsx?|\.bundle|<anonymous>):\d+:\d+/g);
+        if (positions) meta.stack = positions.slice(0, 8);
+      } else if (Object.prototype.hasOwnProperty.call(diagnosticLabels, key) && diagnosticLabels[key].test(value)) {
+        meta[key] = value;
+      }
+    }
+  }
+  const scope = /^[a-z][\w.-]{0,60}$/i.test(entry.scope) ? entry.scope : "app";
+  const message = redactLogText(entry.message).replace(/\S*:\/\/\S+/g, "[url]")
+    .replace(/[\r\n\u2028\u2029]/g, " ").slice(0, MAX_STRING_LEN);
+  if (!includeHeader) return Object.keys(meta).length ? `${message} ${JSON.stringify(meta)}` : message;
+  return formatLogLine({ ...entry, scope, message, meta });
+}

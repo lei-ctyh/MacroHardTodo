@@ -3,6 +3,9 @@ import {
   DEFAULT_LIST_ID,
   REALTIME_SYNC_DEBOUNCE_MS,
   createDB,
+  configureLogger,
+  resetLogger,
+  type LogEntry,
   createTodoStore,
   normalizeDb,
   type DB,
@@ -82,6 +85,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  resetLogger();
 });
 
 describe("WebDAV foreground checks", () => {
@@ -96,6 +100,75 @@ describe("WebDAV foreground checks", () => {
     const mkdir = vi.spyOn(harness.adapter, "webdavMkcol");
     return { ...harness, store, download, mkdir, check: store.getState().checkRemote };
   }
+
+  it("[D-FLOW-01] correlates transfer stages with the persisted snapshot and silences unchanged polls", async () => {
+    const entries: LogEntry[] = [];
+    configureLogger({ sink: entry => entries.push(entry) });
+    const { check, download } = await setup();
+    expect(entries.some(e => e.message === "Database ready")).toBe(true);
+    await check();
+    const applied = entries.find(e => e.message === "Sync applied");
+    const id = applied?.meta?.syncId;
+    expect(id).toBeTruthy();
+    const stages = entries.filter(e => e.meta?.syncId === id).map(e => e.meta?.stage);
+    expect(stages).toEqual(expect.arrayContaining(["download", "serialize", "upload", "apply", "save"]));
+    expect(JSON.stringify(entries)).not.toMatch(/dav.example|alice|password/);
+    entries.length = 0;
+    download.mockResolvedValueOnce({ body: "", notModified: true });
+    await check();
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(entries).toEqual([]);
+  });
+
+  it("[D-FLOW-02] identifies a failing stage without recording response bodies", async () => {
+    const entries: LogEntry[] = [];
+    configureLogger({ sink: entry => entries.push(entry) });
+    const { check, download } = await setup();
+    download.mockResolvedValueOnce({ body: "private-content", etag: "private-tag" });
+    await check();
+    const failure = entries.find(e => e.message === "Sync attempt failed");
+    expect(failure?.meta).toMatchObject({ stage: "decode", attempt: 1, durationMs: 0 });
+    expect(entries.find(e => e.level === "error")?.meta?.syncId).toBe(failure?.meta?.syncId);
+    expect(JSON.stringify(entries)).not.toContain("private-");
+  });
+
+  it("[D-FLOW-03] reports a transport failure with its HTTP status", async () => {
+    const entries: LogEntry[] = [];
+    configureLogger({ sink: entry => entries.push(entry) });
+    const { check, download } = await setup();
+    download.mockRejectedValueOnce(new Error("HTTP 503 Service unavailable"));
+    await check();
+    expect(entries.find(e => e.message === "Sync attempt failed")?.meta).toMatchObject({
+      stage: "download", status: 503, error: "HTTP 503 Service unavailable",
+    });
+  });
+
+  it("keeps conditional polling across local UI settings and debounces section toggle saves", async () => {
+    const { adapter, check, download, store, getUploadCount } = await setup();
+    await check();
+    const saveDb = vi.spyOn(adapter, "saveDb");
+    store.getState().toggleSection("smart:all", "completed");
+    store.getState().toggleSection("smart:all", "completed");
+    // Rapid expand/collapse toggles must not block synchronously with immediate saves.
+    expect(saveDb).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(350);
+    expect(saveDb).toHaveBeenCalledTimes(1);
+
+    store.getState().toggleGroupCollapsed("g1");
+    store.getState().setSort("smart:all", "due");
+    store.getState().updateSettings({ lastUpdateCheckAt: Date.now() });
+    const expanded = store.getState().db;
+    download.mockClear().mockResolvedValueOnce({ body: "", notModified: true });
+    await check();
+    expect(download.mock.calls[0][3]).toBe('"v1"');
+    expect(store.getState().db).toBe(expanded);
+
+    store.getState().addTask({ listId: DEFAULT_LIST_ID, title: "pending" });
+    store.getState().toggleSection("smart:all", "completed");
+    await check();
+    expect(download.mock.calls[1][3]).toBeUndefined();
+    expect(getUploadCount()).toBe(2);
+  });
 
   it("checks a clean snapshot once without writes and invalidates on edits and account changes", async () => {
     const { check, download, mkdir, store, getUploadCount } = await setup();

@@ -24,9 +24,15 @@ export function drainPendingWidgetActions(): Promise<Map<string, string>> {
   if (inFlightDrain) return inFlightDrain;
   const run = (async () => {
     const tempIdMap = new Map<string, string>();
+    let stage = "read";
+    let skippedCount = 0;
+    let count = 0;
     try {
       const actions = await readPendingWidgetActions();
       if (actions.length === 0) return tempIdMap;
+      count = actions.length;
+      widgetLog.info("Widget queue started", { count });
+      stage = "apply";
       const consumed: string[] = [];
       for (const action of actions) {
         consumed.push(action.id);
@@ -81,6 +87,8 @@ export function drainPendingWidgetActions(): Promise<Map<string, string>> {
           });
           if (createdId) {
             tempIdMap.set(action.taskId, createdId);
+          } else {
+            skippedCount++;
           }
           continue;
         }
@@ -88,17 +96,20 @@ export function drainPendingWidgetActions(): Promise<Map<string, string>> {
         const task = st.db.tasks.find(
           (item) => item.id === resolvedId && !item.deletedAt,
         );
-        if (!task) continue;
+        if (!task) {
+          skippedCount++;
+          continue;
+        }
         if (action.completed !== Boolean(task.completed)) {
           st.toggleComplete(resolvedId);
         }
       }
-      if (consumed.length > 0) {
-        await clearPendingWidgetActions(consumed);
-      }
+      stage = "clear";
+      await clearPendingWidgetActions(consumed);
+      widgetLog.info("Widget queue drained", { count, skippedCount });
     } catch (err) {
       widgetLog.warn("Failed to drain pending widget actions", {
-        error: formatLogError(err),
+        stage, count, skippedCount, error: formatLogError(err),
       });
     }
     return tempIdMap;

@@ -57,6 +57,7 @@ import {
   type MyDayRolloverMode,
   type ToggleableSmartViewId,
 } from "@macrohard-todo/core";
+import { prepareDiagnosticExport } from "../../src/logging/mobileLogger";
 import { ActionSheet } from "../../src/components/ActionSheet";
 import { useI18n } from "../../src/hooks/useI18n";
 import {
@@ -148,7 +149,7 @@ export default function SettingsScreen() {
   const [starBannerVisible, setStarBannerVisible] = useState(true);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [dataBusy, setDataBusy] = useState<
-    "export-json" | "export-csv" | "import-json" | "import-csv" | null
+    "export-logs" | "export-json" | "export-csv" | "import-json" | "import-csv" | null
   >(null);
   const [updateStatus, setUpdateStatus] = useState<{
     kind: "ok" | "err" | "available";
@@ -180,6 +181,24 @@ export default function SettingsScreen() {
   };
 
   const settingsLog = useMemo(() => createLogger("mobile.settings"), []);
+
+  const handleExportLogs = async () => {
+    if (dataBusy) return;
+    setDataBusy("export-logs");
+    try {
+      if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing unavailable");
+      await Sharing.shareAsync(await prepareDiagnosticExport(), {
+        mimeType: "text/plain",
+        UTI: "public.plain-text",
+        dialogTitle: t("settings.exportLogs"),
+      });
+    } catch (err) {
+      settingsLog.warn("Diagnostic export failed", { error: formatLogError(err) });
+      Alert.alert(t("settings.exportLogsFailed"));
+    } finally {
+      setDataBusy(null);
+    }
+  };
 
   const handleExport = async (format: "json" | "csv") => {
     if (dataBusy) return;
@@ -300,6 +319,7 @@ export default function SettingsScreen() {
         });
       }
     } catch (err) {
+      settingsLog.warn("Manual update check failed", { error: formatLogError(err) });
       setUpdateStatus({
         kind: "err",
         text: t("updater.checkFailed", { err: String(err) }),
@@ -881,6 +901,25 @@ export default function SettingsScreen() {
               />
             ) : null}
           </View>
+
+          <Pressable
+            accessibilityRole="button"
+            disabled={dataBusy !== null}
+            onPress={() => void handleExportLogs()}
+            style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12 }}
+          >
+            {dataBusy === "export-logs" ? (
+              <ActivityIndicator size="small" color={palette.accent} />
+            ) : (
+              <Download size={18} color={palette.textSecondary} />
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, color: palette.text }}>{t("settings.exportLogs")}</Text>
+              <Text style={[styles.aboutSub, { color: palette.textSecondary }]}>
+                {t("settings.exportLogsHint")}
+              </Text>
+            </View>
+          </Pressable>
 
           <View style={styles.aboutGrid}>
             <View style={styles.aboutGridRow}>

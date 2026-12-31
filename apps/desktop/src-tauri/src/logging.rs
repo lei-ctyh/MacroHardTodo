@@ -159,6 +159,97 @@ pub(crate) fn redact_sensitive(input: &str) -> String {
     redact_auth_scheme(&step2, "Basic ")
 }
 
+fn diagnostic_message(raw: &str) -> String {
+    // Drop the suffix of unsafe text, including paths and quoted values containing spaces.
+    static UNSAFE: OnceLock<regex::Regex> = OnceLock::new();
+    let pattern = UNSAFE.get_or_init(|| regex::Regex::new(
+        r#"(?i)[a-z][a-z0-9+.-]*://|[a-z]:[\/]|\\|(?:^|[\s"'(=])/|\b(?:password|passphrase|token|api[_-]?key|secret|authorization|cookie|title|notes?|body|content|username|email)\b["'\s]*[:=]|[^\s@]+@[^\s@]+"#,
+    ).expect("diagnostic redaction regex"));
+    let clean = redact_sensitive(raw);
+    let masked = pattern.find(&clean).map_or_else(
+        || clean.clone(),
+        |m| format!("{}[REDACTED]", &clean[..m.start()]),
+    );
+    sanitize_single_line(&masked, MAX_MESSAGE_CHARS)
+}
+
+fn diagnostic_report(dir: &Path) -> std::io::Result<String> {
+    use std::io::Read;
+    let header = regex::Regex::new(r"^\[\d{4}-\d\d-\d\d([T ])\d\d:\d\d:\d\d\.\d{3}Z?\] \[(?:DEBUG|INFO|WARN|ERROR)\] \[[a-zA-Z0-9._-]{1,64}\] ").expect("log header pattern");
+    let _guard = LOG_LOCK.lock().ok();
+    let mut report = format!(
+        "MacroHard Todo {} | {} {} | {}\n",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        chrono::Utc::now().to_rfc3339()
+    );
+    for name in [ROTATED_LOG_FILE_NAME, LOG_FILE_NAME] {
+        let path = dir.join(name);
+        let meta = match fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            result => result?,
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        fs::File::open(&path)?
+            .take(DEFAULT_MAX_BYTES + 8192)
+            .read_to_end(&mut bytes)?;
+        for line in String::from_utf8_lossy(&bytes).lines() {
+            let Some(fields) = header.captures(line) else {
+                continue;
+            };
+            let prefix = &fields[0];
+            report.push_str(prefix);
+            // Legacy local-time records predate the privacy filter. Keep event headers only.
+            if &fields[1] == "T" {
+                report.push_str(&diagnostic_message(&line[prefix.len()..]));
+            } else {
+                report.push_str("[legacy]");
+            }
+            report.push('\n');
+        }
+    }
+    Ok(report)
+}
+
+#[tauri::command]
+pub async fn export_diagnostics(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    if window.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("Text", &["txt"])
+            .set_file_name("macrohard-todo-diagnostics.txt")
+            .blocking_save_file()
+        else {
+            return Ok(false);
+        };
+        let path = file.into_path().map_err(|_| "Invalid destination")?;
+        if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
+        {
+            return Err("Expected .txt".into());
+        }
+        let report = diagnostic_report(&resolve_app_dir(Some(&app)).join(LOG_DIR_NAME))
+            .map_err(|_| "Cannot read diagnostics")?;
+        fs::write(path, report).map_err(|_| "Cannot save diagnostics")?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| "Diagnostic export failed")?
+}
+
 fn write_line_to_dir(logs_dir: &Path, level: &str, scope: &str, message: &str, max_bytes: u64) {
     let _guard = LOG_LOCK.lock().ok();
     if fs::create_dir_all(logs_dir).is_err() {
@@ -173,20 +264,29 @@ fn write_line_to_dir(logs_dir: &Path, level: &str, scope: &str, message: &str, m
         let rotated = logs_dir.join(ROTATED_LOG_FILE_NAME);
         let _ = fs::remove_file(&rotated);
         if fs::rename(&path, &rotated).is_err() {
-            let _ = fs::copy(&path, &rotated);
-            let _ = fs::remove_file(&path);
+            if fs::copy(&path, &rotated).is_ok() {
+                let _ = fs::remove_file(&path);
+            }
         }
     }
 
     let norm_level = normalize_level(level);
     let clean_scope = sanitize_single_line(scope, 64);
+    let clean_scope = if clean_scope
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
+        clean_scope
+    } else {
+        String::new()
+    };
     let scope_label = if clean_scope.is_empty() {
         "rust"
     } else {
         clean_scope.as_str()
     };
-    let clean_msg = redact_sensitive(&sanitize_single_line(message, MAX_MESSAGE_CHARS));
-    let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
+    let clean_msg = diagnostic_message(message);
+    let ts = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let line = format!("[{ts}] [{norm_level}] [{scope_label}] {clean_msg}");
 
     eprintln!("[MacroHard Todo] {line}");
@@ -311,7 +411,7 @@ mod tests {
         let rotated = dir.path().join(ROTATED_LOG_FILE_NAME);
         let first_content = fs::read_to_string(&current).expect("read first log");
         assert!(first_content.contains("[WARN] [sync.webdav]"));
-        assert!(first_content.contains("https://dav.example.com/data.json"));
+        assert!(!first_content.contains("dav.example.com"));
         assert!(!first_content.contains("u:pw@"));
         assert!(!rotated.exists());
 
@@ -327,5 +427,34 @@ mod tests {
         assert!(rotated_content.contains("sync.webdav"));
         let active_content = fs::read_to_string(&current).expect("read active log");
         assert!(active_content.contains("[INFO] [startup] after rotation"));
+    }
+
+    #[test]
+    fn export_orders_generations_and_hides_private_values() {
+        let dir = TempDir::new("export");
+        fs::write(
+            dir.path().join(ROTATED_LOG_FILE_NAME),
+            "[2026-01-01 00:00:00.000] [WARN] [old] secret history\n",
+        )
+        .unwrap();
+        write_line_to_dir(
+            dir.path(),
+            "info",
+            "core.sync",
+            r#"merged {"tasks":5000}"#,
+            DEFAULT_MAX_BYTES,
+        );
+        for msg in [
+            r"failed C:\Users\secret name\db",
+            "path /home/secret",
+            "GET https://secret/dav",
+            "token=secret",
+        ] {
+            write_line_to_dir(dir.path(), "error", "rust.sync", msg, DEFAULT_MAX_BYTES);
+        }
+        let output = diagnostic_report(dir.path()).unwrap();
+        assert!(output.find("[legacy]").unwrap() < output.find("5000").unwrap());
+        assert!(!output.contains("secret"));
+        assert!(output.contains(env!("CARGO_PKG_VERSION")));
     }
 }

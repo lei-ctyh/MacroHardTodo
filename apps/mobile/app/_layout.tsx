@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import * as Notifications from "expo-notifications";
-import { router, Stack } from "expo-router";
+import { router, Stack, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import {
   isVersionSkipped,
   shouldAutoCheckUpdate,
 } from "@macrohard-todo/core";
+import { recordScreen } from "../src/logging/navigation";
 import { drainPendingWidgetActions } from "../src/adapter/widgetActions";
 import { applyMobileSystemLocale, useI18n } from "../src/hooks/useI18n";
 import {
@@ -29,6 +30,8 @@ import {
 const mobileUpdaterLog = createLogger("mobile.updater");
 
 export default function RootLayout() {
+  const [segment] = useSegments();
+  useEffect(() => recordScreen(segment), [segment]);
   const { locale, t } = useI18n();
   const palette = usePalette();
   const ready = useMobileStore((s) => s.ready);
@@ -112,7 +115,11 @@ export default function RootLayout() {
     });
     void Notifications.getLastNotificationResponseAsync()
       .then((res) => openTaskFromResponse(res))
-      .catch(() => {});
+      .catch((error) => {
+        createLogger("mobile.notifications").warn("Cannot read launch notification", {
+          error: formatLogError(error),
+        });
+      });
 
     const sub = Notifications.addNotificationResponseReceivedListener((res) => {
       openTaskFromResponse(res);

@@ -53,7 +53,9 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run agent:typecheck
       - run: npm run mobile:typecheck
-      - run: npm run test:coverage
+      - run: node scripts/check-diagnostics.mjs
+      - run: node scripts/test-diagnostics.mjs
+      - run: npm run test:coverage -- --reporter=default --reporter=./scripts/diagnostic-reporter.mjs
       - name: Publish coverage summary
         if: always()
         run: node scripts/coverage-summary.mjs

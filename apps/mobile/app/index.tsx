@@ -176,7 +176,15 @@ export default function ListsHomeScreen() {
     hasLists: boolean;
   } | null>(null);
 
-  const profile = useMemo(() => profileDisplay(db), [db]);
+  const profile = useMemo(
+    () => profileDisplay(db),
+    [
+      db.shared,
+      db.settings.profileName,
+      db.settings.profileSubtitle,
+      db.settings.avatar,
+    ],
+  );
   const countsRef = useRef<ReturnType<typeof smartCounts> | null>(null);
   const listCountsRef = useRef<Map<string, number> | null>(null);
   const counts = useMemo(() => {
@@ -184,14 +192,20 @@ export default function ListsHomeScreen() {
     const next = smartCounts(db);
     countsRef.current = next;
     return next;
-  }, [db, isFocused]);
+  }, [
+    db.tasks,
+    db.settings.eventsEnabled,
+    db.settings.showDueTodayInMyDay,
+    db.settings.showOverdueInMyDay,
+    isFocused,
+  ]);
 
   const listTaskCounts = useMemo(() => {
     if (!isFocused && listCountsRef.current) return listCountsRef.current;
     const next = new Map<string, number>(Object.entries(listCounts(db)));
     listCountsRef.current = next;
     return next;
-  }, [db, isFocused]);
+  }, [db.tasks, db.settings.eventsEnabled, isFocused]);
 
   const defaultList = useMemo(
     () => activeLists(db).find((l) => l.id === DEFAULT_LIST_ID),

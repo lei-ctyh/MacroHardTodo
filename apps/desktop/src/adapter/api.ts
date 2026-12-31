@@ -135,6 +135,7 @@ export const api = {
     }>("download_update_asset", { req }),
   logWrite: (level: string, scope: string, message: string) =>
     invoke<void>("log_write", { level, scope, message }),
+  exportDiagnostics: () => invoke<boolean>("export_diagnostics"),
   logFilePath: () => invoke<string>("log_file_path"),
   exportData: (path: string, content: string) =>
     invoke<void>("export_data", { path, content }),

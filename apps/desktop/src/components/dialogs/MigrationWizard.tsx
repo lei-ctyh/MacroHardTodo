@@ -1,3 +1,4 @@
+import { reportFailure } from "../../adapter/diagnostics";
 import { useEffect, useMemo, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type GraphDeviceInfo, type GraphListRawLite } from "../../adapter/api";
@@ -388,7 +389,7 @@ export function MigrationWizard() {
                 <button
                   type="button"
                   className="wizard-link-btn"
-                  onClick={() => void openUrl(ENTRA_PORTAL_URL).catch(() => {})}
+                  onClick={() => void openUrl(ENTRA_PORTAL_URL).catch(reportFailure.migrationLink)}
                 >
                   <span>{t("migration.openAzurePortal")}</span>
                   <OpenIcon size={12} />
@@ -461,7 +462,7 @@ export function MigrationWizard() {
               type="button"
               className="wizard-link-btn"
               onClick={() =>
-                void openUrl(device.verificationUri).catch(() => {})
+                void openUrl(device.verificationUri).catch(reportFailure.migrationLink)
               }
             >
               <span>{t("migration.reopen")}</span>

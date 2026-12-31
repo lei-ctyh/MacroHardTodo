@@ -81,7 +81,7 @@ export default defineConfig({
         test: {
           name: "assets",
           environment: "node",
-          include: ["tests/**/*.test.ts"],
+          include: ["tests/**/*.test.ts", "apps/mobile/tests/**/*.test.ts"],
         },
       },
       "apps/agent-bridge/vitest.config.ts",

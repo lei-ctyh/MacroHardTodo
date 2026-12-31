@@ -43,6 +43,33 @@ function makeTransport(over: Partial<SyncTransport> = {}): SyncTransport {
 }
 
 describe("doSyncWith", () => {
+  it("yields while pulling and rechecking 5000 completed tasks without losing history or uploading", async () => {
+    const local = createDB("dev_a");
+    const sample = createTask("dev_b", { listId: DEFAULT_LIST_ID, title: "history", order: 0 });
+    const tasks = Array.from({ length: 5000 }, (_, order) => ({
+      ...sample, id: `history-${order}`, order, completed: true, completedAt: 1700000000000 + order, attachments: [],
+    }));
+    const body = JSON.stringify({ ...local, deviceId: "dev_b", tasks: [...tasks].reverse() });
+    const transport = makeTransport({ webdavDownload: async () => ({ body, etag: '"history"' }) });
+    let db = local;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let yielded = false;
+      setTimeout(() => { yielded = true; }, 0);
+      const outcome = await doSyncWith(db, makeCfg(), transport);
+      expect(yielded).toBe(true);
+      expect(outcome.uploaded).toBe(false);
+      db = outcome.db;
+      expect(db.tasks).toEqual(tasks);
+    }
+    expect(transport.webdavUpload).not.toHaveBeenCalled();
+
+    const last = db.tasks[4999];
+    db.tasks[4999] = { ...last, title: "edited", updatedAt: last.updatedAt + 1 };
+    const edited = await doSyncWith(db, makeCfg(), transport);
+    expect(edited.uploaded).toBe(true);
+    expect(edited.db.tasks[4999].title).toBe("edited");
+  });
+
   it("首次同步（远端不存在）时创建目录并上传本地文档", async () => {
     setActiveLocale("zh-CN");
     const local = createDB("dev_a");

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LIST_ID,
   buildDesktopWidgetTaskListSnapshot,
+  buildWidgetCalendarSnapshot,
   createDB,
   createTask,
   desktopWidgetListViewOptions,
@@ -56,6 +57,32 @@ function fixture() {
 }
 
 describe("desktop widget smart list views", () => {
+  it("resolves list styling once for 5000 completed tasks and skips hidden step summaries", () => {
+    const { db, options } = fixture();
+    let themeReads = 0;
+    let stepReads = 0;
+    Object.defineProperty(db.lists[0], "theme", {
+      get() { themeReads++; return { accent: "#987654" }; },
+    });
+    const template = db.tasks[0];
+    db.tasks = Array.from({ length: 5000 }, (_, index) => ({
+      ...template,
+      id: String(index),
+      completed: true,
+      completedAt: index,
+      get steps() { stepReads++; return template.steps; },
+    }));
+    const completed = buildDesktopWidgetTaskListSnapshot(db, { ...options, viewKey: "smart:completed" });
+    expect(completed.entries).toHaveLength(5000);
+    expect(completed.entries[0].taskId).toBe("4999");
+    expect(completed.entries[4999].taskId).toBe("0");
+    expect(themeReads).toBe(1);
+    stepReads = 0;
+    const calendar = buildWidgetCalendarSnapshot(db, { ...options, includeCompleted: false });
+    expect(calendar.list.totalCount).toBe(0);
+    expect(stepReads).toBe(0);
+  });
+
   it("offers smart lists first and then active custom lists", () => {
     const { db } = fixture();
     const options = desktopWidgetListViewOptions(db, "zh-CN");

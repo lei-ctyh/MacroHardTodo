@@ -70,6 +70,21 @@ function db(
 }
 
 describe("mergeDB", () => {
+  it("reuses unchanged history but applies child-only edits to the affected row", () => {
+    const local = db("A", Array.from({ length: 5000 }, (_, order) =>
+      task({ id: String(order), order, completed: true })));
+    const remote = structuredClone(local);
+    const unchanged = mergeDB(local, remote).db;
+    expect(unchanged.tasks).toBe(local.tasks);
+    expect(unchanged.lists).toBe(local.lists);
+    remote.tasks[4999].steps.push({ id: "s", title: "step", completed: false, order: 0, updatedAt: now });
+    const changed = mergeDB(local, remote).db;
+    expect(changed.tasks).not.toBe(local.tasks);
+    expect(changed.tasks[4999].steps).toEqual(remote.tasks[4999].steps);
+    expect(changed.tasks.filter((item, index) => item === local.tasks[index])).toHaveLength(4999);
+    expect(local.tasks[4999].steps).toHaveLength(0);
+  });
+
   const successor = task({
     id: "next-a", previousOccurrenceId: "parent", seriesId: "parent",
     dueDate: "2027-03-28", occurrenceKey: "parent:2027-03-28",

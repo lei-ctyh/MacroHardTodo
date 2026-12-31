@@ -407,6 +407,17 @@ export function buildDesktopWidgetTaskListSnapshot(
     : "smart:myday";
   const lists = activeLists(db);
   const listById = new Map(lists.map((list) => [list.id, list]));
+  // Resolve translated names and accent shades once per referenced list, not per task.
+  const styles = new Map<string, { name: string; color: string }>();
+  const styleFor = (id: string) => {
+    let style = styles.get(id);
+    if (!style) {
+      const list = listById.get(id);
+      style = { name: displayListName(list, locale), color: listAccentColor(list?.theme, true) };
+      styles.set(id, style);
+    }
+    return style;
+  };
   let view: View;
   let title: string;
   let hasValidView = true;
@@ -435,10 +446,10 @@ export function buildDesktopWidgetTaskListSnapshot(
   const completed = !isCompletedView && options.includeCompleted
     ? completedTasksForView(db, view, today)
     : [];
-  const ordered = isCompletedView ? openTasks : [...openTasks, ...completed];
+  const ordered = completed.length ? openTasks.concat(completed) : openTasks;
   const includeTimeblocks = options.includeTimeblocks ?? true;
   const entries: WidgetCalendarListEntry[] = ordered.map((task) => {
-    const list = listById.get(task.listId);
+    const style = styleFor(task.listId);
     const steps = task.steps.filter((step) => !step.deletedAt);
     const validDueDate = isValidISODate(task.dueDate) ? task.dueDate : undefined;
     const dueTime = validDueDate && isValidHHmm(task.dueTime) ? task.dueTime : undefined;
@@ -449,8 +460,8 @@ export function buildDesktopWidgetTaskListSnapshot(
       occurrenceId: task.occurrenceKey ?? task.id,
       title: task.title,
       listId: task.listId,
-      listName: displayListName(list, locale),
-      color: listAccentColor(list?.theme, true),
+      listName: style.name,
+      color: style.color,
       important: task.importance === "high",
       checkable: true,
       completed: task.completed,
@@ -468,13 +479,12 @@ export function buildDesktopWidgetTaskListSnapshot(
     : view.type === "smart" && view.id === "tomorrow"
       ? addDaysISO(today, 1)
       : undefined;
-  const allEvents = eventsForView(db, { type: "smart", id: "all" }, today);
   const eventTasks = focusDate
-    ? allEvents.filter((task) => isTaskActiveOnDate(task, focusDate))
+    ? eventsForView(db, { type: "smart", id: "all" }, today).filter((task) => isTaskActiveOnDate(task, focusDate))
     : eventsForView(db, view, today);
   const events: WidgetCalendarItem[] = [];
   for (const task of eventTasks) {
-    const list = listById.get(task.listId);
+    const style = styleFor(task.listId);
     const range = taskCalendarRange(task);
     if (!range) continue;
     const steps = task.steps.filter((step) => !step.deletedAt);
@@ -500,8 +510,8 @@ export function buildDesktopWidgetTaskListSnapshot(
       checkable: false,
       title: task.title,
       listId: task.listId,
-      listName: displayListName(list, locale),
-      color: listAccentColor(list?.theme, true),
+      listName: style.name,
+      color: style.color,
       important: task.importance === "high",
       completed: false,
       overdue: false,
@@ -701,7 +711,6 @@ export function buildWidgetCalendarSnapshot(
   }
 
   const lists = activeLists(db);
-  const listById = new Map(lists.map((l) => [l.id, l]));
   const sources: WidgetCalendarSource[] = lists.map((list) => {
     const colorLight = listAccentColor(list.theme, false);
     const colorDark = listAccentColor(list.theme, true);
@@ -745,15 +754,16 @@ export function buildWidgetCalendarSnapshot(
   };
 
   if (hasValidSource) {
-    for (const task of activeTasks(db)) {
-      if (!selectedSet.has(task.listId)) continue;
+    for (const task of db.tasks) {
+      if (task.deletedAt || !selectedSet.has(task.listId)) continue;
+      const event = isEventTask(task);
+      if (!event && task.completed && !includeCompleted) continue;
       const list = sourceById.get(task.listId);
       if (!list) continue;
-      if (!listById.has(task.listId)) continue;
       orderByTaskId.set(task.id, task.order);
       const base = baseItemFields(task, list);
 
-      if (isEventTask(task)) {
+      if (event) {
         const range = taskCalendarRange(task);
         if (!range) continue;
         const totalSpan = Math.min(
@@ -806,7 +816,6 @@ export function buildWidgetCalendarSnapshot(
       }
 
       // ---- 待办 ----
-      if (task.completed && !includeCompleted) continue;
       const tb = sanitizeTaskTimeblock(task.timeblock);
       const validDueDate = isValidISODate(task.dueDate) ? task.dueDate : undefined;
       const dueTime =

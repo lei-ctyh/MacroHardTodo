@@ -24,7 +24,9 @@ jobs:
       - run: npm run check:release
       - run: npx tsc --noEmit -p packages/core/tsconfig.json
       - run: npx tsc --noEmit
-      - run: npx vitest run --coverage --project core --project desktop --project assets
+      - run: node scripts/check-diagnostics.mjs
+      - run: node scripts/test-diagnostics.mjs
+      - run: npm run test:coverage -- --reporter=default --reporter=./scripts/diagnostic-reporter.mjs
       - name: Publish coverage summary
         if: always()
         run: node scripts/coverage-summary.mjs

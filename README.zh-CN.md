@@ -210,6 +210,7 @@ Windows 和 macOS 首次打开未签名安装包时可能会提示拦截，可�
 ## 反馈与交流
 
 - [GitHub Issues](https://github.com/lei-ctyh/MacroHardTodo/issues) — 反馈 Bug 时请附上版本号、系统和复现步骤。
+- 如有「设置 → 关于 → 导出诊断日志」，请在问题出现后尽快导出，注明发生时间和时区。GitHub Issue 公开可见，请先检查内容，只附相关片段，切勿上传任务备份或凭证。
 - [**LINUX DO**](https://linux.do/) — 真诚、友善、团结、专业，共建你我引以为荣之社区。
 
 ## 开源协议

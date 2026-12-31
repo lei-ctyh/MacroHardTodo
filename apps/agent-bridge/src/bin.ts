@@ -5,7 +5,7 @@
  * tests does not trigger this code.
  */
 import { runCli } from "./cli";
-import { initBridgeLogger } from "./logger";
+import { createBridgeLogger, initBridgeLogger } from "./logger";
 
 async function main(): Promise<void> {
   initBridgeLogger();
@@ -13,6 +13,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  createBridgeLogger("cli").error("Unhandled bridge failure", { error });
   process.exitCode = 1;
 });

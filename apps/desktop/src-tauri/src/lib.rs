@@ -1419,6 +1419,7 @@ pub fn run() {
             shortcuts::set_shortcut,
             logging::log_write,
             logging::log_file_path,
+            logging::export_diagnostics,
             storage::load_db,
             storage::save_db,
             storage::data_dir_path,

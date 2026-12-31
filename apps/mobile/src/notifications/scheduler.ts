@@ -1,5 +1,4 @@
-import { Alert, Linking, Platform } from "react-native";
-import * as Notifications from "expo-notifications";
+import { Alert, Linking, Notifications, Platform } from "./native";
 import {
   computeAppBadgeCount,
   createLogger,
@@ -8,6 +7,7 @@ import {
   resolveLocale,
   selectPendingReminders,
   t,
+  todayISO,
   type DB,
   type Locale,
   type MessageKey,
@@ -27,6 +27,67 @@ let latestPendingDb: DB | null = null;
 let latestPendingPrompt = false;
 let autoPromptedInSession = false;
 let exactAlarmWarned = false;
+let badgeUnavailable = false;
+let alarmQueryUnavailable = false;
+let lastPermission: string | undefined;
+let lastBlocked: string | undefined;
+let lastFailure = "";
+
+interface NotificationSyncInputKey {
+  today: string;
+  tasks: DB["tasks"];
+  lists: DB["lists"];
+  language: DB["settings"]["language"];
+  reminderEnabled: DB["settings"]["reminderEnabled"];
+  appBadgeMode: DB["settings"]["appBadgeMode"];
+  showDueTodayInMyDay: DB["settings"]["showDueTodayInMyDay"];
+  showOverdueInMyDay: DB["settings"]["showOverdueInMyDay"];
+}
+
+let lastReconciledInputs: NotificationSyncInputKey | null = null;
+
+function notificationSyncInputKey(db: DB, today = todayISO()): NotificationSyncInputKey {
+  return {
+    today,
+    tasks: db.tasks,
+    lists: db.lists,
+    language: db.settings.language,
+    reminderEnabled: db.settings.reminderEnabled,
+    appBadgeMode: db.settings.appBadgeMode,
+    showDueTodayInMyDay: db.settings.showDueTodayInMyDay,
+    showOverdueInMyDay: db.settings.showOverdueInMyDay,
+  };
+}
+
+function sameNotificationInputs(
+  prev: NotificationSyncInputKey | null,
+  next: NotificationSyncInputKey,
+): boolean {
+  return (
+    prev !== null &&
+    prev.today === next.today &&
+    prev.tasks === next.tasks &&
+    prev.lists === next.lists &&
+    prev.language === next.language &&
+    prev.reminderEnabled === next.reminderEnabled &&
+    prev.appBadgeMode === next.appBadgeMode &&
+    prev.showDueTodayInMyDay === next.showDueTodayInMyDay &&
+    prev.showOverdueInMyDay === next.showOverdueInMyDay
+  );
+}
+
+function recordPermission(stage: "query" | "request", state: NotificationPermissionState, issue?: { error: unknown }) {
+  const mode = issue ? "unavailable" : state;
+  if (stage === "request" || mode !== lastPermission) {
+    if (issue) {
+      notifyLog.warn("Notification permission check failed", { stage, error: formatLogError(issue.error) });
+    } else {
+      notifyLog.info("Notification permission result", { stage, mode });
+    }
+  }
+  lastPermission = mode;
+  return state;
+}
 
 export interface SyncNotificationOptions {
   /** 在前台且存在待触发提醒、权限仍未询问时主动弹出一次系统授权 */
@@ -46,8 +107,8 @@ export function configureNotificationHandler(): void {
         shouldSetBadge: false,
       }),
     });
-  } catch {
-    /* ignore in unsupported environments */
+  } catch (error) {
+    notifyLog.warn("Notification handler unavailable", { error: formatLogError(error) });
   }
 }
 
@@ -69,9 +130,9 @@ function interpretPermission(
 export async function getNotificationPermissionState(): Promise<NotificationPermissionState> {
   try {
     const perm = await Notifications.getPermissionsAsync();
-    return interpretPermission(perm);
-  } catch {
-    return "denied";
+    return recordPermission("query", interpretPermission(perm));
+  } catch (error) {
+    return recordPermission("query", "denied", { error });
   }
 }
 
@@ -84,9 +145,9 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
         allowSound: true,
       },
     });
-    return interpretPermission(perm);
-  } catch {
-    return "denied";
+    return recordPermission("request", interpretPermission(perm));
+  } catch (error) {
+    return recordPermission("request", "denied", { error });
   }
 }
 
@@ -111,7 +172,9 @@ export async function ensureNotificationPermissionWithAlert(
         {
           text: translate("notifications.openSystemSettings"),
           onPress: () => {
-            void Linking.openSettings().catch(() => {});
+            void Linking.openSettings().catch((error) => {
+              notifyLog.warn("Failed to open notification settings", { error: formatLogError(error) });
+            });
           },
         },
       ],
@@ -144,6 +207,7 @@ async function reconcileOnce(
   db: DB,
   options?: SyncNotificationOptions,
 ): Promise<void> {
+  const inputKey = notificationSyncInputKey(db);
   configureNotificationHandler();
   const locale = resolveLocale(db.settings.language);
   await ensureAndroidChannel(locale);
@@ -152,8 +216,10 @@ async function reconcileOnce(
   const badgeCount = computeAppBadgeCount(db);
   try {
     await Notifications.setBadgeCountAsync(badgeCount);
-  } catch {
-    /* ignore on launchers without badge support */
+    badgeUnavailable = false;
+  } catch (error) {
+    if (!badgeUnavailable) notifyLog.warn("Badge update unavailable", { error: formatLogError(error) });
+    badgeUnavailable = true;
   }
 
   // 2. 幂等同步本地定时提醒（预留 1s 缓冲避免临界时间点报错）
@@ -176,20 +242,43 @@ async function reconcileOnce(
     isReminderNotificationId(req.identifier),
   );
 
+  // Aggregate each batch, never log one entry per notification or expose its ID.
+  let scheduledCount = 0;
+  let canceledCount = 0;
+  let failedCount = 0;
+  let error: string | undefined;
+  let stage: "cancel" | "schedule" | "both" | undefined;
+  function failure(operation: "cancel" | "schedule", err: unknown) {
+    stage = stage && stage !== operation ? "both" : operation;
+    failedCount++;
+    error ??= formatLogError(err);
+  }
+  async function cancel(id: string) {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(id);
+      canceledCount++;
+    } catch (err) {
+      failure("cancel", err);
+    }
+  }
+  function report() {
+    const summary = { stage, count: desired.length, scheduledCount, canceledCount, failedCount };
+    if (failedCount) {
+      const key = JSON.stringify(summary);
+      if (key !== lastFailure) notifyLog.warn("Reminder reconciliation failed", { ...summary, error });
+      lastFailure = key;
+    } else {
+      if (scheduledCount || canceledCount || lastFailure) notifyLog.info("Reminders reconciled", summary);
+      lastFailure = "";
+    }
+  }
+
   // 总开关关闭或无待触发提醒时直接清空已托管的定时通知
   if (desired.length === 0) {
-    await Promise.all(
-      managedExisting.map((req) =>
-        Notifications.cancelScheduledNotificationAsync(req.identifier).catch(
-          (err) => {
-            notifyLog.warn("Failed to cancel scheduled notification", {
-              id: req.identifier,
-              error: formatLogError(err),
-            });
-          },
-        ),
-      ),
-    );
+    lastBlocked = undefined;
+    await Promise.all(managedExisting.map((req) => cancel(req.identifier)));
+    report();
+    if (!failedCount) lastReconciledInputs = inputKey;
     return;
   }
 
@@ -203,20 +292,27 @@ async function reconcileOnce(
     perm = await requestNotificationPermission();
   }
   if (perm !== "granted") {
+    const mode = lastPermission ?? perm;
+    const key = mode + desired.length;
+    if (key !== lastBlocked) notifyLog.warn("Reminder scheduling blocked", { mode, count: desired.length });
+    lastBlocked = key;
     return;
   }
+  lastBlocked = undefined;
 
   if (Platform.OS === "android" && !exactAlarmWarned) {
     try {
       const exact = await Notifications.getExactAlarmPermissionsAsync();
+      alarmQueryUnavailable = false;
       if (!exact.granted) {
         exactAlarmWarned = true;
         notifyLog.warn(
           "Android exact alarm permission not granted; reminders may be delayed by the OS",
         );
       }
-    } catch {
-      /* ignore on platforms/versions without exact alarm query support */
+    } catch (error) {
+      if (!alarmQueryUnavailable) notifyLog.warn("Exact alarm permission query unavailable", { error: formatLogError(error) });
+      alarmQueryUnavailable = true;
     }
   }
 
@@ -237,14 +333,7 @@ async function reconcileOnce(
     if (sameContent) {
       keptUnchanged.add(req.identifier);
     } else {
-      await Notifications.cancelScheduledNotificationAsync(req.identifier).catch(
-        (err) => {
-          notifyLog.warn("Failed to cancel outdated notification", {
-            id: req.identifier,
-            error: formatLogError(err),
-          });
-        },
-      );
+      await cancel(req.identifier);
     }
   }
 
@@ -270,14 +359,13 @@ async function reconcileOnce(
             : {}),
         },
       });
+      scheduledCount++;
     } catch (err) {
-      notifyLog.warn("Failed to schedule notification", {
-        id: item.id,
-        taskId: item.taskId,
-        error: formatLogError(err),
-      });
+      failure("schedule", err);
     }
   }
+  report();
+  if (!failedCount) lastReconciledInputs = inputKey;
 }
 
 /** 立即串行执行一次提醒与角标同步（保证并发调用按序落定） */
@@ -307,6 +395,12 @@ export function syncNotificationsAndBadgeNow(
 
 /** 防抖触发提醒与角标同步（供持久化钩子高频调用） */
 export function scheduleNotificationSync(db: DB, delayMs = 250): void {
+  if (
+    debounceTimer === null &&
+    sameNotificationInputs(lastReconciledInputs, notificationSyncInputKey(db))
+  ) {
+    return;
+  }
   latestPendingDb = db;
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {

@@ -47,19 +47,35 @@ function sortByOrder<T extends Entity>(items: T[]): T[] {
 }
 
 function mergeSteps(local: Step[], remote: Step[]): Step[] {
+  if (!local.length && !remote.length) return [];
   return mergeEntities(local, remote).sort((a, b) => a.order - b.order);
 }
 
 function mergeAttachments(local: Attachment[], remote: Attachment[]): Attachment[] {
+  if (!local.length && !remote.length) return [];
   return mergeEntities(local, remote).sort((a, b) => a.id.localeCompare(b.id));
 }
 
-function mergeTasks(local: Task[], remote: Task[]): Task[] {
+/** Counts task-level decisions before occurrence deduplication and tombstone expiry.
+ * Equal versions and child-only changes are not task-level conflicts. */
+export function createMergeStats() {
+  return { remoteAdded: 0, remoteUpdated: 0, remoteDeleted: 0, localKept: 0, versionTies: 0 };
+}
+
+type MergeStats = ReturnType<typeof createMergeStats>;
+
+function reuseUnchanged<T>(previous: T[] | undefined, next: T[]): T[] {
+  return previous && previous.length === next.length &&
+    next.every((item, index) => item === previous[index]) ? previous : next;
+}
+
+function mergeTasks(local: Task[], remote: Task[], stats?: MergeStats): Task[] {
   const map = new Map<string, Task>();
   for (const t of local) map.set(t.id, t);
   for (const remoteTask of remote) {
     const localTask = map.get(remoteTask.id);
     if (!localTask) {
+      if (stats && !remoteTask.deletedAt) stats.remoteAdded++;
       map.set(remoteTask.id, remoteTask);
       continue;
     }
@@ -69,14 +85,26 @@ function mergeTasks(local: Task[], remote: Task[]): Task[] {
     const other = newer === localTask ? remoteTask : localTask;
     const base = newer.recurrenceRetracted && newer.deletedAt && !other.deletedAt &&
       other.previousOccurrenceId && !isUntouchedOccurrence(other) ? other : newer;
-    map.set(remoteTask.id, {
-      ...base,
-      steps: mergeSteps(localTask.steps ?? [], remoteTask.steps ?? []),
-      attachments: mergeAttachments(
-        localTask.attachments ?? [],
-        remoteTask.attachments ?? [],
-      ),
-    });
+    if (stats) {
+      const tied = localTask.updatedAt === remoteTask.updatedAt;
+      const differentWriter = (localTask.updatedBy ?? "") !== (remoteTask.updatedBy ?? "");
+      if (tied && differentWriter) stats.versionTies++;
+      if (base === remoteTask) {
+        if (base.deletedAt && !localTask.deletedAt) stats.remoteDeleted++;
+        else if (!base.deletedAt) stats.remoteUpdated++;
+      } else if (!tied || differentWriter) {
+        stats.localKept++;
+      }
+    }
+    // Resolve child edits even when the parent version is unchanged.
+    const steps = reuseUnchanged(base.steps, mergeSteps(localTask.steps ?? [], remoteTask.steps ?? []));
+    const attachments = reuseUnchanged(base.attachments,
+      mergeAttachments(localTask.attachments ?? [], remoteTask.attachments ?? []));
+    if (steps !== base.steps || attachments !== base.attachments) {
+      map.set(remoteTask.id, { ...base, steps, attachments });
+    } else if (base !== localTask) {
+      map.set(remoteTask.id, base);
+    }
   }
   return Array.from(map.values(), (task) => {
     const recurrence = normalizeRecurrenceLimits(task.recurrence);
@@ -154,6 +182,12 @@ export interface MergeOutcome {
 
 /** 合并本地与远端文档；本地设置（窗口/界面）不被覆盖 */
 export function mergeDB(local: DB, remote: DB): MergeOutcome {
+  const merged = mergeData(local, remote);
+  return { db: merged, changed: fingerprint(merged) !== fingerprint(local) };
+}
+
+/** Merge without computing a local change flag when the caller only needs the data. */
+export function mergeData(local: DB, remote: DB, stats?: MergeStats): DB {
   const now = Date.now();
   const lists: TaskList[] = sortByOrder(
     purgeTombstones(mergeEntities(local.lists ?? [], remote.lists ?? []), now),
@@ -162,21 +196,19 @@ export function mergeDB(local: DB, remote: DB): MergeOutcome {
     purgeTombstones(mergeEntities(local.groups ?? [], remote.groups ?? []), now),
   );
   const tasks = sortByOrder(
-    purgeTombstones(dedupeOccurrences(dedupeSuccessors(mergeTasks(local.tasks ?? [], remote.tasks ?? []))), now),
+    purgeTombstones(dedupeOccurrences(dedupeSuccessors(mergeTasks(local.tasks ?? [], remote.tasks ?? [], stats))), now),
   );
   const shared = mergeShared(local.shared ?? {}, remote.shared ?? {});
 
-  const merged: DB = {
+  return {
     schemaVersion: 1,
     deviceId: local.deviceId,
-    lists,
-    groups,
-    tasks,
+    lists: reuseUnchanged(local.lists, lists),
+    groups: reuseUnchanged(local.groups, groups),
+    tasks: reuseUnchanged(local.tasks, tasks),
     shared,
     settings: local.settings,
   };
-
-  return { db: merged, changed: fingerprint(merged) !== fingerprint(local) };
 }
 
 /** 用于判断同步是否有实际变化的稳定指纹 */
@@ -186,13 +218,37 @@ export function fingerprint(db: DB): string {
     groups: [...(db.groups ?? [])].sort((a, b) => a.id.localeCompare(b.id)),
     tasks: [...db.tasks]
       .sort((a, b) => a.id.localeCompare(b.id))
-      // JSON omits undefined attachments. Add both collections in a fixed
-      // position so round-tripped tasks cannot trigger alternating PUTs.
-      .map(({ steps, attachments, ...task }) => ({
-        ...task,
-        steps: [...steps].sort((x, y) => x.id.localeCompare(y.id)),
-        attachments: [...(attachments ?? [])].sort((x, y) => x.id.localeCompare(y.id)),
-      })),
+      .map(canonicalTask),
     shared: db.shared,
   });
+}
+
+// JSON omits undefined attachments. Both collections need a fixed position
+// so round-tripped tasks cannot trigger alternating PUTs.
+function canonicalTask({ steps, attachments, ...task }: Task) {
+  return {
+    ...task,
+    steps: [...steps].sort((x, y) => x.id.localeCompare(y.id)),
+    attachments: [...(attachments ?? [])].sort((x, y) => x.id.localeCompare(y.id)),
+  };
+}
+
+/** Compare one task at a time, avoiding two full copies of a large task history. */
+export async function matchesRemote(merged: DB, remote: DB): Promise<boolean> {
+  if (merged.tasks.length !== remote.tasks.length ||
+      fingerprint({ ...merged, tasks: [] }) !== fingerprint({ ...remote, tasks: [] })) return false;
+
+  const byId = new Map<string, Task>();
+  for (const task of remote.tasks) byId.set(task.id, task);
+  for (let i = 0; i < merged.tasks.length; i++) {
+    // Let queued touches run even when the entire history compares equal.
+    if (i && i % 256 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+    const task = merged.tasks[i];
+    const other = byId.get(task.id);
+    if (!other) return false;
+    if (task !== other && JSON.stringify(canonicalTask(task)) !== JSON.stringify(canonicalTask(other))) {
+      return false;
+    }
+  }
+  return true;
 }

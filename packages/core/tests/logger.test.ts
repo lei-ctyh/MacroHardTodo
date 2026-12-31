@@ -3,6 +3,7 @@ import {
   configureLogger,
   createLogger,
   formatLogError,
+  formatDiagnosticLine,
   formatLogLine,
   getLogLevel,
   parseLogLevel,
@@ -116,4 +117,33 @@ describe("core structured logger", () => {
     expect(parseLogLevel("verbose", "warn")).toBe("warn");
     expect(parseLogLevel(undefined, "error")).toBe("error");
   });
+});
+
+describe("support file privacy", () => {
+  const entry: LogEntry = {
+    level: "info", timestamp: "2026-12-31T00:00:00.000Z", scope: "core.sync",
+    message: "Sync stage",
+  };
+  it("retains operational data but omits content, arbitrary strings and error payloads", () => {
+    const safe = { syncId: "abc-1", stage: "merge", mode: "active", durationMs: 18, encrypted: false, taskCount: 5000 };
+    const line = formatDiagnosticLine({ ...entry, meta: {
+      ...safe, title: "private", url: "https://private", nested: { token: "private" },
+      error: "TypeError: private", stack: "at private (file:///private/main.bundle:25:7)",
+      version: "private", toString: "private", status: NaN,
+    } });
+    expect(line).toContain("[INFO] [core.sync] Sync stage");
+    expect(JSON.parse(line.slice(line.indexOf("{")))).toEqual({ ...safe, error: "TypeError", stack: [".bundle:25:7"] });
+    expect(line).not.toContain("private");
+  });
+  it("keeps one record per line even when a message includes a URL or newline", () => {
+    expect(formatDiagnosticLine({ ...entry, scope: "bad\nscope", message: "GET https://secret/?id=1\nfailed" }))
+      .toContain("[app] GET [url] failed");
+    expect(formatDiagnosticLine(entry, false)).toBe("Sync stage");
+  });
+  it.each([["HTTP 403 response", "HTTP 403"], ["连接超时", "timeout"], ["Network error", "network"], ["private", "error"]])(
+    "classifies %s without recording its body", (reason, expected) => {
+      expect(formatDiagnosticLine({ ...entry, meta: { reason, stack: "private" } }, false))
+        .toBe(`Sync stage {"reason":"${expected}"}`);
+    },
+  );
 });

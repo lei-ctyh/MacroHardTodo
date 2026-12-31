@@ -7,7 +7,7 @@ describe("agent-bridge stderr logger", () => {
     resetLogger();
   });
 
-  it("defaults to warn level and writes strictly to stderr sink", () => {
+  it("[D-BRIDGE-01] defaults to warn level and writes strictly to stderr sink", () => {
     const lines: string[] = [];
     const level = initBridgeLogger({}, (line) => lines.push(line));
     expect(level).toBe("warn");
@@ -19,7 +19,7 @@ describe("agent-bridge stderr logger", () => {
 
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("[WARN] [bridge.mcp] visible warn");
-    expect(lines[0]).toContain("https://dav.example.com/data.json");
+    expect(lines[0]).not.toContain("dav.example.com");
     expect(lines[0]).not.toContain("u:pw@");
     expect(lines[0].endsWith("\n")).toBe(true);
   });

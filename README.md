@@ -210,6 +210,7 @@ See [docs/development.md](docs/development.md) for setup, running locally, build
 ## Community
 
 - [GitHub Issues](https://github.com/lei-ctyh/MacroHardTodo/issues) — include your app version, OS, and steps to reproduce when reporting bugs.
+- If available, use **Settings → About → Export diagnostic logs** soon after the problem. Note the time and time zone. Review the text before sharing only the relevant lines. Issues are public. Never attach a task backup or credentials.
 - [**LINUX DO**](https://linux.do/) — Where possible begins. A sincere, friendly, and vibrant developer community.
 
 ## License
