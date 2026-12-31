@@ -5,6 +5,16 @@ All notable changes to **MacroHard Todo** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.4-beta.1] - 2026-12-31
+
+### Added
+- Android 下拉控制中心（快捷设置面板）新增「添加任务」磁贴按钮，在任意界面点击即可弹出快速添加面板记录待办，支持锁屏解锁后添加（#48）。
+- 桌面端与移动端在「设置 → 关于」新增「导出诊断日志」：默认本地限量轮转保存、自动脱敏隐藏任务内容与账号凭证、仅在用户主动触发时导出，支持记录同步阶段耗时、移动端 JS 卡顿监测及 Android 11+ 系统异常退出原因。
+
+### Fixed
+- 优化数千条历史任务场景下的同步与列表响应性能：减少重复全量序列化与合并、未变化任务复用原对象、小组件快照改为分批写入且无数据变化时跳过重建、展开/折叠已完成分组改为防抖落盘并保持条件轮询（`304`）、大列表历史卡片精简侧滑容器视图，显著降低展开与同步期间的卡顿（#47）。
+- 修复单个清单内任务量极大时计算排序号可能触发调用栈溢出的问题。
+
 ## [0.4.3] - 2026-12-29
 
 ### Added
