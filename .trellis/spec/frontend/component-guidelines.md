@@ -177,3 +177,7 @@ export interface TaskRowProps {
 - Storing derived values (counts, filtered lists) in state — compute with `useMemo` from `db`.
 - Adding a second global add bar or moving authoring controls; the fixed bottom `QuickAdd` is the single entry point.
 - Using Microsoft assets or the Microsoft To Do name/logo — prohibited; see quality guidelines.
+
+### Android 快捷设置
+
+- Android 支持从系统快捷设置添加「添加任务」磁贴。锁屏时先解锁，再打开与桌面小组件共用的原生快速添加面板。沿用相同的待处理操作队列和默认清单。该入口依赖 Android TileService，PC 和 iOS 保持各自的快速添加入口。

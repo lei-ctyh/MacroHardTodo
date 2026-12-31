@@ -133,6 +133,22 @@ function withAndroidTodoWidget(config) {
       });
     }
 
+    const tileServiceName = ".widget.QuickAddTileService";
+    if (!services.some((item) => item.$?.["android:name"] === tileServiceName)) {
+      services.push({
+        $: {
+          "android:name": tileServiceName,
+          "android:exported": "true",
+          "android:permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "android:icon": "@drawable/ic_widget_check_mark",
+          "android:label": "@string/widget_add_title",
+        },
+        "intent-filter": [{
+          action: [{ $: { "android:name": "android.service.quicksettings.action.QS_TILE" } }],
+        }],
+      });
+    }
+
     const activities = application.activity ?? (application.activity = []);
     for (const activityName of CONFIG_ACTIVITIES) {
       if (activities.some((item) => item.$?.["android:name"] === activityName)) {
